@@ -38,6 +38,7 @@ This page only describes the add-in's side of it.
 | `GET /analyses/{analysisId}`            | `HubAnalysisAdapter.getAnalysis`      | Polls the analysis until it stops running. |
 | `POST /analyses/{analysisId}/cancel`    | `HubAnalysisAdapter.cancelAnalysis`   | Cancels the whole analysis.                |
 | `POST /feedback`                        | `HubFeedbackAdapter.sendFeedback`     | Fire-and-forget accept/reject feedback.    |
+| `POST /diagnostics/locate-failures`     | `HubLocateFailureDiagnosticsAdapter`  | Fire-and-forget "No encontrado" report.    |
 | `GET /preferences`, `PUT /preferences`  | `HubUserCorrectionPreferencesAdapter` | Standing correction instructions.          |
 
 ## Analysis
@@ -202,6 +203,34 @@ The `genre` field tells the hub which analysis style to apply:
 (`comment` up to 4,000 characters) returns 202. The hub already knows the
 suggestion by its id. The add-in never waits for or shows the outcome: every
 failure is logged and swallowed so it cannot block resolving suggestions.
+
+## Locate-Failure Diagnostics
+
+Every suggestion that fails to apply as `not-found` (from the pipeline or a
+retry-query) is posted to `POST /diagnostics/locate-failures` (scope
+`diagnostics`) with:
+
+```json
+{
+  "suggestionId": "0123456789abcdef",
+  "documentId": "<uuid>",
+  "stage": "context | anchor | unknown",
+  "message": "Anchor no encontrado en el contexto",
+  "observedText": "optional, text Word held near the expected spot",
+  "addinVersion": "1.2.0",
+  "host": { "platform": "PC", "version": "16.0.x" }
+}
+```
+
+`stage` is `context` when the suggestion's context was not found in the body,
+`anchor` when the context was found but the anchor was not inside it. The
+adapter truncates `message` to 500, `observedText` to 4,000 and the labels to
+64 characters; the body is strict, so it sends no other field. The hub answers
+202 whether its log is on or off, and writes nothing until the user turns the
+log on in the hub's Server screen; then it appends one JSON line, joined with
+the stored suggestion, to `addin-locate-failures.log` in its logs folder
+(rotated at 5 MB, included in "Export diagnostics"). The add-in never waits for
+the request and swallows every failure, including a 404 from an older hub.
 
 ## Correction Preferences
 

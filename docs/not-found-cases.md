@@ -1,0 +1,76 @@
+# Not-found suggestion cases (debug backlog)
+
+Real-world suggestions the taskpane marked as **No encontrado**. Each case records
+what was observed so it can be reproduced and debugged later. Generic causes live in
+[troubleshooting.md](troubleshooting.md#many-suggestions-show-as-no-encontrado).
+
+Status values: `pending` (not investigated), `investigating`, `resolved` (link the fix).
+
+**Capturing new cases:** turn on the locate-failure log in the hub's Server
+screen. Each "No encontrado" then lands as one JSON line in
+`addin-locate-failures.log` (hub logs folder, included in "Export
+diagnostics") with the stored suggestion (anchor, context), the failing
+`stage`, and the text Word held (`observedText`). See
+[api-contract.md](api-contract.md#locate-failure-diagnostics).
+
+---
+
+## 2026-11-26 — "audífonos" anchors
+
+**Status:** pending
+
+**Context**
+
+- Host: Word desktop (Windows), track changes on (`Reviewing` mode).
+- Document: `Una Típica Historia - Segundo Arco - Segunda Parte.docx`.
+- Taskpane header: `Selección activa · 13 caracteres`.
+- Result counts: `Todas 22`, `Alta 17`, `Media 3`, `No encontradas 2`.
+- Related visible suggestion (found): `fue` → `fueron`, rationale
+  "El verbo debe concordar en plural con «el reloj y [los] audífonos»."
+
+**Case A**
+
+- Category: `gramatica`, severity high.
+- Anchor not found: `"y audífonos"`
+- Message: "Los audífonos son un objeto concreto y conocido en la escena; requieren
+  determinación, como «el reloj»."
+
+**Case B**
+
+- Category: `estilo`, kind `comentario`, severity high.
+- Anchor not found: `"audífonos"`
+- Message: "Antes se presenta «su audífono de traducción» en singular. Conviene
+  comprobar si aquí se alude al mismo dispositivo y mantener su número, o aclarar
+  que consta de dos piezas."
+
+**Code path** (verified by reading the code)
+
+`BatchApplyOrchestrator` applies suggestions end-first, each in its own `Word.run`.
+`ApplySuggestionCommand` resolves the range through
+`SuggestionTextRangeLocator.locateAnchorInContext`: it first searches the
+backend's `context` in the whole `body`, then searches `anchor` only inside that
+match (or its paragraph). If the `context` is not found, the result is
+`not-found` even when the anchor itself is in the document. Position hints only
+affect ordering, not location.
+
+**Hypotheses**
+
+1. _Leading:_ shared context mutated by an earlier-applied suggestion. A, B and
+   `fue → fueron` sit in the same sentence. End-first order applies `fue → fueron`
+   first as a tracked change; if A and B's `context` strings include `fue`, the body
+   no longer contains that exact context (it now holds the tracked deletion and
+   insertion), so the context search fails. Unverified: Word's behavior for
+   `search()` and `Range.text` over tracked deletions still needs host evidence.
+2. _Ruled out:_ search limited to the active selection. The locator always
+   searches `context.document.body`; the 13-character selection is unrelated.
+3. _Open:_ the source text uses a different form (e.g. `audifonos` without accent,
+   decomposed `í` (U+0069 U+0301), or a non-breaking space before the word).
+
+**Discriminating evidence:** the console line for A and B's suggestion ids:
+`🔬 [ApplySuggestionCommand] "<id>": context not found — ambiguous-location abort`
+supports hypothesis 1; a `contextMatchLen=… anchorIndexInMatch=-1` line points
+to the anchor or text form instead.
+
+**To reproduce:** open the document, find the paragraph with "el reloj y audífonos",
+select the same range, run _Analizar y sugerir_, and capture the analysis telemetry
+plus the exact paragraph text (including code points around `audífonos`).

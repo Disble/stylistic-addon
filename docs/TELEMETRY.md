@@ -126,6 +126,21 @@ For search-heavy workflows, telemetry SHOULD capture:
 
 This is especially important for “No encontrado” and mislocation regressions.
 
+### 4.1 Locate-failure reports to the hub
+
+Each `not-found` apply failure carries a `LocateFailureDiagnosis`
+(`stage: "context" | "anchor"`, optional `observedText`) produced by
+`SuggestionTextRangeLocator.locateAnchorInContextWithDiagnosis`. On a context
+miss the locator reads, for diagnosis only, the paragraph where the anchor
+appears in the body; that read never chooses the range to mutate, and the
+navigation path does not run it.
+
+`reportLocateFailures` sends one report per failure through
+`ILocateFailureDiagnosticsPort` without awaiting it, and skips documents without
+an id. `HubLocateFailureDiagnosticsAdapter` posts it to the hub
+([api-contract.md](api-contract.md#locate-failure-diagnostics)); the hub logs it
+only when its user has switched the log on.
+
 ---
 
 ## 5. Non-interference rules

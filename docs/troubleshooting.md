@@ -285,6 +285,11 @@ apply workflow owns Track Changes activation.
 2. **Backend returned non-exact matches.** The `anchor` from the workflow must be an exact, case-sensitive substring of the document text. See [api-contract.md](api-contract.md) for details.
 3. **Hidden characters.** The document may contain non-breaking spaces, soft hyphens, or other invisible characters that break the match.
 
+Real cases pending investigation are logged in [not-found-cases.md](not-found-cases.md).
+To capture the data a case needs, turn on the locate-failure log in the hub's
+Server screen and reproduce: each "No encontrado" lands in
+`addin-locate-failures.log` with the context, the anchor and the text Word held.
+
 ---
 
 ### Clicking a suggestion does not move the cursor

@@ -214,6 +214,7 @@ flowchart LR
     MCF["HttpClient\nHub token bearer header"]
     RETRY["RetryAnalysisDecorator"]
     FB["HubFeedbackAdapter"]
+    LFD["HubLocateFailureDiagnosticsAdapter"]
     PREF["HubUserCorrectionPreferencesAdapter"]
   end
 
@@ -311,6 +312,7 @@ src/
 │   ├── hub/
 │   │   ├── HubAnalysisAdapter.ts
 │   │   ├── HubFeedbackAdapter.ts
+│   │   ├── HubLocateFailureDiagnosticsAdapter.ts
 │   │   ├── HubUserCorrectionPreferencesAdapter.ts
 │   │   └── HubProblemParser.helpers.ts
 │   └── RetryAnalysisDecorator.ts
