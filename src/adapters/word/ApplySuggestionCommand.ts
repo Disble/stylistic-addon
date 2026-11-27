@@ -111,15 +111,17 @@ export class ApplySuggestionCommand {
     try {
       return await Word.run(async (context) => {
         const body = context.document.body;
-        const range = await this.anchorResolver.resolveAnchorRange(context, body);
-        if (!range) {
+        const location = await this.anchorResolver.resolveAnchorRange(context, body);
+        if (!location.range) {
           console.warn(`🔍 [ApplySuggestionCommand] "${this.id}": anchor no encontrado`);
           return {
             success: false,
             commandId: this.id,
             error: "Anchor no encontrado en el contexto",
+            locateFailure: location.failure,
           };
         }
+        const range = location.range;
 
         const operationalWrapperResult =
           await this.operationalWrapperResolver.resolveOperationalWrapper(context, range);
@@ -244,8 +246,8 @@ export class ApplySuggestionCommand {
     try {
       return await Word.run(async (context) => {
         const body = context.document.body;
-        let range = await this.anchorResolver.resolveAnchorRange(context, body);
-        if (!range) {
+        const location = await this.anchorResolver.resolveAnchorRange(context, body);
+        if (!location.range) {
           console.warn(
             `🔍 [ApplySuggestionCommand] "${this.id}": anchor no encontrado (comment-only)`
           );
@@ -253,8 +255,10 @@ export class ApplySuggestionCommand {
             success: false,
             commandId: this.id,
             error: "Anchor no encontrado en el contexto",
+            locateFailure: location.failure,
           };
         }
+        let range = location.range;
 
         const parentCC = range.parentContentControlOrNullObject;
         parentCC.load("tag");
@@ -271,8 +275,8 @@ export class ApplySuggestionCommand {
           parentCC.delete(true);
           await context.sync();
 
-          range = await this.anchorResolver.resolveAnchorRange(context, body);
-          if (!range) {
+          const relocation = await this.anchorResolver.resolveAnchorRange(context, body);
+          if (!relocation.range) {
             console.warn(
               `🔍 [ApplySuggestionCommand] "${this.id}": anchor no encontrado tras eliminar CC existente (comment-only)`
             );
@@ -280,8 +284,10 @@ export class ApplySuggestionCommand {
               success: false,
               commandId: this.id,
               error: "Anchor no encontrado en el contexto",
+              locateFailure: relocation.failure,
             };
           }
+          range = relocation.range;
         }
 
         console.log(`📄 [ApplySuggestionCommand] "${this.id}": insertando comment-only nativo`);

@@ -238,6 +238,10 @@ export class BatchApplyOrchestrator {
   private inferApplicationFailureReason(
     commandResult: CommandResult
   ): SuggestionApplicationFailureReason {
+    if (commandResult.locateFailure) {
+      return "not-found";
+    }
+
     const message = commandResult.error?.toLowerCase() ?? "";
 
     if (
@@ -272,6 +276,7 @@ export class BatchApplyOrchestrator {
       suggestion,
       reason: this.inferApplicationFailureReason(commandResult),
       message: commandResult.error ?? "Error desconocido al aplicar sugerencia",
+      ...(commandResult.locateFailure ? { locateFailure: commandResult.locateFailure } : {}),
     });
     console.warn(`⚠️ [BatchApplyOrchestrator] "${suggestion.id}" falló: ${commandResult.error}`);
     return successCount;

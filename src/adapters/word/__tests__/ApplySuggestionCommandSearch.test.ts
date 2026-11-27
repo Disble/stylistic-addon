@@ -29,7 +29,28 @@ describe("ApplySuggestionCommand search behavior", () => {
       success: false,
       commandId: "s1",
       error: "Anchor no encontrado en el contexto",
+      locateFailure: { stage: "context" },
     });
+  });
+
+  it("reports the paragraph that holds the anchor when the context is stale", async () => {
+    const env = installWordContext({ documentText: "Otro texto." });
+    const paragraphText = "El reloj y los audífonos fuefueron un regalo con texto original.";
+    const anchorInBody = createRange({ text: "texto original", paragraphText });
+    env.context.document.body.search = vi.fn((searchText: string) => ({
+      items: searchText === "texto original" ? [anchorInBody] : [],
+      load: vi.fn(),
+    }));
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
+
+    expect(result).toEqual({
+      success: false,
+      commandId: "s1",
+      error: "Anchor no encontrado en el contexto",
+      locateFailure: { stage: "context", observedText: paragraphText },
+    });
+    expect(anchorInBody.insertText).not.toHaveBeenCalled();
   });
 
   it("returns a distinct error when the anchor is missing inside the located context", async () => {
@@ -44,6 +65,7 @@ describe("ApplySuggestionCommand search behavior", () => {
       success: false,
       commandId: "s1",
       error: "Anchor no encontrado en el contexto",
+      locateFailure: { stage: "anchor", observedText: "Contexto con texto original." },
     });
   });
 

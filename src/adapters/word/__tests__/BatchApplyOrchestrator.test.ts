@@ -199,6 +199,29 @@ describe("BatchApplyOrchestrator", () => {
     expect(result.trackChangesActivatedForBatch).toBe(true);
   });
 
+  it("carries the locate diagnosis of a command into its not-found failure", async () => {
+    const orchestrator = makeOrchestrator();
+    const suggestion = makeLegacySuggestion("s-stale");
+    const locateFailure = { stage: "context" as const, observedText: "El reloj y audífonos." };
+    hoistedCommandMocks.execute.mockResolvedValueOnce({
+      success: false,
+      commandId: "s-stale",
+      error: "Anchor no encontrado en el contexto",
+      locateFailure,
+    });
+
+    const result = await orchestrator.run([suggestion]);
+
+    expect(result.failedSuggestions).toEqual([
+      {
+        suggestion,
+        reason: "not-found",
+        message: "Anchor no encontrado en el contexto",
+        locateFailure,
+      },
+    ]);
+  });
+
   it("continues after failures, classifies reasons, and reports progress", async () => {
     const onProgress = vi.fn();
     const orchestrator = makeOrchestrator({

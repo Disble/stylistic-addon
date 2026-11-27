@@ -1,6 +1,9 @@
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import type { TextLocator, WordSearchContainer } from "../WordTextLocatorContext.types";
-import type { SuggestionTextRangeLocatorOptions } from "./SuggestionTextRangeLocator.types";
+import type {
+  SuggestionTextLocation,
+  SuggestionTextRangeLocatorOptions,
+} from "./SuggestionTextRangeLocator.types";
 
 /**
  * Locates a suggestion anchor inside its surrounding context without mutation.
@@ -27,6 +30,33 @@ export class SuggestionTextRangeLocator {
     suggestion: Suggestion,
     options: SuggestionTextRangeLocatorOptions = {}
   ): Promise<Word.Range | null> {
+    const location = await this.resolve(context, body, suggestion, options, false);
+    return location.range;
+  }
+
+  /**
+   * Same strict resolution as `locateAnchorInContext`, but a miss also says
+   * which stage failed and what text Word held there. Reading that text is
+   * diagnosis only: it happens after the miss and never chooses the range to
+   * mutate.
+   */
+  async locateAnchorInContextWithDiagnosis(
+    context: Word.RequestContext,
+    body: Word.Body,
+    suggestion: Suggestion,
+    options: SuggestionTextRangeLocatorOptions = {}
+  ): Promise<SuggestionTextLocation> {
+    return this.resolve(context, body, suggestion, options, true);
+  }
+
+  /** Context-then-anchor resolution; `readObservedText` enables the diagnostic read. */
+  private async resolve(
+    context: Word.RequestContext,
+    body: Word.Body,
+    suggestion: Suggestion,
+    options: SuggestionTextRangeLocatorOptions,
+    readObservedText: boolean
+  ): Promise<SuggestionTextLocation> {
     const contextRange = await this.textLocator.locate({
       context,
       container: body,
@@ -34,7 +64,15 @@ export class SuggestionTextRangeLocator {
     });
     if (!contextRange) {
       this.log(options, "context not found — ambiguous-location abort before action");
-      return null;
+      return {
+        range: null,
+        failure: {
+          stage: "context",
+          ...(readObservedText
+            ? await this.readAnchorParagraphForDiagnosis(context, body, suggestion, options)
+            : {}),
+        },
+      };
     }
 
     contextRange.load("text");
@@ -73,8 +111,12 @@ export class SuggestionTextRangeLocator {
       searchText: suggestion.anchor,
     });
 
-    if (anchorRange || !shouldRetryInParagraphAfterMiss) {
-      return anchorRange;
+    if (anchorRange) {
+      return { range: anchorRange };
+    }
+
+    if (!shouldRetryInParagraphAfterMiss) {
+      return this.anchorStageMiss(containingParagraphText);
     }
 
     this.log(
@@ -82,11 +124,51 @@ export class SuggestionTextRangeLocator {
       `anchor not found inside partial context match (${matchText.length} chars) — retrying in paragraph (${containingParagraphText.length} chars)`
     );
 
-    return this.textLocator.locate({
+    const paragraphAnchorRange = await this.textLocator.locate({
       context,
       container: containingParagraph,
       searchText: suggestion.anchor,
     });
+    return paragraphAnchorRange
+      ? { range: paragraphAnchorRange }
+      : this.anchorStageMiss(containingParagraphText);
+  }
+
+  /** Builds the miss for an anchor absent from its located context. */
+  private anchorStageMiss(paragraphText: string): SuggestionTextLocation {
+    return { range: null, failure: { stage: "anchor", observedText: paragraphText } };
+  }
+
+  /**
+   * Reads, for diagnosis only, the paragraph where the anchor appears in the
+   * body when the context itself was not found. Never throws: a failed read
+   * leaves the diagnosis without observed text.
+   */
+  private async readAnchorParagraphForDiagnosis(
+    context: Word.RequestContext,
+    body: Word.Body,
+    suggestion: Suggestion,
+    options: SuggestionTextRangeLocatorOptions
+  ): Promise<{ observedText?: string }> {
+    try {
+      const anchorRange = await this.textLocator.locate({
+        context,
+        container: body,
+        searchText: suggestion.anchor,
+      });
+      if (!anchorRange) {
+        return {};
+      }
+
+      const paragraph = anchorRange.paragraphs.getFirst().getRange("Whole");
+      paragraph.load("text");
+      await context.sync();
+      return { observedText: paragraph.text };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.log(options, `diagnosis read failed: ${message}`);
+      return {};
+    }
   }
 
   /** Emits optional diagnostics using the workflow-specific prefix. */

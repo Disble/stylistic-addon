@@ -10,6 +10,21 @@ export type SuggestionApplicationFailureReason =
   | "covered-by-existing-cc"
   | "command-error";
 
+/** Search stage at which a suggestion could not be located in the document. */
+export type LocateFailureStage = "context" | "anchor";
+
+/**
+ * Why a suggestion could not be located, captured for debugging only.
+ *
+ * `context` means the suggestion's context was not found in the document;
+ * `anchor` means the context was found but the anchor was not inside it.
+ * `observedText` is the text the adapter actually read near the expected spot.
+ */
+export interface LocateFailureDiagnosis {
+  stage: LocateFailureStage;
+  observedText?: string;
+}
+
 /** One failed suggestion application with preserved reason and message. */
 export interface SuggestionApplicationFailure {
   /** The suggestion that could not be applied. */
@@ -20,6 +35,9 @@ export interface SuggestionApplicationFailure {
 
   /** Human-readable adapter message captured at the failure boundary. */
   message: string;
+
+  /** Locate diagnosis when the suggestion could not be found in the document. */
+  locateFailure?: LocateFailureDiagnosis;
 }
 
 /** Result of attempting to insert suggestions as tracked changes in Word. */
@@ -86,6 +104,9 @@ export interface CommandResult {
 
   /** Optional localized patch returned by successful real-Word apply commands. */
   mutationPatch?: ApplyMutationPatch;
+
+  /** Locate diagnosis when the command failed because its text was not found. */
+  locateFailure?: LocateFailureDiagnosis;
 }
 
 /** A reversible document operation (Command pattern). */
