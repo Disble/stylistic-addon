@@ -440,6 +440,60 @@ describe("taskpane entrypoint", () => {
     expect(getTaskpaneShellState().analysisError.visible).toBe(false);
   });
 
+  it("reports not-found suggestions applied by a retry-query to the hub", async () => {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+    const stale = makeSuggestion({ id: "0123456789abcdef", anchor: "y audífonos" });
+
+    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.retryableAnalysisId = "a1";
+      ctx.emitter.emitAbort("La consulta del análisis falló localmente: Failed to fetch.");
+    });
+    taskpaneMocks.getAnalysis.mockResolvedValueOnce({
+      analysisId: "a1",
+      status: "completed",
+      chunks: [{ chunkIndex: 0, status: "completed", suggestions: [stale], dropped: 0 }],
+    });
+    taskpaneMocks.applySuggestions.mockResolvedValueOnce({
+      successCount: 0,
+      failedSuggestions: [
+        {
+          suggestion: stale,
+          reason: "not-found",
+          message: "Anchor no encontrado en el contexto",
+          locateFailure: { stage: "anchor", observedText: "El reloj y los audífonos." },
+        },
+      ],
+      pendingAfter: {
+        pendingStylisticArtifacts: 0,
+        hasPendingStylisticArtifacts: false,
+        trackChangesActive: true,
+      },
+      documentState: "idle",
+      trackChangesActivatedForBatch: false,
+    });
+
+    await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+    await appProps.onAnalyze();
+    await flushTaskpaneWork();
+    await appProps.onRetryAnalysisQuery();
+    await flushTaskpaneWork();
+
+    expect(taskpaneMocks.reportLocateFailure).toHaveBeenCalledWith({
+      suggestionId: "0123456789abcdef",
+      documentId: "8f14e45f-ceea-467a-a866-051b5c2b1b1a",
+      stage: "anchor",
+      message: "Anchor no encontrado en el contexto",
+      observedText: "El reloj y los audífonos.",
+    });
+  });
+
   it("keeps the retry-query affordance with the real cause when the query fails again", async () => {
     const doc = createTaskpaneDocument();
     const officeHarness = createOffice();

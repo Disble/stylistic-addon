@@ -1,3 +1,5 @@
+import type { ApplySuggestionsResult } from "../domain/DocumentApplication.types";
+import { reportLocateFailures } from "../domain/diagnostics/reportLocateFailures";
 import type { PipelineContext } from "../domain/pipeline/PipelineContext";
 import type { PipelineObserver } from "../domain/pipeline/PipelineEvents.types";
 import { PipelineEventEmitter } from "../domain/pipeline/PipelineEvents";
@@ -33,6 +35,22 @@ import type { AnalysisSessionSnapshot, AnalysisSnapshot } from "../domain/analys
 import { AnalysisPoller } from "../domain/analysis/AnalysisPoller";
 import type { AnalysisPollOutcome } from "../domain/analysis/AnalysisPoller.types";
 
+/** Reports the retry's not-found failures without blocking the results surface. */
+function reportRetriedLocateFailures(
+  runtime: TaskpaneAnalysisHandlersRuntime,
+  applyResult: ApplySuggestionsResult
+): void {
+  void runtime.documentPort.getDocumentUuid().then(
+    (documentId) =>
+      reportLocateFailures(
+        runtime.locateFailureDiagnosticsPort,
+        documentId,
+        applyResult.failedSuggestions
+      ),
+    () => undefined
+  );
+}
+
 /** Applies the suggestions a retry query recovered and republishes the results surface. */
 async function applyRetriedSuggestions(
   runtime: TaskpaneAnalysisHandlersRuntime,
@@ -41,6 +59,7 @@ async function applyRetriedSuggestions(
 ): Promise<void> {
   const recoveredSuggestions = collectAnalysisSuggestions(snapshot);
   const applyResult = await runtime.documentPort.applySuggestions(recoveredSuggestions);
+  reportRetriedLocateFailures(runtime, applyResult);
   clearTaskpaneAnalysisError();
   renderResultsPanel(
     recoveredSuggestions,

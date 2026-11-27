@@ -116,6 +116,9 @@ module.exports = async function createWebpackConfig(env, options) {
       new webpack.ProvidePlugin({
         Promise: ["es6-promise", "Promise"],
       }),
+      new webpack.DefinePlugin({
+        __ADDIN_VERSION__: JSON.stringify(version),
+      }),
     ],
     devServer: {
       hot: true,

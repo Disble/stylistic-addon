@@ -1,4 +1,4 @@
-import type { IAnalysisPort, IDocumentPort } from "../../../ports";
+import type { IAnalysisPort, IDocumentPort, ILocateFailureDiagnosticsPort } from "../../../ports";
 import type { ApplySuggestionsResult } from "../../../DocumentApplication.types";
 import type { Suggestion } from "../../../suggestion/Suggestion.types";
 import type { ProgressCallback } from "../../PipelineEvents.types";
@@ -97,10 +97,104 @@ function makePipelineContext(
 describe("ApplySuggestionsHandler", () => {
   let handler: ApplySuggestionsHandler;
   let next: () => Promise<void>;
+  let reportLocateFailure: ReturnType<
+    typeof vi.fn<ILocateFailureDiagnosticsPort["reportLocateFailure"]>
+  >;
 
   beforeEach(() => {
-    handler = new ApplySuggestionsHandler();
+    reportLocateFailure = vi
+      .fn<ILocateFailureDiagnosticsPort["reportLocateFailure"]>()
+      .mockResolvedValue(undefined);
+    const diagnostics: ILocateFailureDiagnosticsPort = { reportLocateFailure };
+    handler = new ApplySuggestionsHandler(diagnostics);
     next = vi.fn<() => Promise<void>>();
+  });
+
+  describe("locate failure diagnostics", () => {
+    const documentUuid = "8f14e45f-ceea-467a-a866-051b5c2b1b1a";
+
+    it("reports each not-found failure with its stage, and nothing else", async () => {
+      const stale = makeSuggestion({ id: "0123456789abcdef", anchor: "y audífonos" });
+      const unknownStage = makeSuggestion({ id: "fedcba9876543210", anchor: "audífonos" });
+      const covered = makeSuggestion({ id: "aaaaaaaaaaaaaaaa" });
+      const result = makeInsertionResult({
+        successCount: 0,
+        failedSuggestions: [
+          {
+            suggestion: stale,
+            reason: "not-found",
+            message: "Anchor no encontrado en el contexto",
+            locateFailure: { stage: "context", observedText: "El reloj y audífonos fueron." },
+          },
+          {
+            suggestion: unknownStage,
+            reason: "not-found",
+            message: "Texto original no encontrado",
+          },
+          { suggestion: covered, reason: "covered-by-existing-cc", message: "CC existente" },
+        ],
+      });
+      const ctx = makePipelineContext(
+        [stale, unknownStage, covered],
+        makeMockDocumentPort(result),
+        { documentUuid }
+      );
+
+      await handler.handle(ctx, next);
+
+      expect(reportLocateFailure.mock.calls).toEqual([
+        [
+          {
+            suggestionId: "0123456789abcdef",
+            documentId: documentUuid,
+            stage: "context",
+            message: "Anchor no encontrado en el contexto",
+            observedText: "El reloj y audífonos fueron.",
+          },
+        ],
+        [
+          {
+            suggestionId: "fedcba9876543210",
+            documentId: documentUuid,
+            stage: "unknown",
+            message: "Texto original no encontrado",
+          },
+        ],
+      ]);
+      expect(ctx.result).toBe(result);
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it("does not wait for the report before completing", async () => {
+      reportLocateFailure.mockReturnValue(new Promise(() => {}));
+      const stale = makeSuggestion({ id: "0123456789abcdef" });
+      const result = makeInsertionResult({
+        successCount: 0,
+        failedSuggestions: [
+          { suggestion: stale, reason: "not-found", message: "Anchor no encontrado" },
+        ],
+      });
+      const ctx = makePipelineContext([stale], makeMockDocumentPort(result), { documentUuid });
+
+      await handler.handle(ctx, next);
+
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it("skips reporting when the document has no id", async () => {
+      const stale = makeSuggestion({ id: "0123456789abcdef" });
+      const result = makeInsertionResult({
+        successCount: 0,
+        failedSuggestions: [
+          { suggestion: stale, reason: "not-found", message: "Anchor no encontrado" },
+        ],
+      });
+      const ctx = makePipelineContext([stale], makeMockDocumentPort(result));
+
+      await handler.handle(ctx, next);
+
+      expect(reportLocateFailure).not.toHaveBeenCalled();
+    });
   });
 
   // -----------------------------------------------------------------------

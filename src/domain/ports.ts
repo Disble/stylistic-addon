@@ -16,7 +16,7 @@
  * @module ports
  */
 
-import type { ApplySuggestionsResult } from "./DocumentApplication.types";
+import type { ApplySuggestionsResult, LocateFailureReport } from "./DocumentApplication.types";
 import type {
   AnalysisReadiness,
   AnalysisRequest,
@@ -244,6 +244,22 @@ export interface IFeedbackPort {
    * Must execute asynchronously; errors must be swallowed silently.
    */
   sendFeedback(payload: FeedbackPayload): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Locate Failure Diagnostics Port
+// ---------------------------------------------------------------------------
+
+/**
+ * Contract for reporting suggestions that could not be located in the
+ * document, so they can be debugged later.
+ *
+ * Fire-and-forget and best effort: never awaited by the workflow, and
+ * implementations must swallow every failure.
+ */
+export interface ILocateFailureDiagnosticsPort {
+  /** Reports one not-found suggestion. Never throws. */
+  reportLocateFailure(report: LocateFailureReport): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------

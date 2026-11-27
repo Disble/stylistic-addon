@@ -35,6 +35,8 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   hubAnalysisAdapterConstructor: vi.fn(),
   retryDecoratorConstructor: vi.fn(),
   feedbackSendFeedback: vi.fn<(payload: any) => Promise<void>>(),
+  reportLocateFailure: vi.fn<(report: any) => Promise<void>>(),
+  getDocumentUuid: vi.fn<() => Promise<string>>(),
   cancelAnalysis: vi.fn<(analysisId: string) => Promise<void>>(),
   getAnalysis: vi.fn<(analysisId: string) => Promise<any>>(),
 }));
@@ -109,6 +111,10 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
       return hoistedTaskpaneMocks.applySuggestions(suggestions);
     }
 
+    getDocumentUuid() {
+      return hoistedTaskpaneMocks.getDocumentUuid();
+    }
+
     getCleanupPreview() {
       return hoistedTaskpaneMocks.getCleanupPreview();
     }
@@ -181,6 +187,14 @@ vi.mock("../../domain/pipeline/PipelineOrchestrator", () => ({
 
     run(ctx: any) {
       return hoistedTaskpaneMocks.run(ctx);
+    }
+  },
+}));
+
+vi.mock("../../adapters/hub/HubLocateFailureDiagnosticsAdapter", () => ({
+  HubLocateFailureDiagnosticsAdapter: class {
+    reportLocateFailure(report: any) {
+      return hoistedTaskpaneMocks.reportLocateFailure(report);
     }
   },
 }));
@@ -266,6 +280,8 @@ export function resetTaskpaneHarness() {
     trackChangesActivatedForBatch: false,
   });
   taskpaneMocks.feedbackSendFeedback.mockResolvedValue(undefined);
+  taskpaneMocks.reportLocateFailure.mockResolvedValue(undefined);
+  taskpaneMocks.getDocumentUuid.mockResolvedValue("8f14e45f-ceea-467a-a866-051b5c2b1b1a");
   taskpaneMocks.cancelAnalysis.mockResolvedValue(undefined);
   taskpaneMocks.getAnalysis.mockRejectedValue(new Error("poll timeout"));
   taskpaneMocks.cancelAnalysis.mockClear();

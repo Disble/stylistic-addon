@@ -25,6 +25,16 @@ export interface LocateFailureDiagnosis {
   observedText?: string;
 }
 
+/** One suggestion that could not be located, reported for later debugging. */
+export interface LocateFailureReport {
+  suggestionId: string;
+  documentId: string;
+  /** `unknown` when the failure did not carry a locate diagnosis. */
+  stage: LocateFailureStage | "unknown";
+  message: string;
+  observedText?: string;
+}
+
 /** One failed suggestion application with preserved reason and message. */
 export interface SuggestionApplicationFailure {
   /** The suggestion that could not be applied. */
