@@ -90,6 +90,14 @@ describe("HubLocateFailureDiagnosticsAdapter", () => {
     });
   });
 
+  it("sends a blank failure message as unknown so the hub does not reject it", async () => {
+    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
+
+    await makeAdapter().reportLocateFailure({ ...REPORT, message: "   " });
+
+    expect(sentBody()).toMatchObject({ message: "unknown" });
+  });
+
   it("swallows a 404 from a hub that lacks the route", async () => {
     fetchImpl.mockResolvedValueOnce(
       new Response(JSON.stringify({ status: 404, code: "not_found", detail: "No such route" }), {
