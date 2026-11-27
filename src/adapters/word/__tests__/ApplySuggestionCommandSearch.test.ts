@@ -53,6 +53,25 @@ describe("ApplySuggestionCommand search behavior", () => {
     expect(anchorInBody.insertText).not.toHaveBeenCalled();
   });
 
+  it("keeps a clean context miss when the diagnostic read itself fails", async () => {
+    const env = installWordContext({ documentText: "Otro texto." });
+    env.context.document.body.search = vi.fn((searchText: string) => {
+      if (searchText === "texto original") {
+        throw new Error("GeneralException");
+      }
+      return { items: [], load: vi.fn() };
+    });
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
+
+    expect(result).toEqual({
+      success: false,
+      commandId: "s1",
+      error: "Anchor no encontrado en el contexto",
+      locateFailure: { stage: "context" },
+    });
+  });
+
   it("returns a distinct error when the anchor is missing inside the located context", async () => {
     installWordContext({
       contextSearchSequence: [[createRange({ text: "Contexto con texto original." })]],
