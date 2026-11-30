@@ -19,8 +19,15 @@ diagnostics") with the stored suggestion (anchor, context), the failing
 
 **Status:** case A fixed in code (context rebase, see
 [architecture.md](architecture.md#context-drift-inside-one-batch)), not yet
-validated in a real Word host. Case B stays not-found by design: its anchor
-`"audífonos"` overlaps the anchor that case A changes (`"y audífonos"`).
+reproduced in a real Word host on this exact paragraph. Case B stays not-found
+by design: its anchor `"audífonos"` overlaps the anchor that case A changes
+(`"y audífonos"`).
+
+Real-host check on 2026-11-29 (Word desktop, build of
+`fix/same-sentence-context-drift` served by a dev hub): two analysis runs, one
+with 40 suggestions over an 8,457-character selection, 0 "No encontradas". Under
+observation: those runs do not prove that a same-sentence rebase happened in
+them, so a new not-found must be logged here or captured by the hub log.
 
 **Context**
 
