@@ -5,6 +5,7 @@ import {
   SETTINGS_SAVE_NETWORK_ERROR_MESSAGE,
   SETTINGS_SAVE_UNAUTHENTICATED_MESSAGE,
 } from "./SettingsView.constants";
+import type { SettingsDraft } from "./SettingsView.types";
 
 /**
  * Trims the textarea draft and converts a whitespace-only or empty value to
@@ -21,6 +22,18 @@ export function normalizeCorrectionInstructions(value: string): string | null {
  */
 export function correctionInstructionsToDraft(value: string | null): string {
   return value ?? "";
+}
+
+/**
+ * Whether the form holds a change to save: any value of the draft (with its
+ * correction instructions already normalized) differs from the saved one.
+ */
+export function isSettingsDraftDirty(draft: SettingsDraft, saved: SettingsDraft): boolean {
+  return (
+    draft.correctionInstructions !== saved.correctionInstructions ||
+    draft.analysisProfile !== saved.analysisProfile ||
+    draft.reportApplyFailures !== saved.reportApplyFailures
+  );
 }
 
 /** Maps a domain failure into the user-facing message rendered in the form. */

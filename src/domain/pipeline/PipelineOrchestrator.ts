@@ -28,7 +28,7 @@ import type { PipelineHandler } from "./handlers/ReadTextHandler.types";
  *   new AnalyzeChunksHandler(),
  *   new DeduplicateHandler(),
  *   new GuardAppliedHandler(),
- *   new ApplySuggestionsHandler(),
+ *   new ApplySuggestionsHandler(applyFailureDiagnosticsPort),
  * ]);
  *
  * await orchestrator.run(ctx);

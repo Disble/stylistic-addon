@@ -1,7 +1,4 @@
-import type * as React from "react";
-import { isValidElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppProps } from "../components/App";
 import {
   DEFAULT_MAX_CHUNK_SIZE,
   MAX_RETRIES,
@@ -13,11 +10,17 @@ import {
   deferred,
   getTaskpaneMocks,
   getTaskpaneReactMocks,
-  importTaskpane,
   makeSuggestion,
   resetTaskpaneHarness,
   teardownTaskpaneHarness,
 } from "./TaskpaneTestHelper";
+import {
+  APPLY_FAILURE_REPORTING_KEY,
+  flushTaskpaneWork,
+  getRenderedAppProps,
+  importTaskpaneRuntime,
+  installOfficeRuntime,
+} from "./TaskpaneRuntimeTestHelper";
 
 function getRequiredElement(doc: ReturnType<typeof createTaskpaneDocument>, id: string) {
   const el = doc.getElementById(id);
@@ -25,68 +28,6 @@ function getRequiredElement(doc: ReturnType<typeof createTaskpaneDocument>, id: 
     throw new Error(`Missing fake DOM element: ${id}`);
   }
   return el;
-}
-
-function getRenderedAppProps(reactMocks: ReturnType<typeof getTaskpaneReactMocks>): AppProps {
-  const lastRenderCall = reactMocks.render.mock.calls[reactMocks.render.mock.calls.length - 1];
-  const renderedTree = lastRenderCall?.[0];
-
-  if (!isValidElement<{ children?: React.ReactNode }>(renderedTree)) {
-    throw new Error("Missing rendered App element in React mock tree");
-  }
-
-  const appElement = renderedTree.props.children;
-  if (!isValidElement<AppProps>(appElement)) {
-    throw new Error("Missing rendered App element in React mock tree");
-  }
-
-  return appElement.props;
-}
-
-async function importTaskpaneRuntime() {
-  await importTaskpane();
-
-  const [resultsPanelStore, taskpaneShellStore] = await Promise.all([
-    import("../ResultsPanelStore"),
-    import("../TaskpaneShellStore"),
-  ]);
-
-  return {
-    getResultsPanelState: resultsPanelStore.getResultsPanelState,
-    resetResultsPanelState: resultsPanelStore.resetResultsPanelState,
-    getTaskpaneShellState: taskpaneShellStore.getTaskpaneShellState,
-    resetTaskpaneShellState: taskpaneShellStore.resetTaskpaneShellState,
-    setTaskpaneSelectedGenero: taskpaneShellStore.setTaskpaneSelectedGenero,
-  };
-}
-
-type OfficeRuntimeStorageMock = {
-  getItem: ReturnType<typeof vi.fn>;
-  setItem: ReturnType<typeof vi.fn>;
-  removeItem: ReturnType<typeof vi.fn>;
-};
-
-function installOfficeRuntime(storage?: OfficeRuntimeStorageMock): OfficeRuntimeStorageMock {
-  const resolvedStorage =
-    storage ??
-    ({
-      getItem: vi.fn().mockResolvedValue(null),
-      setItem: vi.fn().mockResolvedValue(undefined),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-    } satisfies OfficeRuntimeStorageMock);
-
-  (
-    globalThis as unknown as { OfficeRuntime?: { storage?: OfficeRuntimeStorageMock } }
-  ).OfficeRuntime = { storage: resolvedStorage };
-
-  return resolvedStorage;
-}
-
-async function flushTaskpaneWork(times = 8) {
-  await Array.from({ length: times }).reduce<Promise<void>>(
-    (pending) => pending.then(() => undefined),
-    Promise.resolve()
-  );
 }
 
 describe("taskpane entrypoint", () => {
@@ -440,6 +381,79 @@ describe("taskpane entrypoint", () => {
     expect(getTaskpaneShellState().analysisError.visible).toBe(false);
   });
 
+  /** Runs a retry-query whose apply leaves one not-found suggestion. */
+  async function runRetryQueryWithOneNotFound(storedReporting: string | null): Promise<void> {
+    const doc = createTaskpaneDocument();
+    const officeHarness = createOffice();
+    installOfficeRuntime({
+      getItem: vi.fn(async (key: string) =>
+        key === APPLY_FAILURE_REPORTING_KEY ? storedReporting : null
+      ),
+      setItem: vi.fn().mockResolvedValue(undefined),
+      removeItem: vi.fn().mockResolvedValue(undefined),
+    });
+    (globalThis as any).document = doc;
+    (globalThis as any).Office = officeHarness.office;
+    const stale = makeSuggestion({ id: "0123456789abcdef", anchor: "y audífonos" });
+
+    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.retryableAnalysisId = "a1";
+      ctx.emitter.emitAbort("La consulta del análisis falló localmente: Failed to fetch.");
+    });
+    taskpaneMocks.getAnalysis.mockResolvedValueOnce({
+      analysisId: "a1",
+      status: "completed",
+      chunks: [{ chunkIndex: 0, status: "completed", suggestions: [stale], dropped: 0 }],
+    });
+    taskpaneMocks.applySuggestions.mockResolvedValueOnce({
+      successCount: 0,
+      failedSuggestions: [
+        {
+          suggestion: stale,
+          reason: "not-found",
+          message: "Anchor no encontrado en el contexto",
+          locateFailure: { stage: "anchor", observedText: "El reloj y los audífonos." },
+        },
+      ],
+      pendingAfter: {
+        pendingStylisticArtifacts: 0,
+        hasPendingStylisticArtifacts: false,
+        trackChangesActive: true,
+      },
+      documentState: "idle",
+      trackChangesActivatedForBatch: false,
+    });
+
+    await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    const appProps = getRenderedAppProps(reactMocks);
+    await appProps.onAnalyze();
+    await flushTaskpaneWork();
+    await appProps.onRetryAnalysisQuery();
+    await flushTaskpaneWork();
+  }
+
+  it("reports not-found suggestions applied by a retry-query to the hub", async () => {
+    await runRetryQueryWithOneNotFound(null);
+
+    expect(taskpaneMocks.reportApplyFailure).toHaveBeenCalledWith({
+      suggestionId: "0123456789abcdef",
+      documentId: "8f14e45f-ceea-467a-a866-051b5c2b1b1a",
+      reason: "not-found",
+      stage: "anchor",
+      message: "Anchor no encontrado en el contexto",
+      observedText: "El reloj y los audífonos.",
+    });
+  });
+
+  it("reports nothing to the hub when the user turned apply-failure reporting off", async () => {
+    await runRetryQueryWithOneNotFound("off");
+
+    expect(taskpaneMocks.reportApplyFailure).not.toHaveBeenCalled();
+  });
+
   it("keeps the retry-query affordance with the real cause when the query fails again", async () => {
     const doc = createTaskpaneDocument();
     const officeHarness = createOffice();
@@ -520,181 +534,6 @@ describe("taskpane entrypoint", () => {
     expect(getTaskpaneShellState().status.message).toBe(
       "2 comentario(s) eliminado(s), 0 conservado(s)."
     );
-  });
-
-  it("hydrates the persisted analysis profile only when the stored id is known", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    const storage = installOfficeRuntime({
-      getItem: vi.fn().mockResolvedValue("ensayo-academico"),
-      setItem: vi.fn().mockResolvedValue(undefined),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-    });
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    expect(storage.getItem).toHaveBeenCalledWith("stylistic.preferences.analysis-profile.v1");
-    expect(getTaskpaneShellState().selectedGenero).toBe("ensayo-academico");
-  });
-
-  it("ignores invalid persisted analysis profile ids and keeps the default", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    installOfficeRuntime({
-      getItem: vi.fn().mockResolvedValue("perfil-inexistente"),
-      setItem: vi.fn().mockResolvedValue(undefined),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-    });
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    expect(getTaskpaneShellState().selectedGenero).toBe("narrativa-literaria");
-  });
-
-  it("does NOT auto-persist analysis profile changes after bootstrap", async () => {
-    // Settings is now draft + Save: changing the shell store directly must
-    // not write to OfficeRuntime. Persistence only happens via the save flow.
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    const storage = installOfficeRuntime({
-      getItem: vi.fn().mockResolvedValue(null),
-      setItem: vi.fn().mockResolvedValue(undefined),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-    });
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    const { setTaskpaneSelectedGenero: setSelectedGeneroFromStore } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-    storage.setItem.mockClear();
-
-    setSelectedGeneroFromStore("general");
-    await flushTaskpaneWork();
-
-    expect(storage.setItem).not.toHaveBeenCalled();
-  });
-
-  it("exposes loadPreferences as an App prop wired to the hub preferences endpoint", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    installOfficeRuntime();
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          correctionInstructions: "Vigilá X.",
-          correctionInstructionsMaxLength: 4000,
-        }),
-        { status: 200, headers: { "content-type": "application/json" } }
-      )
-    );
-    (globalThis as any).fetch = fetchMock;
-
-    await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    const result = await appProps.loadPreferences();
-
-    expect(result).toEqual({
-      correctionInstructions: "Vigilá X.",
-      correctionInstructionsMaxLength: 4000,
-    });
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/v1\/preferences$/),
-      expect.objectContaining({ method: "GET" })
-    );
-  });
-
-  it("exposes savePreferences as an App prop and persists profile + instructions atomically", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    const storage = installOfficeRuntime({
-      getItem: vi.fn().mockResolvedValue(null),
-      setItem: vi.fn().mockResolvedValue(undefined),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-    });
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    const putResponseBody = {
-      correctionInstructions: "Vigilá Y.",
-      correctionInstructionsMaxLength: 4000,
-    };
-    const fetchMock = vi.fn().mockImplementation(
-      async () =>
-        new Response(JSON.stringify(putResponseBody), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        })
-    );
-    (globalThis as any).fetch = fetchMock;
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-    storage.setItem.mockClear();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    const result = await appProps.savePreferences("Vigilá Y.", "general");
-
-    expect(result).toEqual(putResponseBody);
-    expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringMatching(/\/api\/v1\/preferences$/),
-      expect.objectContaining({
-        method: "PUT",
-        body: JSON.stringify({ correctionInstructions: "Vigilá Y." }),
-      })
-    );
-    expect(storage.setItem).toHaveBeenCalledWith(
-      "stylistic.preferences.analysis-profile.v1",
-      "general"
-    );
-    expect(getTaskpaneShellState().selectedGenero).toBe("general");
-  });
-
-  it("does NOT persist the profile when the backend save fails", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    const storage = installOfficeRuntime({
-      getItem: vi.fn().mockResolvedValue(null),
-      setItem: vi.fn().mockResolvedValue(undefined),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-    });
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ error: "unauthenticated" }), {
-        status: 401,
-        headers: { "content-type": "application/json" },
-      })
-    );
-    (globalThis as any).fetch = fetchMock;
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-    storage.setItem.mockClear();
-    const initialProfile = getTaskpaneShellState().selectedGenero;
-
-    const appProps = getRenderedAppProps(reactMocks);
-
-    await expect(appProps.savePreferences("Vigilá Y.", "general")).rejects.toMatchObject({
-      reason: "unauthenticated",
-    });
-    expect(storage.setItem).not.toHaveBeenCalled();
-    expect(getTaskpaneShellState().selectedGenero).toBe(initialProfile);
   });
 
   it("delegates disabling Track Changes and hides the CTA afterward", async () => {

@@ -9,17 +9,23 @@
  * Progress is reported per suggestion via `ProgressCallback`, which maps
  * to `PipelineEventEmitter.emitProgress()` for the UI.
  *
- * After completion, emits the final `onComplete` event with all results.
+ * After completion, emits the final `onComplete` event with all results and
+ * reports every not-found failure through the diagnostics port without
+ * waiting for it.
  *
  * @module ApplySuggestionsHandler
  */
 
+import { reportApplyFailures } from "../../diagnostics/reportApplyFailures";
+import type { IApplyFailureDiagnosticsPort } from "../../ports";
 import type { PipelineContext } from "../PipelineContext";
 import type { AnalysisPhase, ProgressCallback } from "../PipelineEvents.types";
 import type { PipelineHandler } from "./ReadTextHandler.types";
 
 /** Applies pending suggestions through the document port. */
 export class ApplySuggestionsHandler implements PipelineHandler {
+  constructor(private readonly applyFailureDiagnostics: IApplyFailureDiagnosticsPort) {}
+
   /** Reads pending suggestions after guard filtering completed. */
   private requirePendingSuggestions(ctx: PipelineContext) {
     if (!ctx.pendingSuggestions) {
@@ -51,6 +57,7 @@ export class ApplySuggestionsHandler implements PipelineHandler {
     );
 
     ctx.result = result;
+    reportApplyFailures(this.applyFailureDiagnostics, ctx.documentUuid, result.failedSuggestions);
     ctx.emitter.emitPhaseComplete("applying");
     ctx.emitter.emitComplete(pending, result, ctx.chunkErrors ?? [], ctx.isSelection ?? false);
 

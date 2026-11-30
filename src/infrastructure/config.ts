@@ -17,6 +17,10 @@ import type { Profile } from "../domain/Profile.types";
 /** Storage key for the user-selected analysis profile in OfficeRuntime.storage. */
 export const ANALYSIS_PROFILE_STORAGE_KEY = "stylistic.preferences.analysis-profile.v1";
 
+/** Storage key for whether apply failures are reported to the hub (`on` / `off`). */
+export const APPLY_FAILURE_REPORTING_STORAGE_KEY =
+  "stylistic.preferences.apply-failure-reporting.v1";
+
 /** Document settings key used to persist the stable Word document UUID. */
 export const DOCUMENT_UUID_SETTINGS_KEY = "stylistic.document.uuid.v1";
 
