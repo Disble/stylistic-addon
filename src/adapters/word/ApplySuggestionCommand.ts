@@ -41,6 +41,7 @@ import { ApplySuggestionReplaceRangeResolver } from "./apply-suggestion/ApplySug
 import type { TrackChangeSubtypeResolution } from "./apply-suggestion/TrackChangeSubtypeResolver.types";
 import { TrackChangeSubtypeResolver } from "./apply-suggestion/TrackChangeSubtypeResolver";
 import { buildStylisticCommentContent } from "./StylisticCommentBuilder";
+import type { ApplySuggestionCommandOptions } from "./ApplySuggestionCommand.types";
 import type { TextLocator } from "./WordTextLocatorContext.types";
 
 /**
@@ -60,14 +61,20 @@ export class ApplySuggestionCommand {
 
   constructor(
     private readonly suggestion: Suggestion,
-    private readonly textLocator: TextLocator
+    private readonly textLocator: TextLocator,
+    options: ApplySuggestionCommandOptions = {}
   ) {
     this.id = suggestion.id;
     this.description = `Apply suggestion [${suggestion.type}]: "${suggestion.anchor.substring(0, 40)}" → "${(suggestion.suggestedText ?? "").substring(0, 40)}"`;
     this.identityBuilder = new ApplySuggestionIdentityBuilder();
     this.mutationPatchBuilder = new ApplySuggestionMutationPatchBuilder();
     this.subtypeResolver = new TrackChangeSubtypeResolver();
-    this.anchorResolver = new ApplySuggestionAnchorResolver(suggestion, this.textLocator, this.id);
+    this.anchorResolver = new ApplySuggestionAnchorResolver(
+      suggestion,
+      this.textLocator,
+      this.id,
+      options.rebasedContext
+    );
     this.replaceRangeResolver = new ApplySuggestionReplaceRangeResolver(
       suggestion,
       this.textLocator,
@@ -212,13 +219,15 @@ export class ApplySuggestionCommand {
 
         console.log(`✅ [ApplySuggestionCommand] "${this.id}": insertado exitosamente`);
 
-        const mutationPatch =
-          subtypeResolution.subtype === "formatting"
-            ? undefined
-            : this.mutationPatchBuilder.buildApplyMutationPatch(
-                this.suggestion,
-                containingParagraphText
-              );
+        if (subtypeResolution.subtype === "formatting") {
+          return { success: true, commandId: this.id, mutationPatch: undefined };
+        }
+
+        const mutationPatch = this.mutationPatchBuilder.buildApplyMutationPatch(
+          this.suggestion,
+          containingParagraphText,
+          await this.readParagraphAfterMutation(context, containingParagraph)
+        );
 
         return {
           success: true,
@@ -313,6 +322,28 @@ export class ApplySuggestionCommand {
       const message = this.mutationPatchBuilder.stringifyUnknownError(error);
       console.warn(`⚠️ [ApplySuggestionCommand] "${this.id}": ${message}`);
       return { success: false, commandId: this.id, error: message };
+    }
+  }
+
+  /**
+   * Reads the paragraph as Word exposes it after the mutation, so the batch can
+   * rebase pending contexts of the same sentence. The mutation is already
+   * committed: a failed read returns `undefined` and never fails the apply.
+   */
+  private async readParagraphAfterMutation(
+    context: Word.RequestContext,
+    paragraph: Word.Range
+  ): Promise<string | undefined> {
+    try {
+      paragraph.load("text");
+      await context.sync();
+      return paragraph.text;
+    } catch (error) {
+      const message = this.mutationPatchBuilder.stringifyUnknownError(error);
+      console.warn(
+        `⚠️ [ApplySuggestionCommand] "${this.id}": post-mutation paragraph read failed: ${message}`
+      );
+      return undefined;
     }
   }
 

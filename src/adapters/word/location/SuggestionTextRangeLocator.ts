@@ -63,6 +63,18 @@ export class SuggestionTextRangeLocator {
       searchText: suggestion.context,
     });
     if (!contextRange) {
+      const { rebasedContext, ...optionsWithoutRebase } = options;
+      if (rebasedContext && rebasedContext !== suggestion.context) {
+        this.log(options, "context not found — retrying with the context rebased in this batch");
+        return this.resolve(
+          context,
+          body,
+          { ...suggestion, context: rebasedContext },
+          optionsWithoutRebase,
+          readObservedText
+        );
+      }
+
       this.log(options, "context not found — ambiguous-location abort before action");
       return {
         range: null,

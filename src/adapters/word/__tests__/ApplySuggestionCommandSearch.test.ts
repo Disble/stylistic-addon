@@ -5,9 +5,20 @@ import {
   installWordContext,
   makeSuggestion,
 } from "./ApplySuggestionCommandTestHelper";
+import type { MockRange } from "./ApplySuggestionCommandTestHelper.types";
 import { WordTextLocatorAdapter } from "../WordTextLocatorAdapter";
 
 const textLocator = new WordTextLocatorAdapter();
+
+type MockParagraphRange = { text: string; load: ReturnType<typeof vi.fn> };
+
+/** Returns the mocked whole-paragraph range that holds a mocked range. */
+function paragraphOf(range: MockRange): MockParagraphRange {
+  const getFirst = range.paragraphs.getFirst as unknown as () => {
+    getRange: (rangeLocation: string) => MockParagraphRange;
+  };
+  return getFirst().getRange("Whole");
+}
 
 describe("ApplySuggestionCommand search behavior", () => {
   beforeEach(() => {
@@ -70,6 +81,96 @@ describe("ApplySuggestionCommand search behavior", () => {
       error: "Anchor no encontrado en el contexto",
       locateFailure: { stage: "context" },
     });
+  });
+
+  it("locates through the rebased context when an earlier change made the original stale", async () => {
+    const env = installWordContext({ documentText: "Otro texto." });
+    const rebasedContext = "Contexto fueronfue con texto original.";
+    const search = vi.fn((searchText: string) => ({
+      items: searchText === rebasedContext ? [env.bodyRange] : [],
+      load: vi.fn(),
+    }));
+    env.context.document.body.search = search;
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator, {
+      rebasedContext,
+    }).execute();
+
+    expect(result).toMatchObject({ success: true, commandId: "s1" });
+    expect(search.mock.calls[0]?.[0]).toBe("Contexto con texto original.");
+    expect(env.anchorRange.insertText).toHaveBeenCalledWith("texto sugerido", "Replace");
+  });
+
+  it("never searches the rebased context while the original context still matches", async () => {
+    const env = installWordContext();
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator, {
+      rebasedContext: "Contexto fueronfue con texto original.",
+    }).execute();
+
+    expect(result).toMatchObject({ success: true, commandId: "s1" });
+    expect(env.context.document.body.search).toHaveBeenCalledTimes(1);
+    expect(env.context.document.body.search).toHaveBeenCalledWith("Contexto con texto original.", {
+      matchCase: true,
+      matchWholeWord: false,
+    });
+  });
+
+  it("stays not found when neither the original nor the rebased context is in the document", async () => {
+    const env = installWordContext({ documentText: "Otro texto." });
+    env.context.document.body.search = vi.fn(() => ({ items: [], load: vi.fn() }));
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator, {
+      rebasedContext: "Contexto fueronfue con texto original.",
+    }).execute();
+
+    expect(result).toEqual({
+      success: false,
+      commandId: "s1",
+      error: "Anchor no encontrado en el contexto",
+      locateFailure: { stage: "context" },
+    });
+    expect(env.anchorRange.insertText).not.toHaveBeenCalled();
+  });
+
+  it("reports the paragraph Word exposes after the change when it differs from the one before", async () => {
+    const env = installWordContext();
+    const paragraph = paragraphOf(env.anchorRange);
+    const insertText = env.anchorRange.insertText as unknown as (
+      text: string,
+      insertLocation: string
+    ) => unknown;
+    env.anchorRange.insertText = vi.fn((text: string, insertLocation: string) => {
+      paragraph.text = "Contexto con texto sugeridotexto original.";
+      return insertText(text, insertLocation);
+    });
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
+
+    expect(result).toMatchObject({
+      success: true,
+      mutationPatch: {
+        originalText: "Contexto con texto original.",
+        observedText: "Contexto con texto sugeridotexto original.",
+      },
+    });
+  });
+
+  it("keeps the apply successful when the paragraph cannot be read after the change", async () => {
+    const env = installWordContext();
+    const paragraph = paragraphOf(env.anchorRange);
+    paragraph.load = vi
+      .fn()
+      .mockImplementationOnce(() => undefined)
+      .mockImplementation(() => {
+        throw new Error("GeneralException");
+      });
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
+
+    expect(result).toMatchObject({ success: true, commandId: "s1" });
+    expect(result.mutationPatch).not.toHaveProperty("observedText");
+    expect(paragraph.load).toHaveBeenCalledTimes(2);
   });
 
   it("returns a distinct error when the anchor is missing inside the located context", async () => {

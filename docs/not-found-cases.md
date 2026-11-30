@@ -17,7 +17,10 @@ diagnostics") with the stored suggestion (anchor, context), the failing
 
 ## 2026-11-26 — "audífonos" anchors
 
-**Status:** pending
+**Status:** case A fixed in code (context rebase, see
+[architecture.md](architecture.md#context-drift-inside-one-batch)), not yet
+validated in a real Word host. Case B stays not-found by design: its anchor
+`"audífonos"` overlaps the anchor that case A changes (`"y audífonos"`).
 
 **Context**
 
@@ -87,7 +90,9 @@ plus the exact paragraph text (including code points around `audífonos`).
 
 ## 2026-11-29 — "ella terminaría arrastrada con ella"
 
-**Status:** pending
+**Status:** fixed in code (context rebase, see
+[architecture.md](architecture.md#context-drift-inside-one-batch)), not yet
+validated in a real Word host.
 
 **Context**
 

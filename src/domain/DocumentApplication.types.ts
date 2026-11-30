@@ -96,6 +96,12 @@ export interface ApplyMutationPatch {
 
   /** Snapshot-local end offset of the original affected anchor. */
   affectedEnd: number;
+
+  /**
+   * Paragraph text Word exposes after the mutation, tracked changes included.
+   * Present only when it was read and differs from `originalText`.
+   */
+  observedText?: string;
 }
 
 /** Type of tracked change operation used by the Word adapter strategy. */

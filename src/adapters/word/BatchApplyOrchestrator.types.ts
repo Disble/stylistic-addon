@@ -21,3 +21,13 @@ export type BatchApplyDependencies = {
     patch: NonNullable<CommandResult["mutationPatch"]>
   ) => Promise<Suggestion["positionHint"] | undefined>;
 };
+
+/** Where one applied change sits in a paragraph, before and after it. */
+export type ChangeSite = {
+  /** Start offset of the changed anchor, the same before and after. */
+  start: number;
+  /** End offset of the anchor in the paragraph before the change. */
+  endBefore: number;
+  /** End offset of the text that took its place in the paragraph after. */
+  endAfter: number;
+};
