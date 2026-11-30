@@ -71,7 +71,7 @@ jobs:
             --version "$VERSION" \
             --channel stable \
             --release-notes "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}" \
-            --requires '{"api":["v1"],"scopes":["status","analyses","feedback","preferences"]}'
+            --requires '{"api":["v1"],"scopes":["status","analyses","feedback","preferences","diagnostics"]}'
 
       - name: Publish the GitHub release
         env:
