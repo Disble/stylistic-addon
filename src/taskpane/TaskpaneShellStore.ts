@@ -59,6 +59,11 @@ export function setTaskpaneSelectedGenero(selectedGenero: AnalysisProfileId): vo
   useTaskpaneShellStore.setState({ selectedGenero });
 }
 
+/** Sets whether apply failures are reported to the hub. */
+export function setTaskpaneReportApplyFailures(reportApplyFailures: boolean): void {
+  useTaskpaneShellStore.setState({ reportApplyFailures });
+}
+
 /** Sets the cleanup CTA visibility. */
 export function setTaskpaneCleanupVisible(cleanupVisible: boolean): void {
   useTaskpaneShellStore.setState({ cleanupVisible });

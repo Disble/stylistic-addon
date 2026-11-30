@@ -8,8 +8,36 @@ import {
 import {
   correctionInstructionsToDraft,
   describeSaveError,
+  isSettingsDraftDirty,
   normalizeCorrectionInstructions,
 } from "../SettingsView.helpers";
+import type { SettingsDraft } from "../SettingsView.types";
+
+const SAVED: SettingsDraft = {
+  correctionInstructions: "Vigila X.",
+  analysisProfile: "general",
+  reportApplyFailures: true,
+};
+
+describe("isSettingsDraftDirty", () => {
+  it("is clean when every value matches what is saved", () => {
+    expect(isSettingsDraftDirty({ ...SAVED }, SAVED)).toBe(false);
+  });
+
+  it("is dirty when only the apply-failure reporting switch changed", () => {
+    expect(isSettingsDraftDirty({ ...SAVED, reportApplyFailures: false }, SAVED)).toBe(true);
+  });
+
+  it("is dirty when only the analysis profile changed", () => {
+    expect(isSettingsDraftDirty({ ...SAVED, analysisProfile: "ensayo-academico" }, SAVED)).toBe(
+      true
+    );
+  });
+
+  it("is dirty when only the correction instructions changed", () => {
+    expect(isSettingsDraftDirty({ ...SAVED, correctionInstructions: null }, SAVED)).toBe(true);
+  });
+});
 
 describe("normalizeCorrectionInstructions", () => {
   it("returns null for an empty string", () => {

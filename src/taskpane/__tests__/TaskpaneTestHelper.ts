@@ -35,7 +35,7 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   hubAnalysisAdapterConstructor: vi.fn(),
   retryDecoratorConstructor: vi.fn(),
   feedbackSendFeedback: vi.fn<(payload: any) => Promise<void>>(),
-  reportLocateFailure: vi.fn<(report: any) => Promise<void>>(),
+  reportApplyFailure: vi.fn<(report: any) => Promise<void>>(),
   getDocumentUuid: vi.fn<() => Promise<string>>(),
   cancelAnalysis: vi.fn<(analysisId: string) => Promise<void>>(),
   getAnalysis: vi.fn<(analysisId: string) => Promise<any>>(),
@@ -191,10 +191,10 @@ vi.mock("../../domain/pipeline/PipelineOrchestrator", () => ({
   },
 }));
 
-vi.mock("../../adapters/hub/HubLocateFailureDiagnosticsAdapter", () => ({
-  HubLocateFailureDiagnosticsAdapter: class {
-    reportLocateFailure(report: any) {
-      return hoistedTaskpaneMocks.reportLocateFailure(report);
+vi.mock("../../adapters/hub/HubApplyFailureDiagnosticsAdapter", () => ({
+  HubApplyFailureDiagnosticsAdapter: class {
+    reportApplyFailure(report: any) {
+      return hoistedTaskpaneMocks.reportApplyFailure(report);
     }
   },
 }));
@@ -280,7 +280,7 @@ export function resetTaskpaneHarness() {
     trackChangesActivatedForBatch: false,
   });
   taskpaneMocks.feedbackSendFeedback.mockResolvedValue(undefined);
-  taskpaneMocks.reportLocateFailure.mockResolvedValue(undefined);
+  taskpaneMocks.reportApplyFailure.mockResolvedValue(undefined);
   taskpaneMocks.getDocumentUuid.mockResolvedValue("8f14e45f-ceea-467a-a866-051b5c2b1b1a");
   taskpaneMocks.cancelAnalysis.mockResolvedValue(undefined);
   taskpaneMocks.getAnalysis.mockRejectedValue(new Error("poll timeout"));

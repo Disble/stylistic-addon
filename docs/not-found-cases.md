@@ -6,18 +6,30 @@ what was observed so it can be reproduced and debugged later. Generic causes liv
 
 Status values: `pending` (not investigated), `investigating`, `resolved` (link the fix).
 
-**Capturing new cases:** turn on the locate-failure log in the hub's Server
-screen. Each "No encontrado" then lands as one JSON line in
-`addin-locate-failures.log` (hub logs folder, included in "Export
-diagnostics") with the stored suggestion (anchor, context), the failing
-`stage`, and the text Word held (`observedText`). See
-[api-contract.md](api-contract.md#locate-failure-diagnostics).
+**Capturing new cases:** keep "Enviar al hub las sugerencias que no se pudieron
+aplicar" on in the add-in's Settings (the default). Each failed suggestion then lands as one JSON line in
+`addin-apply-failures.log` (hub logs folder, included in "Export diagnostics")
+with the stored suggestion (anchor, context), the failure `reason` and `stage`,
+the text Word held (`observedText`) or why it is missing
+(`observedTextUnavailable`), the rebased context when one was searched, and the
+suggestions the batch applied before it (`appliedBefore`). See
+[api-contract.md](api-contract.md#apply-failure-diagnostics).
 
 ---
 
 ## 2026-11-26 — "audífonos" anchors
 
-**Status:** pending
+**Status:** case A fixed in code (context rebase, see
+[architecture.md](architecture.md#context-drift-inside-one-batch)), not yet
+reproduced in a real Word host on this exact paragraph. Case B stays not-found
+by design: its anchor `"audífonos"` overlaps the anchor that case A changes
+(`"y audífonos"`).
+
+Real-host check on 2026-11-29 (Word desktop, build of
+`fix/same-sentence-context-drift` served by a dev hub): two analysis runs, one
+with 40 suggestions over an 8,457-character selection, 0 "No encontradas". Under
+observation: those runs do not prove that a same-sentence rebase happened in
+them, so a new not-found must be logged here or captured by the hub log.
 
 **Context**
 
@@ -87,7 +99,9 @@ plus the exact paragraph text (including code points around `audífonos`).
 
 ## 2026-11-29 — "ella terminaría arrastrada con ella"
 
-**Status:** pending
+**Status:** fixed in code (context rebase, see
+[architecture.md](architecture.md#context-drift-inside-one-batch)), not yet
+validated in a real Word host.
 
 **Context**
 
@@ -97,7 +111,7 @@ plus the exact paragraph text (including code points around `audífonos`).
 - Result counts: `Todas 11`, `Alta 9`, `Media 1`, `No encontradas 1`; status
   "10 aplicada(s), 1 no encontrada(s) (selección)."
 - Not reported to the hub: the add-in running in Word did not include the
-  locate-failure reporting yet (branch not built or released).
+  apply-failure reporting yet (branch not built or released).
 
 **Case C**
 

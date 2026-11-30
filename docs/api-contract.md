@@ -38,7 +38,7 @@ This page only describes the add-in's side of it.
 | `GET /analyses/{analysisId}`            | `HubAnalysisAdapter.getAnalysis`      | Polls the analysis until it stops running. |
 | `POST /analyses/{analysisId}/cancel`    | `HubAnalysisAdapter.cancelAnalysis`   | Cancels the whole analysis.                |
 | `POST /feedback`                        | `HubFeedbackAdapter.sendFeedback`     | Fire-and-forget accept/reject feedback.    |
-| `POST /diagnostics/locate-failures`     | `HubLocateFailureDiagnosticsAdapter`  | Fire-and-forget "No encontrado" report.    |
+| `POST /diagnostics/apply-failures`      | `HubApplyFailureDiagnosticsAdapter`   | Fire-and-forget apply-failure report.      |
 | `GET /preferences`, `PUT /preferences`  | `HubUserCorrectionPreferencesAdapter` | Standing correction instructions.          |
 
 ## Analysis
@@ -204,33 +204,54 @@ The `genre` field tells the hub which analysis style to apply:
 suggestion by its id. The add-in never waits for or shows the outcome: every
 failure is logged and swallowed so it cannot block resolving suggestions.
 
-## Locate-Failure Diagnostics
+## Apply-Failure Diagnostics
 
-Every suggestion that fails to apply as `not-found` (from the pipeline or a
-retry-query) is posted to `POST /diagnostics/locate-failures` (scope
-`diagnostics`) with:
+While the add-in setting "Enviar al hub las sugerencias que no se pudieron
+aplicar" is on (the default), every suggestion that fails to apply, whatever the
+reason (from the pipeline or a retry-query), is posted to
+`POST /diagnostics/apply-failures` (scope `diagnostics`) with:
 
 ```json
 {
   "suggestionId": "0123456789abcdef",
   "documentId": "<uuid>",
+  "reason": "not-found | covered-by-existing-cc | command-error",
   "stage": "context | anchor | unknown",
   "message": "Anchor no encontrado en el contexto",
   "observedText": "optional, text Word held near the expected spot",
+  "rebasedContext": "optional, the context rebased in this batch that was also searched",
+  "observedTextUnavailable": "optional, anchor-not-found | read-failed",
+  "appliedBefore": ["optional, ids this batch applied before, oldest first"],
   "addinVersion": "1.2.0",
   "host": { "platform": "PC", "version": "16.0.x" }
 }
 ```
 
-`stage` is `context` when the suggestion's context was not found in the body,
-`anchor` when the context was found but the anchor was not inside it. The
-adapter truncates `message` to 500, `observedText` to 4,000 and the labels to
-64 characters; the body is strict, so it sends no other field. The hub answers
-202 whether its log is on or off, and writes nothing until the user turns the
-log on in the hub's Server screen; then it appends one JSON line, joined with
-the stored suggestion, to `addin-locate-failures.log` in its logs folder
-(rotated at 5 MB, included in "Export diagnostics"). The add-in never waits for
-the request and swallows every failure, including a 404 from an older hub.
+- `reason` is the apply failure reason. Failures other than `not-found` carry
+  `stage: "unknown"` and the command error as `message`.
+- `stage` is `context` when the suggestion's context was not found in the body,
+  `anchor` when the context was found but the anchor was not inside it.
+- `rebasedContext` is present when an earlier change of the batch rewrote the
+  sentence, the original context missed, and the rebased one missed too.
+- `observedTextUnavailable` says why a `context` miss has no `observedText`:
+  the anchor was not found in the body (`anchor-not-found`), or reading its
+  paragraph failed (`read-failed`). The hub refuses it with any other stage or
+  next to `observedText`.
+- `appliedBefore` lists the suggestions the same batch applied before this
+  failure, oldest first; the adapter sends the most recent 200 and omits an
+  empty list.
+
+When the user turns the setting off, the add-in sends nothing. The choice is
+stored per user in `OfficeRuntime.storage` and read before every report.
+
+The adapter truncates `message` to 500, `observedText` and `rebasedContext` to
+4,000 and the labels to 64 characters; the body is strict, so it sends no other
+field. The hub answers 202 and appends one JSON line, joined with the stored
+suggestion (and each `appliedBefore` id with its stored suggestion), to
+`addin-apply-failures.log` in its logs folder (rotated at 5 MB, included in
+"Export diagnostics"). The hub has no switch of its own: the add-in setting is
+the only control, and each line holds excerpts of the document. The add-in never waits for the request and swallows every
+failure, including a 404 from an older hub.
 
 ## Correction Preferences
 

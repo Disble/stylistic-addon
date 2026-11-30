@@ -5,18 +5,23 @@ import type { AnalysisProfileOption } from "../AnalysisProfileSection";
 /** Loads the user's persisted correction preferences from the backend. */
 export type SettingsLoadPreferences = () => Promise<UserCorrectionPreferences>;
 
+/** Every value the settings form saves at once. */
+export type SettingsDraft = Readonly<{
+  correctionInstructions: string | null;
+  analysisProfile: AnalysisProfileId;
+  reportApplyFailures: boolean;
+}>;
+
 /**
- * Persists the full settings form atomically:
+ * Persists the full settings form:
  * - PUT the correction instructions to the backend
- * - persist the analysis profile to OfficeRuntime
- * - commit the new profile into the shell store on success
+ * - persist the analysis profile and the apply-failure reporting choice to
+ *   OfficeRuntime
+ * - commit both into the shell store on success
  *
- * Throws on any failure; partial commits are not allowed.
+ * Throws on any failure; nothing is stored locally when the backend save fails.
  */
-export type SettingsSavePreferences = (
-  correctionInstructions: string | null,
-  analysisProfile: AnalysisProfileId
-) => Promise<UserCorrectionPreferences>;
+export type SettingsSavePreferences = (draft: SettingsDraft) => Promise<UserCorrectionPreferences>;
 
 /** Props required to render the full settings view. */
 export type SettingsViewProps = Readonly<{
@@ -51,6 +56,8 @@ export type SettingsViewState = Readonly<{
   correctionInstructionsMaxLength: number;
   isLoadingPreferences: boolean;
   onCorrectionInstructionsChange: (value: string) => void;
+  reportApplyFailuresDraft: boolean;
+  onReportApplyFailuresChange: (checked: boolean) => void;
   isDirty: boolean;
   isSaving: boolean;
   saveError?: string;

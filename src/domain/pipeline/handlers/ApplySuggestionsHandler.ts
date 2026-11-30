@@ -16,15 +16,15 @@
  * @module ApplySuggestionsHandler
  */
 
-import { reportLocateFailures } from "../../diagnostics/reportLocateFailures";
-import type { ILocateFailureDiagnosticsPort } from "../../ports";
+import { reportApplyFailures } from "../../diagnostics/reportApplyFailures";
+import type { IApplyFailureDiagnosticsPort } from "../../ports";
 import type { PipelineContext } from "../PipelineContext";
 import type { AnalysisPhase, ProgressCallback } from "../PipelineEvents.types";
 import type { PipelineHandler } from "./ReadTextHandler.types";
 
 /** Applies pending suggestions through the document port. */
 export class ApplySuggestionsHandler implements PipelineHandler {
-  constructor(private readonly locateFailureDiagnostics: ILocateFailureDiagnosticsPort) {}
+  constructor(private readonly applyFailureDiagnostics: IApplyFailureDiagnosticsPort) {}
 
   /** Reads pending suggestions after guard filtering completed. */
   private requirePendingSuggestions(ctx: PipelineContext) {
@@ -57,7 +57,7 @@ export class ApplySuggestionsHandler implements PipelineHandler {
     );
 
     ctx.result = result;
-    reportLocateFailures(this.locateFailureDiagnostics, ctx.documentUuid, result.failedSuggestions);
+    reportApplyFailures(this.applyFailureDiagnostics, ctx.documentUuid, result.failedSuggestions);
     ctx.emitter.emitPhaseComplete("applying");
     ctx.emitter.emitComplete(pending, result, ctx.chunkErrors ?? [], ctx.isSelection ?? false);
 

@@ -16,7 +16,7 @@
  * @module ports
  */
 
-import type { ApplySuggestionsResult, LocateFailureReport } from "./DocumentApplication.types";
+import type { ApplySuggestionsResult, ApplyFailureReport } from "./DocumentApplication.types";
 import type {
   AnalysisReadiness,
   AnalysisRequest,
@@ -59,6 +59,15 @@ export interface IUserPreferencesPort {
 
   /** Persists the user's selected, already-validated analysis-profile id. */
   setAnalysisProfile(value: AnalysisProfileId): Promise<void>;
+
+  /**
+   * Returns whether the user allows reporting apply failures to the hub, or
+   * `undefined` when the user never chose.
+   */
+  getApplyFailureReporting(): Promise<boolean | undefined>;
+
+  /** Persists whether apply failures are reported to the hub. */
+  setApplyFailureReporting(enabled: boolean): Promise<void>;
 }
 
 /**
@@ -247,19 +256,19 @@ export interface IFeedbackPort {
 }
 
 // ---------------------------------------------------------------------------
-// Locate Failure Diagnostics Port
+// Apply Failure Diagnostics Port
 // ---------------------------------------------------------------------------
 
 /**
- * Contract for reporting suggestions that could not be located in the
+ * Contract for reporting suggestions that could not be applied to the
  * document, so they can be debugged later.
  *
  * Fire-and-forget and best effort: never awaited by the workflow, and
  * implementations must swallow every failure.
  */
-export interface ILocateFailureDiagnosticsPort {
-  /** Reports one not-found suggestion. Never throws. */
-  reportLocateFailure(report: LocateFailureReport): Promise<void>;
+export interface IApplyFailureDiagnosticsPort {
+  /** Reports one suggestion that could not be applied. Never throws. */
+  reportApplyFailure(report: ApplyFailureReport): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------

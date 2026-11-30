@@ -11,6 +11,7 @@ import {
 import {
   correctionInstructionsToDraft,
   describeSaveError,
+  isSettingsDraftDirty,
   normalizeCorrectionInstructions,
 } from "./SettingsView.helpers";
 import { useSettingsViewStyles } from "./SettingsView.styles";
@@ -37,8 +38,8 @@ function useSettingsViewClasses(): SettingsViewClasses {
  *
  * - On mount, calls `loadPreferences` to hydrate the textarea draft and the
  *   max-length contract echoed by the backend. The persisted analysis-profile
- *   value comes from the shell store.
- * - Tracks both fields as a local draft. The shell store is NOT updated as the
+ *   and apply-failure reporting values come from the shell store.
+ * - Tracks every field as a local draft. The shell store is NOT updated as the
  *   user types — it is only committed after a successful save.
  * - Load failures are intentionally swallowed (no inline error UI). The user
  *   would see a scary red message at a passive moment with no action to take —
@@ -53,10 +54,12 @@ function useSettingsViewClasses(): SettingsViewClasses {
 export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
   const classes = useSettingsViewClasses();
   const persistedProfile = useTaskpaneShellStore((state) => state.selectedGenero);
+  const persistedReportApplyFailures = useTaskpaneShellStore((state) => state.reportApplyFailures);
   const isFormDisabled = useTaskpaneShellStore((state) => state.isAnalyzeLoading);
 
   const [state, setState] = React.useState<{
     profileDraftOverride: AnalysisProfileId | null;
+    reportApplyFailuresDraftOverride: boolean | null;
     correctionInstructionsSnapshot: string | null;
     correctionInstructionsDraft: string;
     maxLength: number;
@@ -65,6 +68,7 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
     saveError: string | undefined;
   }>({
     profileDraftOverride: null,
+    reportApplyFailuresDraftOverride: null,
     correctionInstructionsSnapshot: null,
     correctionInstructionsDraft: "",
     maxLength: INITIAL_CORRECTION_INSTRUCTIONS_MAX_LENGTH,
@@ -75,6 +79,8 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
 
   const { loadPreferences, savePreferences } = deps;
   const profileDraft = state.profileDraftOverride ?? persistedProfile;
+  const reportApplyFailuresDraft =
+    state.reportApplyFailuresDraftOverride ?? persistedReportApplyFailures;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -117,6 +123,14 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
     setState((current) => ({ ...current, profileDraftOverride: value, saveError: undefined }));
   }, []);
 
+  const onReportApplyFailuresChange = React.useCallback((checked: boolean) => {
+    setState((current) => ({
+      ...current,
+      reportApplyFailuresDraftOverride: checked,
+      saveError: undefined,
+    }));
+  }, []);
+
   const onCorrectionInstructionsChange = React.useCallback((value: string) => {
     setState((current) => ({
       ...current,
@@ -125,11 +139,18 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
     }));
   }, []);
 
-  const isInstructionsDirty =
-    normalizeCorrectionInstructions(state.correctionInstructionsDraft) !==
-    state.correctionInstructionsSnapshot;
-  const isProfileDirty = profileDraft !== persistedProfile;
-  const isDirty = isInstructionsDirty || isProfileDirty;
+  const isDirty = isSettingsDraftDirty(
+    {
+      correctionInstructions: normalizeCorrectionInstructions(state.correctionInstructionsDraft),
+      analysisProfile: profileDraft,
+      reportApplyFailures: reportApplyFailuresDraft,
+    },
+    {
+      correctionInstructions: state.correctionInstructionsSnapshot,
+      analysisProfile: persistedProfile,
+      reportApplyFailures: persistedReportApplyFailures,
+    }
+  );
 
   const onSave = React.useCallback(() => {
     if (state.isSaving) return;
@@ -138,10 +159,15 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
     void (async () => {
       try {
         const normalized = normalizeCorrectionInstructions(state.correctionInstructionsDraft);
-        const result = await savePreferences(normalized, profileDraft);
+        const result = await savePreferences({
+          correctionInstructions: normalized,
+          analysisProfile: profileDraft,
+          reportApplyFailures: reportApplyFailuresDraft,
+        });
         setState((current) => ({
           ...current,
           profileDraftOverride: null,
+          reportApplyFailuresDraftOverride: null,
           correctionInstructionsSnapshot: result.correctionInstructions,
           correctionInstructionsDraft: correctionInstructionsToDraft(result.correctionInstructions),
           maxLength: result.correctionInstructionsMaxLength,
@@ -156,7 +182,13 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
         setState((current) => ({ ...current, isSaving: false }));
       }
     })();
-  }, [profileDraft, savePreferences, state.correctionInstructionsDraft, state.isSaving]);
+  }, [
+    profileDraft,
+    reportApplyFailuresDraft,
+    savePreferences,
+    state.correctionInstructionsDraft,
+    state.isSaving,
+  ]);
 
   return {
     classes,
@@ -168,6 +200,8 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
     correctionInstructionsMaxLength: state.maxLength,
     isLoadingPreferences: state.isLoadingPreferences,
     onCorrectionInstructionsChange,
+    reportApplyFailuresDraft,
+    onReportApplyFailuresChange,
     isDirty,
     isSaving: state.isSaving,
     saveError: state.saveError,
