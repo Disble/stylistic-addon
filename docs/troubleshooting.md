@@ -287,8 +287,7 @@ apply workflow owns Track Changes activation.
 
 Real cases pending investigation are logged in [not-found-cases.md](not-found-cases.md).
 To capture the data a case needs, keep "Enviar al hub las sugerencias que no se
-pudieron aplicar" on in the add-in's Settings, turn on "Log suggestions Word
-could not apply" in the hub's Server screen, and reproduce: each failed suggestion lands in
+pudieron aplicar" on in the add-in's Settings (the default) and reproduce: each failed suggestion lands in
 `addin-apply-failures.log` with the context, the anchor, the text Word held and
 the suggestions applied before it.
 

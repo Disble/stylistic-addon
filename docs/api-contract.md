@@ -246,12 +246,11 @@ stored per user in `OfficeRuntime.storage` and read before every report.
 
 The adapter truncates `message` to 500, `observedText` and `rebasedContext` to
 4,000 and the labels to 64 characters; the body is strict, so it sends no other
-field. The hub answers 202 whether its log is on or off, and writes nothing
-until the user turns on "Log suggestions Word could not apply" in the hub's
-Server screen; then it appends one JSON line, joined with the stored suggestion
-(and each `appliedBefore` id with its stored suggestion), to
+field. The hub answers 202 and appends one JSON line, joined with the stored
+suggestion (and each `appliedBefore` id with its stored suggestion), to
 `addin-apply-failures.log` in its logs folder (rotated at 5 MB, included in
-"Export diagnostics"). The add-in never waits for the request and swallows every
+"Export diagnostics"). The hub has no switch of its own: the add-in setting is
+the only control, and each line holds excerpts of the document. The add-in never waits for the request and swallows every
 failure, including a 404 from an older hub.
 
 ## Correction Preferences
