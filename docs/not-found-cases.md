@@ -53,6 +53,14 @@ match (or its paragraph). If the `context` is not found, the result is
 `not-found` even when the anchor itself is in the document. Position hints only
 affect ordering, not location.
 
+**Prior evidence:** context drift is a known, lab-confirmed cause (H4,
+Experiment D in `reject-word-testing/BITACORA_APPLY_SUGGESTION_ISOLATION.md`,
+bug `1000-not-found`). Commit `7c00432` then ordered hintless batches by where
+each context sits in the document. That ordering does not cover overlapping
+contexts: when two suggestions share a sentence, the one whose context starts
+later is applied first and can still change text inside the other's context.
+Cases A, B and C all fit that residual shape.
+
 **Hypotheses**
 
 1. _Leading:_ shared context mutated by an earlier-applied suggestion. A, B and
