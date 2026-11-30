@@ -74,3 +74,37 @@ to the anchor or text form instead.
 **To reproduce:** open the document, find the paragraph with "el reloj y audífonos",
 select the same range, run _Analizar y sugerir_, and capture the analysis telemetry
 plus the exact paragraph text (including code points around `audífonos`).
+
+---
+
+## 2026-11-29 — "ella terminaría arrastrada con ella"
+
+**Status:** pending
+
+**Context**
+
+- Host: Word desktop (Windows), track changes on.
+- Same manuscript as the "audífonos" case.
+- Taskpane header: `Selección activa · 3454 caracteres`.
+- Result counts: `Todas 11`, `Alta 9`, `Media 1`, `No encontradas 1`; status
+  "10 aplicada(s), 1 no encontrada(s) (selección)."
+- Not reported to the hub: the add-in running in Word did not include the
+  locate-failure reporting yet (branch not built or released).
+
+**Case C**
+
+- Category: `estilo`, kind `comentario`, severity high.
+- Anchor not found: `"ella terminaría arrastrada con ella"`
+- Message: "Los dos pronombres femeninos pueden remitir a Ivana o a Rita y
+  obligan a reconstruir quién arrastra a quién. Si Rita es quien acaba
+  arrastrada, conviene nombrarla y explicitar que sigue a Ivana."
+- Paragraph as Word showed it after the run (tracked changes inline):
+  "… Y ~~por supuesto~~ _, por supuesto,_ ella terminaría arrastrada con ella
+  como una hoja por la corriente del río." The anchor text itself is intact.
+
+**Reading:** same shape as hypothesis 1 of the "audífonos" case. A tracked
+change sits in the same sentence right before the anchor, so a `context` that
+spans "por supuesto" no longer matches the body. Unconfirmed: the batch orders
+suggestions by context position, so this holds only if the punctuation change
+was applied before Case C in the same run, or the context already crossed an
+earlier tracked change.
