@@ -214,7 +214,7 @@ flowchart LR
     MCF["HttpClient\nHub token bearer header"]
     RETRY["RetryAnalysisDecorator"]
     FB["HubFeedbackAdapter"]
-    LFD["HubLocateFailureDiagnosticsAdapter"]
+    LFD["HubApplyFailureDiagnosticsAdapter"]
     PREF["HubUserCorrectionPreferencesAdapter"]
   end
 
@@ -312,7 +312,7 @@ src/
 │   ├── hub/
 │   │   ├── HubAnalysisAdapter.ts
 │   │   ├── HubFeedbackAdapter.ts
-│   │   ├── HubLocateFailureDiagnosticsAdapter.ts
+│   │   ├── HubApplyFailureDiagnosticsAdapter.ts
 │   │   ├── HubUserCorrectionPreferencesAdapter.ts
 │   │   └── HubProblemParser.helpers.ts
 │   └── RetryAnalysisDecorator.ts
@@ -399,6 +399,11 @@ The rebase fails closed, and the suggestion stays "No encontrado", when:
 - the pending anchor overlaps the changed anchor (two suggestions on the same
   words), or
 - the change puts a copy of the pending anchor inside the changed text.
+
+When the rebased context misses too, the failure carries it as
+`rebasedContext`, and every failure lists the ids the batch applied before it
+(`appliedBefore`), so the apply-failure log shows which change moved the text
+([api-contract.md](api-contract.md#apply-failure-diagnostics)).
 
 For native Track Changes suggestions, apply creates or reuses an operational
 wrapper Content Control before the Word mutation. That wrapper defines the

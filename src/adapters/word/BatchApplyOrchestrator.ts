@@ -75,6 +75,7 @@ export class BatchApplyOrchestrator {
     let trackChangesActivatedForBatch = false;
     let latestMutationPatch: CommandResult["mutationPatch"];
     const rebasedContexts = new Map<string, string>();
+    const appliedIds: string[] = [];
 
     while (pendingSuggestions.length > 0) {
       for (const suggestion of pendingSuggestions) {
@@ -115,7 +116,8 @@ export class BatchApplyOrchestrator {
         suggestion,
         commandResult,
         failedSuggestions,
-        successCount
+        successCount,
+        appliedIds
       );
 
       this.rebasePendingSnapshotHints(pendingSuggestions, suggestion, commandResult);
@@ -255,10 +257,12 @@ export class BatchApplyOrchestrator {
     suggestion: Suggestion,
     commandResult: CommandResult,
     failedSuggestions: SuggestionApplicationFailure[],
-    successCount: number
+    successCount: number,
+    appliedIds: string[]
   ): number {
     if (commandResult.success) {
       console.log(`✅ [BatchApplyOrchestrator] "${suggestion.id}" aplicada`);
+      appliedIds.push(suggestion.id);
       return successCount + 1;
     }
 
@@ -267,6 +271,7 @@ export class BatchApplyOrchestrator {
       reason: inferApplicationFailureReason(commandResult),
       message: commandResult.error ?? "Error desconocido al aplicar sugerencia",
       ...(commandResult.locateFailure ? { locateFailure: commandResult.locateFailure } : {}),
+      ...(appliedIds.length > 0 ? { appliedBefore: [...appliedIds] } : {}),
     });
     console.warn(`⚠️ [BatchApplyOrchestrator] "${suggestion.id}" falló: ${commandResult.error}`);
     return successCount;

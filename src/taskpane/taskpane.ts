@@ -17,7 +17,7 @@
 
 import { HubAnalysisAdapter } from "../adapters/hub/HubAnalysisAdapter";
 import { HubFeedbackAdapter } from "../adapters/hub/HubFeedbackAdapter";
-import { HubLocateFailureDiagnosticsAdapter } from "../adapters/hub/HubLocateFailureDiagnosticsAdapter";
+import { HubApplyFailureDiagnosticsAdapter } from "../adapters/hub/HubApplyFailureDiagnosticsAdapter";
 import { HubUserCorrectionPreferencesAdapter } from "../adapters/hub/HubUserCorrectionPreferencesAdapter";
 import { ConsoleResolutionObservabilityAdapter } from "../adapters/observability/ConsoleResolutionObservabilityAdapter";
 import { OfficeUserPreferencesAdapter } from "../adapters/preferences/OfficeUserPreferencesAdapter";
@@ -35,7 +35,7 @@ import { PipelineStateMachine } from "../domain/pipeline/PipelineStateMachine";
 import type { AnalysisProfileId } from "../domain/Profile.types";
 import type {
   IFeedbackPort,
-  ILocateFailureDiagnosticsPort,
+  IApplyFailureDiagnosticsPort,
   IUserCorrectionPreferencesPort,
   IUserPreferencesPort,
 } from "../domain/ports";
@@ -89,8 +89,8 @@ const analysisPort = new RetryAnalysisDecorator(
 );
 
 const feedbackPort: IFeedbackPort = new HubFeedbackAdapter(hubHttpClient);
-const locateFailureDiagnosticsPort: ILocateFailureDiagnosticsPort =
-  new HubLocateFailureDiagnosticsAdapter(hubHttpClient, {
+const applyFailureDiagnosticsPort: IApplyFailureDiagnosticsPort =
+  new HubApplyFailureDiagnosticsAdapter(hubHttpClient, {
     // Injected by webpack's DefinePlugin; absent when the module runs under Vitest.
     addinVersion: typeof __ADDIN_VERSION__ === "string" ? __ADDIN_VERSION__ : "unknown",
     readHost: () => ({
@@ -107,7 +107,7 @@ const orchestrator = new PipelineOrchestrator([
   new AnalyzeChunksHandler(),
   new DeduplicateHandler(),
   new GuardAppliedHandler(),
-  new ApplySuggestionsHandler(locateFailureDiagnosticsPort),
+  new ApplySuggestionsHandler(applyFailureDiagnosticsPort),
 ]);
 
 const stateMachine = new PipelineStateMachine();
@@ -127,7 +127,7 @@ const analysisHandlersRuntime: TaskpaneAnalysisHandlersRuntime = {
   cancelState,
   documentPort,
   getSelectedGenero: () => getTaskpaneShellState().selectedGenero,
-  locateFailureDiagnosticsPort,
+  applyFailureDiagnosticsPort,
   orchestrator,
   refreshCleanupVisibility: () => refreshCleanupVisibility(bootstrapRuntime),
   stateMachine,

@@ -485,9 +485,10 @@ describe("taskpane entrypoint", () => {
     await appProps.onRetryAnalysisQuery();
     await flushTaskpaneWork();
 
-    expect(taskpaneMocks.reportLocateFailure).toHaveBeenCalledWith({
+    expect(taskpaneMocks.reportApplyFailure).toHaveBeenCalledWith({
       suggestionId: "0123456789abcdef",
       documentId: "8f14e45f-ceea-467a-a866-051b5c2b1b1a",
+      reason: "not-found",
       stage: "anchor",
       message: "Anchor no encontrado en el contexto",
       observedText: "El reloj y los audífonos.",

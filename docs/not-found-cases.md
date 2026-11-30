@@ -6,12 +6,14 @@ what was observed so it can be reproduced and debugged later. Generic causes liv
 
 Status values: `pending` (not investigated), `investigating`, `resolved` (link the fix).
 
-**Capturing new cases:** turn on the locate-failure log in the hub's Server
-screen. Each "No encontrado" then lands as one JSON line in
-`addin-locate-failures.log` (hub logs folder, included in "Export
-diagnostics") with the stored suggestion (anchor, context), the failing
-`stage`, and the text Word held (`observedText`). See
-[api-contract.md](api-contract.md#locate-failure-diagnostics).
+**Capturing new cases:** turn on "Log suggestions Word could not apply" in the
+hub's Server screen. Each failed suggestion then lands as one JSON line in
+`addin-apply-failures.log` (hub logs folder, included in "Export diagnostics")
+with the stored suggestion (anchor, context), the failure `reason` and `stage`,
+the text Word held (`observedText`) or why it is missing
+(`observedTextUnavailable`), the rebased context when one was searched, and the
+suggestions the batch applied before it (`appliedBefore`). See
+[api-contract.md](api-contract.md#apply-failure-diagnostics).
 
 ---
 
@@ -109,7 +111,7 @@ validated in a real Word host.
 - Result counts: `Todas 11`, `Alta 9`, `Media 1`, `No encontradas 1`; status
   "10 aplicada(s), 1 no encontrada(s) (selección)."
 - Not reported to the hub: the add-in running in Word did not include the
-  locate-failure reporting yet (branch not built or released).
+  apply-failure reporting yet (branch not built or released).
 
 **Case C**
 
