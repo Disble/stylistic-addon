@@ -142,7 +142,9 @@ changes could have moved the text.
 
 `reportApplyFailures` sends one report per failure, whatever its reason, through
 `IApplyFailureDiagnosticsPort` without awaiting it, and skips documents without
-an id. `HubApplyFailureDiagnosticsAdapter` posts it to the hub
+an id. `PreferenceGatedApplyFailureDiagnostics` forwards each report only while
+the user's setting allows it: on by default, read from `OfficeRuntime.storage`
+for every report, and nothing sent when it cannot be read. `HubApplyFailureDiagnosticsAdapter` posts it to the hub
 ([api-contract.md](api-contract.md#apply-failure-diagnostics)); the hub logs it
 only when its user has switched the log on.
 

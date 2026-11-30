@@ -59,6 +59,15 @@ export interface IUserPreferencesPort {
 
   /** Persists the user's selected, already-validated analysis-profile id. */
   setAnalysisProfile(value: AnalysisProfileId): Promise<void>;
+
+  /**
+   * Returns whether the user allows reporting apply failures to the hub, or
+   * `undefined` when the user never chose.
+   */
+  getApplyFailureReporting(): Promise<boolean | undefined>;
+
+  /** Persists whether apply failures are reported to the hub. */
+  setApplyFailureReporting(enabled: boolean): Promise<void>;
 }
 
 /**

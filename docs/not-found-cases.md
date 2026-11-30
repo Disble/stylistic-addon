@@ -6,8 +6,9 @@ what was observed so it can be reproduced and debugged later. Generic causes liv
 
 Status values: `pending` (not investigated), `investigating`, `resolved` (link the fix).
 
-**Capturing new cases:** turn on "Log suggestions Word could not apply" in the
-hub's Server screen. Each failed suggestion then lands as one JSON line in
+**Capturing new cases:** keep "Enviar al hub las sugerencias que no se pudieron
+aplicar" on in the add-in's Settings (the default), and turn on "Log suggestions
+Word could not apply" in the hub's Server screen. Each failed suggestion then lands as one JSON line in
 `addin-apply-failures.log` (hub logs folder, included in "Export diagnostics")
 with the stored suggestion (anchor, context), the failure `reason` and `stage`,
 the text Word held (`observedText`) or why it is missing

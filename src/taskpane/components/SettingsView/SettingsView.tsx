@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button } from "@fluentui/react-components";
 import { ArrowLeftRegular } from "@fluentui/react-icons";
 import { AnalysisProfileSection } from "../AnalysisProfileSection";
+import { ApplyFailureReportingSection } from "../ApplyFailureReportingSection";
 import { CorrectionInstructionsSection } from "../CorrectionInstructionsSection";
 import { SettingsSaveBar } from "../SettingsSaveBar";
 import type { SettingsViewProps } from "./SettingsView.types";
@@ -11,7 +12,8 @@ import { useSettingsView } from "./SettingsView.hooks";
  * Renders the secondary settings page accessed from the main toolbar gear.
  *
  * Hosts user-level configuration that does not belong in the per-run flow
- * (analysis-profile selection, global correction instructions).
+ * (analysis-profile selection, global correction instructions, whether apply
+ * failures are reported to the hub).
  * Uses an explicit draft-and-save model: nothing is persisted until the user
  * clicks the bottom Save bar. While an analysis run is active, the form is
  * disabled so the persisted preferences cannot diverge from the pipeline
@@ -32,6 +34,8 @@ export function SettingsView({
     correctionInstructionsMaxLength,
     isLoadingPreferences,
     onCorrectionInstructionsChange,
+    reportApplyFailuresDraft,
+    onReportApplyFailuresChange,
     isDirty,
     isSaving,
     saveError,
@@ -66,6 +70,11 @@ export function SettingsView({
           maxLength={correctionInstructionsMaxLength}
           onChange={onCorrectionInstructionsChange}
           value={correctionInstructionsDraft}
+        />
+        <ApplyFailureReportingSection
+          checked={reportApplyFailuresDraft}
+          isDisabled={isFormDisabled || isSaving}
+          onChange={onReportApplyFailuresChange}
         />
         <SettingsSaveBar
           isDirty={isDirty && !isFormDisabled}

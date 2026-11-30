@@ -2,7 +2,10 @@
 
 import type { IUserPreferencesPort } from "../../domain/ports";
 import type { AnalysisProfileId } from "../../domain/Profile.types";
-import { ANALYSIS_PROFILE_STORAGE_KEY } from "../../infrastructure/config";
+import {
+  ANALYSIS_PROFILE_STORAGE_KEY,
+  APPLY_FAILURE_REPORTING_STORAGE_KEY,
+} from "../../infrastructure/config";
 
 /**
  * Persists user-level preferences using OfficeRuntime.storage.
@@ -26,6 +29,19 @@ export class OfficeUserPreferencesAdapter implements IUserPreferencesPort {
   /** Persists a validated analysis-profile id under the dedicated storage key. */
   async setAnalysisProfile(value: AnalysisProfileId): Promise<void> {
     await this.getStorage().setItem(ANALYSIS_PROFILE_STORAGE_KEY, value);
+  }
+
+  /** Reads the stored reporting choice; `undefined` when absent or not `on` / `off`. */
+  async getApplyFailureReporting(): Promise<boolean | undefined> {
+    const raw = await this.getStorage().getItem(APPLY_FAILURE_REPORTING_STORAGE_KEY);
+    if (raw === "on") return true;
+    if (raw === "off") return false;
+    return undefined;
+  }
+
+  /** Persists the reporting choice as `on` or `off`. */
+  async setApplyFailureReporting(enabled: boolean): Promise<void> {
+    await this.getStorage().setItem(APPLY_FAILURE_REPORTING_STORAGE_KEY, enabled ? "on" : "off");
   }
 
   private getStorage(): OfficeRuntime.Storage {

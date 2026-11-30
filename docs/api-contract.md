@@ -206,9 +206,10 @@ failure is logged and swallowed so it cannot block resolving suggestions.
 
 ## Apply-Failure Diagnostics
 
-Every suggestion that fails to apply, whatever the reason (from the pipeline or
-a retry-query), is posted to `POST /diagnostics/apply-failures` (scope
-`diagnostics`) with:
+While the add-in setting "Enviar al hub las sugerencias que no se pudieron
+aplicar" is on (the default), every suggestion that fails to apply, whatever the
+reason (from the pipeline or a retry-query), is posted to
+`POST /diagnostics/apply-failures` (scope `diagnostics`) with:
 
 ```json
 {
@@ -239,6 +240,9 @@ a retry-query), is posted to `POST /diagnostics/apply-failures` (scope
 - `appliedBefore` lists the suggestions the same batch applied before this
   failure, oldest first; the adapter sends the most recent 200 and omits an
   empty list.
+
+When the user turns the setting off, the add-in sends nothing. The choice is
+stored per user in `OfficeRuntime.storage` and read before every report.
 
 The adapter truncates `message` to 500, `observedText` and `rebasedContext` to
 4,000 and the labels to 64 characters; the body is strict, so it sends no other

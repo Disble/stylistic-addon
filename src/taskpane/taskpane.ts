@@ -24,6 +24,7 @@ import { OfficeUserPreferencesAdapter } from "../adapters/preferences/OfficeUser
 import { RetryAnalysisDecorator } from "../adapters/RetryAnalysisDecorator";
 import { WordAdapter } from "../adapters/word/WordAdapter";
 import { AnalyzeChunksHandler } from "../domain/pipeline/handlers/AnalyzeChunksHandler";
+import { PreferenceGatedApplyFailureDiagnostics } from "../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
 import { ApplySuggestionsHandler } from "../domain/pipeline/handlers/ApplySuggestionsHandler";
 import { CheckConnectionHandler } from "../domain/pipeline/handlers/CheckConnectionHandler";
 import { ChunkTextHandler } from "../domain/pipeline/handlers/ChunkTextHandler";
@@ -32,7 +33,6 @@ import { GuardAppliedHandler } from "../domain/pipeline/handlers/GuardAppliedHan
 import { ReadTextHandler } from "../domain/pipeline/handlers/ReadTextHandler";
 import { PipelineOrchestrator } from "../domain/pipeline/PipelineOrchestrator";
 import { PipelineStateMachine } from "../domain/pipeline/PipelineStateMachine";
-import type { AnalysisProfileId } from "../domain/Profile.types";
 import type {
   IFeedbackPort,
   IApplyFailureDiagnosticsPort,
@@ -47,8 +47,10 @@ import { HUB_TOKEN_MISSING_MESSAGE } from "./taskpane.constants";
 import { DEFAULT_PROFILES, MAX_RETRIES, RETRY_BASE_DELAY_MS } from "../infrastructure/config";
 import { setSelectionPreviewSnapshot } from "./SelectionPreviewStore";
 import type { ResultsPanelDeps } from "./SuggestionCardRenderer.types";
+import type { SettingsDraft } from "./components/SettingsView";
 import {
   getTaskpaneShellState,
+  setTaskpaneReportApplyFailures,
   setTaskpaneSelectedGenero,
   showTaskpaneStatus,
 } from "./TaskpaneShellStore";
@@ -90,14 +92,17 @@ const analysisPort = new RetryAnalysisDecorator(
 
 const feedbackPort: IFeedbackPort = new HubFeedbackAdapter(hubHttpClient);
 const applyFailureDiagnosticsPort: IApplyFailureDiagnosticsPort =
-  new HubApplyFailureDiagnosticsAdapter(hubHttpClient, {
-    // Injected by webpack's DefinePlugin; absent when the module runs under Vitest.
-    addinVersion: typeof __ADDIN_VERSION__ === "string" ? __ADDIN_VERSION__ : "unknown",
-    readHost: () => ({
-      platform: String(Office.context.diagnostics.platform),
-      version: Office.context.diagnostics.version,
+  new PreferenceGatedApplyFailureDiagnostics(
+    new HubApplyFailureDiagnosticsAdapter(hubHttpClient, {
+      // Injected by webpack's DefinePlugin; absent when the module runs under Vitest.
+      addinVersion: typeof __ADDIN_VERSION__ === "string" ? __ADDIN_VERSION__ : "unknown",
+      readHost: () => ({
+        platform: String(Office.context.diagnostics.platform),
+        version: Office.context.diagnostics.version,
+      }),
     }),
-  });
+    userPreferencesPort
+  );
 const reviewSessionMediator = new ReviewSessionMediator(documentPort, feedbackPort);
 
 const orchestrator = new PipelineOrchestrator([
@@ -139,6 +144,7 @@ const bootstrapRuntime: TaskpaneBootstrapRuntime = {
   onSelectionSnapshot: setSelectionPreviewSnapshot,
   reviewSessionMediator,
   setSelectedGenero: setTaskpaneSelectedGenero,
+  setReportApplyFailures: setTaskpaneReportApplyFailures,
   supportedAnalysisProfiles: DEFAULT_PROFILES.map((profile) => profile.id),
   userCorrectionPreferencesPort,
   userPreferencesPort,
@@ -165,18 +171,18 @@ export async function handleLoadPreferences(): Promise<UserCorrectionPreferences
 }
 
 /**
- * Persists the full settings form atomically:
+ * Persists the full settings form:
  * - PUT correction instructions to the backend (most likely to fail).
- * - Persist the analysis profile in OfficeRuntime storage.
- * - Commit the new profile into the shell store on success.
+ * - Persist the analysis profile and the apply-failure reporting choice in
+ *   OfficeRuntime storage.
+ * - Commit both into the shell store on success.
  *
  * Throws on any failure so the settings page can render an inline message.
  */
 export async function handleSavePreferences(
-  correctionInstructions: string | null,
-  analysisProfile: AnalysisProfileId
+  draft: SettingsDraft
 ): Promise<UserCorrectionPreferences> {
-  return saveTaskpanePreferences(bootstrapRuntime)(correctionInstructions, analysisProfile);
+  return saveTaskpanePreferences(bootstrapRuntime)(draft);
 }
 
 // ---------------------------------------------------------------------------

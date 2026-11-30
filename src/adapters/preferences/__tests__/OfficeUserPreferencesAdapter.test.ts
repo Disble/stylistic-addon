@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ANALYSIS_PROFILE_STORAGE_KEY } from "../../../infrastructure/config";
+import {
+  ANALYSIS_PROFILE_STORAGE_KEY,
+  APPLY_FAILURE_REPORTING_STORAGE_KEY,
+} from "../../../infrastructure/config";
 import { OfficeUserPreferencesAdapter } from "../OfficeUserPreferencesAdapter";
 
 type StorageMock = {
@@ -86,6 +89,55 @@ describe("OfficeUserPreferencesAdapter.setAnalysisProfile", () => {
       ANALYSIS_PROFILE_STORAGE_KEY,
       "periodismo-cultural"
     );
+  });
+});
+
+describe("OfficeUserPreferencesAdapter apply-failure reporting", () => {
+  let storage: StorageMock;
+
+  beforeEach(() => {
+    storage = makeStorageMock();
+    installOfficeRuntime(storage);
+  });
+
+  afterEach(() => {
+    installOfficeRuntime(undefined);
+  });
+
+  it("returns undefined when the user never chose", async () => {
+    storage.getItem.mockResolvedValueOnce(null);
+
+    await expect(new OfficeUserPreferencesAdapter().getApplyFailureReporting()).resolves.toBe(
+      undefined
+    );
+    expect(storage.getItem).toHaveBeenCalledWith(APPLY_FAILURE_REPORTING_STORAGE_KEY);
+  });
+
+  it("reads the stored on and off values", async () => {
+    storage.getItem.mockResolvedValueOnce("on").mockResolvedValueOnce("off");
+    const adapter = new OfficeUserPreferencesAdapter();
+
+    await expect(adapter.getApplyFailureReporting()).resolves.toBe(true);
+    await expect(adapter.getApplyFailureReporting()).resolves.toBe(false);
+  });
+
+  it("returns undefined for a stored value it does not know", async () => {
+    storage.getItem.mockResolvedValueOnce("yes");
+
+    await expect(new OfficeUserPreferencesAdapter().getApplyFailureReporting()).resolves.toBe(
+      undefined
+    );
+  });
+
+  it("persists the choice as on or off under its own key", async () => {
+    storage.setItem.mockResolvedValue(undefined);
+    const adapter = new OfficeUserPreferencesAdapter();
+
+    await adapter.setApplyFailureReporting(false);
+    await adapter.setApplyFailureReporting(true);
+
+    expect(storage.setItem).toHaveBeenNthCalledWith(1, APPLY_FAILURE_REPORTING_STORAGE_KEY, "off");
+    expect(storage.setItem).toHaveBeenNthCalledWith(2, APPLY_FAILURE_REPORTING_STORAGE_KEY, "on");
   });
 });
 
