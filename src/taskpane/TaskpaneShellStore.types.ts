@@ -39,6 +39,8 @@ export type TaskpaneShellState = Readonly<{
   isDisableTrackChangesLoading: boolean;
   isAnalyzeLoading: boolean;
   selectedGenero: AnalysisProfileId;
+  /** Whether apply failures are reported to the hub; mirrors the stored choice. */
+  reportApplyFailures: boolean;
   progress: TaskpaneShellProgress;
   status: TaskpaneShellStatus;
 }>;

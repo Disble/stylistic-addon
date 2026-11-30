@@ -23,16 +23,34 @@ export type LocateFailureStage = "context" | "anchor";
 export interface LocateFailureDiagnosis {
   stage: LocateFailureStage;
   observedText?: string;
+  /**
+   * The context rebased after an earlier change of the batch, present when the
+   * adapter searched it after the suggestion's own context missed.
+   */
+  rebasedContext?: string;
+  /** Why `observedText` is missing on a `context` miss. */
+  observedTextUnavailable?: ObservedTextUnavailableReason;
 }
 
-/** One suggestion that could not be located, reported for later debugging. */
-export interface LocateFailureReport {
+/**
+ * Why a `context` miss carries no observed text: the anchor could not be
+ * located in the body, or reading its paragraph failed.
+ */
+export type ObservedTextUnavailableReason = "anchor-not-found" | "read-failed";
+
+/** One suggestion that could not be applied, reported for later debugging. */
+export interface ApplyFailureReport {
   suggestionId: string;
   documentId: string;
+  reason: SuggestionApplicationFailureReason;
   /** `unknown` when the failure did not carry a locate diagnosis. */
   stage: LocateFailureStage | "unknown";
   message: string;
   observedText?: string;
+  rebasedContext?: string;
+  observedTextUnavailable?: ObservedTextUnavailableReason;
+  /** Suggestions the same batch applied before this one, oldest first. */
+  appliedBefore?: string[];
 }
 
 /** One failed suggestion application with preserved reason and message. */
@@ -48,6 +66,9 @@ export interface SuggestionApplicationFailure {
 
   /** Locate diagnosis when the suggestion could not be found in the document. */
   locateFailure?: LocateFailureDiagnosis;
+
+  /** Ids the same batch applied before this failure, oldest first; absent when none. */
+  appliedBefore?: string[];
 }
 
 /** Result of attempting to insert suggestions as tracked changes in Word. */

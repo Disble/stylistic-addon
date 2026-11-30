@@ -286,9 +286,10 @@ apply workflow owns Track Changes activation.
 3. **Hidden characters.** The document may contain non-breaking spaces, soft hyphens, or other invisible characters that break the match.
 
 Real cases pending investigation are logged in [not-found-cases.md](not-found-cases.md).
-To capture the data a case needs, turn on the locate-failure log in the hub's
-Server screen and reproduce: each "No encontrado" lands in
-`addin-locate-failures.log` with the context, the anchor and the text Word held.
+To capture the data a case needs, keep "Enviar al hub las sugerencias que no se
+pudieron aplicar" on in the add-in's Settings (the default) and reproduce: each failed suggestion lands in
+`addin-apply-failures.log` with the context, the anchor, the text Word held and
+the suggestions applied before it.
 
 ---
 

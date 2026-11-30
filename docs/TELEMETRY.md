@@ -126,19 +126,26 @@ For search-heavy workflows, telemetry SHOULD capture:
 
 This is especially important for “No encontrado” and mislocation regressions.
 
-### 4.1 Locate-failure reports to the hub
+### 4.1 Apply-failure reports to the hub
 
 Each `not-found` apply failure carries a `LocateFailureDiagnosis`
-(`stage: "context" | "anchor"`, optional `observedText`) produced by
+(`stage: "context" | "anchor"`, optional `observedText`, `rebasedContext` and
+`observedTextUnavailable`) produced by
 `SuggestionTextRangeLocator.locateAnchorInContextWithDiagnosis`. On a context
 miss the locator reads, for diagnosis only, the paragraph where the anchor
 appears in the body; that read never chooses the range to mutate, and the
 navigation path does not run it.
 
-`reportLocateFailures` sends one report per failure through
-`ILocateFailureDiagnosticsPort` without awaiting it, and skips documents without
-an id. `HubLocateFailureDiagnosticsAdapter` posts it to the hub
-([api-contract.md](api-contract.md#locate-failure-diagnostics)); the hub logs it
+`BatchApplyOrchestrator` adds to every failure the ids it applied before it in
+the same batch (`appliedBefore`, oldest first), so a log line shows which earlier
+changes could have moved the text.
+
+`reportApplyFailures` sends one report per failure, whatever its reason, through
+`IApplyFailureDiagnosticsPort` without awaiting it, and skips documents without
+an id. `PreferenceGatedApplyFailureDiagnostics` forwards each report only while
+the user's setting allows it: on by default, read from `OfficeRuntime.storage`
+for every report, and nothing sent when it cannot be read. `HubApplyFailureDiagnosticsAdapter` posts it to the hub
+([api-contract.md](api-contract.md#apply-failure-diagnostics)); the hub logs it
 only when its user has switched the log on.
 
 ---

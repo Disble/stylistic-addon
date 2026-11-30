@@ -40,7 +40,7 @@ describe("ApplySuggestionCommand search behavior", () => {
       success: false,
       commandId: "s1",
       error: "Anchor no encontrado en el contexto",
-      locateFailure: { stage: "context" },
+      locateFailure: { stage: "context", observedTextUnavailable: "anchor-not-found" },
     });
   });
 
@@ -79,7 +79,7 @@ describe("ApplySuggestionCommand search behavior", () => {
       success: false,
       commandId: "s1",
       error: "Anchor no encontrado en el contexto",
-      locateFailure: { stage: "context" },
+      locateFailure: { stage: "context", observedTextUnavailable: "read-failed" },
     });
   });
 
@@ -128,7 +128,11 @@ describe("ApplySuggestionCommand search behavior", () => {
       success: false,
       commandId: "s1",
       error: "Anchor no encontrado en el contexto",
-      locateFailure: { stage: "context" },
+      locateFailure: {
+        stage: "context",
+        rebasedContext: "Contexto fueronfue con texto original.",
+        observedTextUnavailable: "anchor-not-found",
+      },
     });
     expect(env.anchorRange.insertText).not.toHaveBeenCalled();
   });

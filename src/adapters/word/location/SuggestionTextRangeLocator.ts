@@ -1,3 +1,4 @@
+import type { LocateFailureDiagnosis } from "../../../domain/DocumentApplication.types";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import type { TextLocator, WordSearchContainer } from "../WordTextLocatorContext.types";
 import type {
@@ -49,6 +50,44 @@ export class SuggestionTextRangeLocator {
     return this.resolve(context, body, suggestion, options, true);
   }
 
+  /**
+   * The suggestion's context is not in the body: retries once with the context
+   * rebased in this batch, else fails at the `context` stage.
+   */
+  private async resolveContextMiss(
+    context: Word.RequestContext,
+    body: Word.Body,
+    suggestion: Suggestion,
+    options: SuggestionTextRangeLocatorOptions,
+    readObservedText: boolean
+  ): Promise<SuggestionTextLocation> {
+    const { rebasedContext, ...optionsWithoutRebase } = options;
+    if (rebasedContext && rebasedContext !== suggestion.context) {
+      this.log(options, "context not found — retrying with the context rebased in this batch");
+      const rebasedLocation = await this.resolve(
+        context,
+        body,
+        { ...suggestion, context: rebasedContext },
+        optionsWithoutRebase,
+        readObservedText
+      );
+      return rebasedLocation.range
+        ? rebasedLocation
+        : { range: null, failure: { ...rebasedLocation.failure, rebasedContext } };
+    }
+
+    this.log(options, "context not found — ambiguous-location abort before action");
+    return {
+      range: null,
+      failure: {
+        stage: "context",
+        ...(readObservedText
+          ? await this.readAnchorParagraphForDiagnosis(context, body, suggestion, options)
+          : {}),
+      },
+    };
+  }
+
   /** Context-then-anchor resolution; `readObservedText` enables the diagnostic read. */
   private async resolve(
     context: Word.RequestContext,
@@ -63,28 +102,7 @@ export class SuggestionTextRangeLocator {
       searchText: suggestion.context,
     });
     if (!contextRange) {
-      const { rebasedContext, ...optionsWithoutRebase } = options;
-      if (rebasedContext && rebasedContext !== suggestion.context) {
-        this.log(options, "context not found — retrying with the context rebased in this batch");
-        return this.resolve(
-          context,
-          body,
-          { ...suggestion, context: rebasedContext },
-          optionsWithoutRebase,
-          readObservedText
-        );
-      }
-
-      this.log(options, "context not found — ambiguous-location abort before action");
-      return {
-        range: null,
-        failure: {
-          stage: "context",
-          ...(readObservedText
-            ? await this.readAnchorParagraphForDiagnosis(context, body, suggestion, options)
-            : {}),
-        },
-      };
+      return this.resolveContextMiss(context, body, suggestion, options, readObservedText);
     }
 
     contextRange.load("text");
@@ -161,7 +179,7 @@ export class SuggestionTextRangeLocator {
     body: Word.Body,
     suggestion: Suggestion,
     options: SuggestionTextRangeLocatorOptions
-  ): Promise<{ observedText?: string }> {
+  ): Promise<Pick<LocateFailureDiagnosis, "observedText" | "observedTextUnavailable">> {
     try {
       const anchorRange = await this.textLocator.locate({
         context,
@@ -169,7 +187,7 @@ export class SuggestionTextRangeLocator {
         searchText: suggestion.anchor,
       });
       if (!anchorRange) {
-        return {};
+        return { observedTextUnavailable: "anchor-not-found" };
       }
 
       const paragraph = anchorRange.paragraphs.getFirst().getRange("Whole");
@@ -179,7 +197,7 @@ export class SuggestionTextRangeLocator {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.log(options, `diagnosis read failed: ${message}`);
-      return {};
+      return { observedTextUnavailable: "read-failed" };
     }
   }
 

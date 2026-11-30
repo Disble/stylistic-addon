@@ -222,6 +222,40 @@ describe("BatchApplyOrchestrator", () => {
     ]);
   });
 
+  it("lists, on each failure, the suggestions this batch applied before it, oldest first", async () => {
+    const orchestrator = makeOrchestrator();
+    const first = makeLegacySuggestion("s-first");
+    const second = makeLegacySuggestion("s-second");
+    const failedEarly = makeLegacySuggestion("s-failed-early");
+    const failedLate = makeLegacySuggestion("s-failed-late");
+    hoistedCommandMocks.execute.mockImplementation(async (suggestion) =>
+      suggestion.id.startsWith("s-failed")
+        ? {
+            success: false,
+            commandId: suggestion.id,
+            error: "No se pudo aislar el texto insertado",
+          }
+        : { success: true, commandId: suggestion.id }
+    );
+
+    const result = await orchestrator.run([failedLate, second, failedEarly, first]);
+
+    expect(result.failedSuggestions).toEqual([
+      {
+        suggestion: failedEarly,
+        reason: "command-error",
+        message: "No se pudo aislar el texto insertado",
+        appliedBefore: ["s-first"],
+      },
+      {
+        suggestion: failedLate,
+        reason: "command-error",
+        message: "No se pudo aislar el texto insertado",
+        appliedBefore: ["s-first", "s-second"],
+      },
+    ]);
+  });
+
   it("continues after failures, classifies reasons, and reports progress", async () => {
     const onProgress = vi.fn();
     const orchestrator = makeOrchestrator({
