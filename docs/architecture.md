@@ -214,6 +214,7 @@ flowchart LR
     MCF["HttpClient\nHub token bearer header"]
     RETRY["RetryAnalysisDecorator"]
     FB["HubFeedbackAdapter"]
+    LFD["HubApplyFailureDiagnosticsAdapter"]
     PREF["HubUserCorrectionPreferencesAdapter"]
   end
 
@@ -311,6 +312,7 @@ src/
 │   ├── hub/
 │   │   ├── HubAnalysisAdapter.ts
 │   │   ├── HubFeedbackAdapter.ts
+│   │   ├── HubApplyFailureDiagnosticsAdapter.ts
 │   │   ├── HubUserCorrectionPreferencesAdapter.ts
 │   │   └── HubProblemParser.helpers.ts
 │   └── RetryAnalysisDecorator.ts
@@ -368,6 +370,40 @@ uses `WordTextLocatorAdapter`, backed by `TextSearchCore`, to tolerate:
 - locator shortening when the exact slice is too long for Word.
 
 That is why apply was comparatively resilient in real documents.
+
+#### Context drift inside one batch
+
+A tracked replace changes the text Word exposes: the paragraph then holds the
+inserted and the deleted side (`fueronfue`). A suggestion still waiting in the
+same sentence carries a context written for the old text, so its context search
+misses. Ordering alone cannot prevent this when two suggestions share a
+sentence. The batch therefore rebases pending contexts:
+
+1. After a successful text mutation, `ApplySuggestionCommand` re-reads the
+   paragraph and returns it as `mutationPatch.observedText` when it differs
+   from the text before. A failed read never fails the apply.
+2. `rebasePendingContexts` (`BatchApplyOrchestrator.helpers.ts`) computes, for
+   each pending suggestion whose context contains the changed span, that
+   context as Word now exposes it. The caller's `Suggestion` objects are never
+   modified; the batch keeps the rebased contexts in its own map.
+3. `SuggestionTextRangeLocator` searches the suggestion's own context first,
+   exactly as before, and tries the rebased context only after that misses.
+   Navigation never receives a rebased context.
+
+The rebase fails closed, and the suggestion stays "No encontrado", when:
+
+- the paragraph after the change is not the paragraph before with exactly one
+  occurrence of the applied anchor replaced by text that contains the
+  suggested text,
+- the changed span is not fully inside the pending context,
+- the pending anchor overlaps the changed anchor (two suggestions on the same
+  words), or
+- the change puts a copy of the pending anchor inside the changed text.
+
+When the rebased context misses too, the failure carries it as
+`rebasedContext`, and every failure lists the ids the batch applied before it
+(`appliedBefore`), so the apply-failure log shows which change moved the text
+([api-contract.md](api-contract.md#apply-failure-diagnostics)).
 
 For native Track Changes suggestions, apply creates or reuses an operational
 wrapper Content Control before the Word mutation. That wrapper defines the

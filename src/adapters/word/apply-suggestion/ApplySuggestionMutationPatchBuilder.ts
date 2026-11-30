@@ -23,7 +23,8 @@ export class ApplySuggestionMutationPatchBuilder {
   /** Builds a localized mutation patch from one successful anchor replacement. */
   buildApplyMutationPatch(
     suggestion: Suggestion,
-    containerText: string
+    containerText: string,
+    observedText?: string
   ): ApplyMutationPatch | undefined {
     const replacement = suggestion.suggestedText ?? "";
     const affectedStart = containerText.indexOf(suggestion.anchor);
@@ -44,6 +45,7 @@ export class ApplySuggestionMutationPatchBuilder {
       deltaLength: replacement.length - suggestion.anchor.length,
       affectedStart,
       affectedEnd,
+      ...(observedText !== undefined && observedText !== containerText ? { observedText } : {}),
     };
   }
 

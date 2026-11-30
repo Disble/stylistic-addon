@@ -1,4 +1,4 @@
-import type { IAnalysisPort, IDocumentPort } from "../../../ports";
+import type { IAnalysisPort, IDocumentPort, IApplyFailureDiagnosticsPort } from "../../../ports";
 import type { ApplySuggestionsResult } from "../../../DocumentApplication.types";
 import type { Suggestion } from "../../../suggestion/Suggestion.types";
 import type { ProgressCallback } from "../../PipelineEvents.types";
@@ -97,10 +97,124 @@ function makePipelineContext(
 describe("ApplySuggestionsHandler", () => {
   let handler: ApplySuggestionsHandler;
   let next: () => Promise<void>;
+  let reportApplyFailure: ReturnType<
+    typeof vi.fn<IApplyFailureDiagnosticsPort["reportApplyFailure"]>
+  >;
 
   beforeEach(() => {
-    handler = new ApplySuggestionsHandler();
+    reportApplyFailure = vi
+      .fn<IApplyFailureDiagnosticsPort["reportApplyFailure"]>()
+      .mockResolvedValue(undefined);
+    const diagnostics: IApplyFailureDiagnosticsPort = { reportApplyFailure };
+    handler = new ApplySuggestionsHandler(diagnostics);
     next = vi.fn<() => Promise<void>>();
+  });
+
+  describe("apply failure diagnostics", () => {
+    const documentUuid = "8f14e45f-ceea-467a-a866-051b5c2b1b1a";
+
+    it("reports every failure with its reason and what the adapter observed", async () => {
+      const stale = makeSuggestion({ id: "0123456789abcdef", anchor: "y audífonos" });
+      const unknownStage = makeSuggestion({ id: "fedcba9876543210", anchor: "audífonos" });
+      const covered = makeSuggestion({ id: "aaaaaaaaaaaaaaaa" });
+      const result = makeInsertionResult({
+        successCount: 0,
+        failedSuggestions: [
+          {
+            suggestion: stale,
+            reason: "not-found",
+            message: "Anchor no encontrado en el contexto",
+            locateFailure: {
+              stage: "context",
+              observedText: "El reloj y audífonos fueronfue.",
+              rebasedContext: "El reloj y audífonos fueronfue.",
+            },
+            appliedBefore: ["1111111111111111"],
+          },
+          {
+            suggestion: unknownStage,
+            reason: "not-found",
+            message: "Texto original no encontrado",
+            locateFailure: { stage: "context", observedTextUnavailable: "read-failed" },
+          },
+          { suggestion: covered, reason: "covered-by-existing-cc", message: "CC existente" },
+        ],
+      });
+      const ctx = makePipelineContext(
+        [stale, unknownStage, covered],
+        makeMockDocumentPort(result),
+        { documentUuid }
+      );
+
+      await handler.handle(ctx, next);
+
+      expect(reportApplyFailure.mock.calls).toEqual([
+        [
+          {
+            suggestionId: "0123456789abcdef",
+            documentId: documentUuid,
+            reason: "not-found",
+            stage: "context",
+            message: "Anchor no encontrado en el contexto",
+            observedText: "El reloj y audífonos fueronfue.",
+            rebasedContext: "El reloj y audífonos fueronfue.",
+            appliedBefore: ["1111111111111111"],
+          },
+        ],
+        [
+          {
+            suggestionId: "fedcba9876543210",
+            documentId: documentUuid,
+            reason: "not-found",
+            stage: "context",
+            message: "Texto original no encontrado",
+            observedTextUnavailable: "read-failed",
+          },
+        ],
+        [
+          {
+            suggestionId: "aaaaaaaaaaaaaaaa",
+            documentId: documentUuid,
+            reason: "covered-by-existing-cc",
+            stage: "unknown",
+            message: "CC existente",
+          },
+        ],
+      ]);
+      expect(ctx.result).toBe(result);
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it("does not wait for the report before completing", async () => {
+      reportApplyFailure.mockReturnValue(new Promise(() => {}));
+      const stale = makeSuggestion({ id: "0123456789abcdef" });
+      const result = makeInsertionResult({
+        successCount: 0,
+        failedSuggestions: [
+          { suggestion: stale, reason: "not-found", message: "Anchor no encontrado" },
+        ],
+      });
+      const ctx = makePipelineContext([stale], makeMockDocumentPort(result), { documentUuid });
+
+      await handler.handle(ctx, next);
+
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it("skips reporting when the document has no id", async () => {
+      const stale = makeSuggestion({ id: "0123456789abcdef" });
+      const result = makeInsertionResult({
+        successCount: 0,
+        failedSuggestions: [
+          { suggestion: stale, reason: "not-found", message: "Anchor no encontrado" },
+        ],
+      });
+      const ctx = makePipelineContext([stale], makeMockDocumentPort(result));
+
+      await handler.handle(ctx, next);
+
+      expect(reportApplyFailure).not.toHaveBeenCalled();
+    });
   });
 
   // -----------------------------------------------------------------------

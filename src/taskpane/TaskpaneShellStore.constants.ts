@@ -1,3 +1,4 @@
+import { isApplyFailureReportingEnabled } from "../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
 import { INITIAL_TASKPANE_ASYNC_ANALYSIS_SESSION_STATE } from "./TaskpaneAsyncAnalysisSession.constants";
 import type { TaskpaneShellState } from "./TaskpaneShellStore.types";
 
@@ -20,6 +21,7 @@ export const INITIAL_TASKPANE_SHELL_STATE: TaskpaneShellState = {
   isDisableTrackChangesLoading: false,
   isAnalyzeLoading: false,
   selectedGenero: "narrativa-literaria",
+  reportApplyFailures: isApplyFailureReportingEnabled(undefined),
   progress: {
     current: 0,
     total: 1,

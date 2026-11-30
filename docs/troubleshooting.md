@@ -285,6 +285,12 @@ apply workflow owns Track Changes activation.
 2. **Backend returned non-exact matches.** The `anchor` from the workflow must be an exact, case-sensitive substring of the document text. See [api-contract.md](api-contract.md) for details.
 3. **Hidden characters.** The document may contain non-breaking spaces, soft hyphens, or other invisible characters that break the match.
 
+Real cases pending investigation are logged in [not-found-cases.md](not-found-cases.md).
+To capture the data a case needs, keep "Enviar al hub las sugerencias que no se
+pudieron aplicar" on in the add-in's Settings (the default) and reproduce: each failed suggestion lands in
+`addin-apply-failures.log` with the context, the anchor, the text Word held and
+the suggestions applied before it.
+
 ---
 
 ### Clicking a suggestion does not move the cursor

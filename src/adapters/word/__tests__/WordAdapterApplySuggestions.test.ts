@@ -108,6 +108,7 @@ describe("WordAdapter.applySuggestions", () => {
           suggestion: first,
           reason: "not-found",
           message: "Texto original no encontrado",
+          appliedBefore: ["s-2"],
         },
       ],
       pendingAfter: {

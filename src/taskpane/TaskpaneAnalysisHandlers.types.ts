@@ -1,4 +1,4 @@
-import type { IAnalysisPort, IDocumentPort } from "../domain/ports";
+import type { IAnalysisPort, IDocumentPort, IApplyFailureDiagnosticsPort } from "../domain/ports";
 import type { AnalysisProfileId } from "../domain/Profile.types";
 import { PipelineOrchestrator } from "../domain/pipeline/PipelineOrchestrator";
 import { PipelineStateMachine } from "../domain/pipeline/PipelineStateMachine";
@@ -16,6 +16,7 @@ export type TaskpaneAnalysisHandlersRuntime = {
   cancelState: TaskpaneCancelState;
   documentPort: IDocumentPort;
   getSelectedGenero: () => AnalysisProfileId;
+  applyFailureDiagnosticsPort: IApplyFailureDiagnosticsPort;
   orchestrator: PipelineOrchestrator;
   refreshCleanupVisibility: () => Promise<void>;
   stateMachine: PipelineStateMachine;

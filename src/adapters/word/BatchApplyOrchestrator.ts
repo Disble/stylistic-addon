@@ -18,7 +18,6 @@ import type {
   ApplySuggestionsResult,
   CommandResult,
   SuggestionApplicationFailure,
-  SuggestionApplicationFailureReason,
 } from "../../domain/DocumentApplication.types";
 import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents.types";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
@@ -26,6 +25,8 @@ import { applySuggestionObservability } from "../observability/ConsoleApplySugge
 import { ApplySuggestionCommand } from "./ApplySuggestionCommand";
 import {
   areComparableSnapshotHints,
+  inferApplicationFailureReason,
+  rebasePendingContexts,
   sortByContextPosition,
 } from "./BatchApplyOrchestrator.helpers";
 import type { BatchApplyDependencies } from "./BatchApplyOrchestrator.types";
@@ -73,6 +74,8 @@ export class BatchApplyOrchestrator {
     let trackChangesPrepared = false;
     let trackChangesActivatedForBatch = false;
     let latestMutationPatch: CommandResult["mutationPatch"];
+    const rebasedContexts = new Map<string, string>();
+    const appliedIds: string[] = [];
 
     while (pendingSuggestions.length > 0) {
       for (const suggestion of pendingSuggestions) {
@@ -105,18 +108,28 @@ export class BatchApplyOrchestrator {
         trackChangesActivatedForBatch = true;
       }
 
-      const commandResult = await this.executeSuggestionCommand(suggestion);
+      const commandResult = await this.executeSuggestionCommand(
+        suggestion,
+        rebasedContexts.get(suggestion.id)
+      );
       successCount = this.registerSuggestionOutcome(
         suggestion,
         commandResult,
         failedSuggestions,
-        successCount
+        successCount,
+        appliedIds
       );
 
       this.rebasePendingSnapshotHints(pendingSuggestions, suggestion, commandResult);
 
       if (commandResult.success && commandResult.mutationPatch) {
         latestMutationPatch = commandResult.mutationPatch;
+        rebasePendingContexts(
+          pendingSuggestions,
+          suggestion,
+          commandResult.mutationPatch,
+          rebasedContexts
+        );
       }
 
       this.reportApplyProgress(
@@ -216,9 +229,14 @@ export class BatchApplyOrchestrator {
 
   /**
    * Executes one suggestion command and normalizes unexpected thrown errors.
+   * `rebasedContext` is the suggestion's context after earlier changes of this
+   * batch in its sentence; the command tries it only after the original misses.
    */
-  private async executeSuggestionCommand(suggestion: Suggestion): Promise<CommandResult> {
-    const command = new ApplySuggestionCommand(suggestion, this.textLocator);
+  private async executeSuggestionCommand(
+    suggestion: Suggestion,
+    rebasedContext: string | undefined
+  ): Promise<CommandResult> {
+    const command = new ApplySuggestionCommand(suggestion, this.textLocator, { rebasedContext });
 
     try {
       return await command.execute();
@@ -233,45 +251,27 @@ export class BatchApplyOrchestrator {
   }
 
   /**
-   * Infers a stable failure reason from a command error message.
-   */
-  private inferApplicationFailureReason(
-    commandResult: CommandResult
-  ): SuggestionApplicationFailureReason {
-    const message = commandResult.error?.toLowerCase() ?? "";
-
-    if (
-      message.includes("anchor no encontrado") ||
-      message.includes("texto original no encontrado")
-    ) {
-      return "not-found";
-    }
-
-    if (message.includes("cc existente") || message.includes("content control")) {
-      return "covered-by-existing-cc";
-    }
-
-    return "command-error";
-  }
-
-  /**
    * Updates counters and logs after one command execution.
    */
   private registerSuggestionOutcome(
     suggestion: Suggestion,
     commandResult: CommandResult,
     failedSuggestions: SuggestionApplicationFailure[],
-    successCount: number
+    successCount: number,
+    appliedIds: string[]
   ): number {
     if (commandResult.success) {
       console.log(`✅ [BatchApplyOrchestrator] "${suggestion.id}" aplicada`);
+      appliedIds.push(suggestion.id);
       return successCount + 1;
     }
 
     failedSuggestions.push({
       suggestion,
-      reason: this.inferApplicationFailureReason(commandResult),
+      reason: inferApplicationFailureReason(commandResult),
       message: commandResult.error ?? "Error desconocido al aplicar sugerencia",
+      ...(commandResult.locateFailure ? { locateFailure: commandResult.locateFailure } : {}),
+      ...(appliedIds.length > 0 ? { appliedBefore: [...appliedIds] } : {}),
     });
     console.warn(`⚠️ [BatchApplyOrchestrator] "${suggestion.id}" falló: ${commandResult.error}`);
     return successCount;

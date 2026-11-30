@@ -1,3 +1,4 @@
+import { isApplyFailureReportingEnabled } from "../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
 import type { AnalysisProfileId } from "../domain/Profile.types";
 import type { UserCorrectionPreferences } from "../domain/user-preferences/UserCorrectionPreferences.types";
 import {
@@ -34,6 +35,16 @@ async function bootstrapAnalysisProfile(runtime: TaskpaneBootstrapRuntime): Prom
   }
 }
 
+/** Loads the user's apply-failure reporting choice into the shell store. */
+async function bootstrapApplyFailureReporting(runtime: TaskpaneBootstrapRuntime): Promise<void> {
+  try {
+    const stored = await runtime.userPreferencesPort.getApplyFailureReporting();
+    runtime.setReportApplyFailures(isApplyFailureReportingEnabled(stored));
+  } catch (error) {
+    console.warn("⚠️ [Taskpane] No se pudo restaurar el envío de fallos al hub:", error);
+  }
+}
+
 /** Syncs cleanup CTA visibility with the authoritative document state. */
 export async function refreshCleanupVisibility(runtime: TaskpaneBootstrapRuntime): Promise<void> {
   try {
@@ -60,6 +71,7 @@ async function refreshTrackChangesCtaVisibility(runtime: TaskpaneBootstrapRuntim
 /** Initializes taskpane-side subscriptions and store hydration once React is mounted. */
 export function bootstrapTaskpane(runtime: TaskpaneBootstrapRuntime): void {
   void bootstrapAnalysisProfile(runtime);
+  void bootstrapApplyFailureReporting(runtime);
   void refreshCleanupVisibility(runtime);
   void refreshTrackChangesCtaVisibility(runtime);
   runtime.documentPort.subscribeSelectionChanges(runtime.onSelectionSnapshot);
@@ -72,14 +84,22 @@ export async function handleLoadPreferences(
   return runtime.userCorrectionPreferencesPort.load();
 }
 
-/** Persists correction instructions plus the selected analysis profile atomically. */
+/**
+ * Persists the settings draft: the correction instructions first (the hub is
+ * the step most likely to fail), then the analysis profile and the
+ * apply-failure reporting choice, committed to the shell store on success.
+ */
 export const handleSavePreferences = (
   runtime: TaskpaneBootstrapRuntime
 ): SaveTaskpanePreferencesHandler => {
-  return async (correctionInstructions, analysisProfile) => {
+  return async ({ correctionInstructions, analysisProfile, reportApplyFailures }) => {
     const result = await runtime.userCorrectionPreferencesPort.save(correctionInstructions);
-    await runtime.userPreferencesPort.setAnalysisProfile(analysisProfile);
+    await Promise.all([
+      runtime.userPreferencesPort.setAnalysisProfile(analysisProfile),
+      runtime.userPreferencesPort.setApplyFailureReporting(reportApplyFailures),
+    ]);
     runtime.setSelectedGenero(analysisProfile);
+    runtime.setReportApplyFailures(reportApplyFailures);
     return result;
   };
 };

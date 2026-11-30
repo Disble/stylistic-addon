@@ -1,2 +1,2 @@
 export { SettingsView } from "./SettingsView";
-export type { SettingsViewProps } from "./SettingsView.types";
+export type { SettingsDraft, SettingsViewProps } from "./SettingsView.types";
