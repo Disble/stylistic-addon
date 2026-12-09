@@ -25,7 +25,7 @@ Assumptions (not verified, checked by T0):
 
 | ID | Specs | Route | Status | Commit / evidence |
 |---|---|---|---|---|
-| T0 | S2, S4, S6 | inline (lab `reject-word-testing`, copy only) | pending | verify A1–A3 |
+| T0 | S2, S4, S6 | inline (lab `reject-word-testing`, copy only) | done (L17) | A1 confirmed and wider; A2 not tested; A3 holds |
 | T1 | S1, S2a | delegated writer (parallel with T3) | done, unit-tested; host check in T4 | resolution order: the comment change is the last host operation of a click; certification, content-control cleanup and cleanup preview run before it; at most one layout wait per click |
 | T2 | S1, S2 | inline + independent verifier (Risk item 4) | deferred | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session) |
 | T3 | S4 | delegated writer (parallel with T1) + parent fix | done, unit-tested; host check in T4 | apply phase: comments inserted per batch in one sync |
@@ -66,3 +66,16 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
 - L14 (2026-12-09): checks. Full suite: 80 files, 641 tests passing. `typecheck`, `lint` (0 warnings), architecture rails, filenames and complexity all pass. Two taskpane tests timed out once under load and pass on their own (known flakiness). Not verified in Word: A1 (Reject), A3 (a comment on the content-control range stays colocated), and that the comment `id` is still loadable after `acceptAll`/`rejectAll`. All of these go to T4.
 - L15 (2026-12-09): commits `523bf2e` (T1) and `e7c5200` (T3). RDD assess over 173ce20..HEAD (untracked excluded): risk medium, review_due false (`under_budget`), boundary pending.
 - L16 (2026-12-09, user): "Sobre el engram y el proyecto tiene que ser en esta misma carpeta, stylistic addon." Engram mirror `odd/comment-layout-latency/tasks` saved under project `stylistic-addon`.
+- L17 (2026-12-09): T0 done in the lab, on a copy of the manuscript in its own Word process, Print Layout, at ~61 % of the document. It used autorun `t0` in `reject-word-testing/src/taskpane/taskpane6.ts`; the log is `reject-word-testing/t0-comment-layout-2026-12-09.log`. The original's hash was `00c01ac07fe219bc` before and after; its Word process was never touched. Production was not loaded: that would mean quitting the installed hub, which serves the user's open original. The probe mirrors the new T3/T1 order.
+  - T3 apply: four suggestions (wrapper CC, tracked mutation, suggestion CC) took 2,036 ms. Their four comments went in one batch, with a sync of 85 ms and a next read of 84 ms.
+  - A3 holds: every comment is colocated with its wrapper (`Inside` for replace, `Contains` for delete-only); both relations are in `OVERLAPPING_RELATIONS`. The comment `id` is unchanged after `acceptAll` and `rejectAll` whenever the comment survives.
+  - T1 per click, by case:
+
+    | Case | Click | What happened |
+    |---|---|---|
+    | Replace + accept | 383 ms | The layout wait (1,953 ms) lands on the read after the click. |
+    | Delete-only + reject | 426 ms | The wait (2,144 ms) lands after the click. |
+    | Replace + reject | 2,365 ms | A1 confirmed: `rejectAll` removes the inserted text and Word deletes the comment itself. The first read after execute (metadata cleanup) pays 2,289 ms. |
+    | Delete-only + accept | 2,423 ms | A1 also applies to accept: accepting the deletion removes the commented text, so Word deletes the comment. The inspect read pays 2,075 ms. |
+
+  - Conclusion: T1 removes the wait whenever the comment survives the resolution. When Word deletes the comment itself (reject of replace, accept of delete-only), any read after execute pays it, and certification has to read. Those two cases need T2 (certify in the background) or a comment anchor that survives both outcomes. Anchoring on the whole wrapper range would survive for replace but not for delete-only + accept, and it changes the artifacts (S4). That is a product decision.
