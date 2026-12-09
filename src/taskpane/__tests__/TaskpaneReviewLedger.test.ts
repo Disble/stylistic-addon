@@ -253,6 +253,41 @@ describe("taskpane review ledger wiring", () => {
     expect(mocks.ledgerClear).toHaveBeenCalledOnce();
   });
 
+  it("refuses to clear the review memory when an analysis queued earlier starts during the wait", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let release!: () => void;
+    mocks.acceptSuggestion.mockImplementationOnce(
+      () =>
+        new Promise<unknown>((resolve) => {
+          release = () => resolve(mocks.acceptSuggestion.getMockImplementation()?.());
+        })
+    );
+    emitCompletedAnalysis("a1", ["s-1"]);
+    const { appProps, acceptResultsPanelSuggestion } = await openTaskpane();
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    let finishAnalysis!: () => void;
+    mocks.run.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishAnalysis = resolve;
+        })
+    );
+    const accepting = acceptResultsPanelSuggestion("s-1");
+    const analyzing = appProps.onAnalyze();
+    const clearing = appProps.onClearReviewMemory();
+    await flushTaskpaneWork(40);
+    expect(mocks.run).toHaveBeenCalledOnce();
+    release();
+    await accepting;
+
+    await expect(clearing).resolves.toBe(false);
+    expect(mocks.ledgerClear).not.toHaveBeenCalled();
+    finishAnalysis();
+    await analyzing;
+  });
+
   it("falls back to the new suggestions only when the stored ledger cannot be used", async () => {
     mocks.ledgerLoad.mockResolvedValue({ status: "unsupported", schemaVersion: 9 });
     emitCompletedAnalysis("a2", ["new"]);

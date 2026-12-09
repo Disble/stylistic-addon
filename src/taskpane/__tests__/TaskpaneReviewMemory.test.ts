@@ -4,6 +4,7 @@ import { ReviewLedger } from "../../domain/review/ReviewLedger";
 import {
   createOffice,
   createTaskpaneDocument,
+  deferred,
   getTaskpaneMocks,
   getTaskpaneReactMocks,
   makeSuggestion,
@@ -74,6 +75,25 @@ describe("taskpane review memory handlers", () => {
     await expect(appProps.onClearReviewMemory()).resolves.toBe(true);
 
     expect(mocks.ledgerClear).toHaveBeenCalledOnce();
+    expect(mocks.ledgerSave).not.toHaveBeenCalled();
+    expect(mocks.cleanupResolvedComments).not.toHaveBeenCalled();
+  });
+
+  it("refuses to clear the memory while an analysis is running", async () => {
+    const running = deferred<void>();
+    mocks.run.mockImplementationOnce(async () => {
+      await running.promise;
+    });
+    const appProps = await openTaskpane();
+    const analysis = appProps.onAnalyze();
+    await flushTaskpaneWork();
+
+    await expect(appProps.onClearReviewMemory()).resolves.toBe(false);
+    expect(mocks.ledgerClear).not.toHaveBeenCalled();
+
+    running.resolve();
+    await analysis;
+    await expect(appProps.onClearReviewMemory()).resolves.toBe(true);
   });
 
   it("reports failure when the ledger could not be removed", async () => {

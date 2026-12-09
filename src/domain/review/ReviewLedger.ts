@@ -84,7 +84,6 @@ export class ReviewLedger {
     return this.withReview(request.suggestionId, {
       kind: "resolution-requested",
       action: request.action,
-      ...(request.comment ? { comment: request.comment } : {}),
     });
   }
 

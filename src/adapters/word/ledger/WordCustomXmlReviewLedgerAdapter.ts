@@ -8,6 +8,7 @@ import type {
 import {
   decodeReviewLedgerXml,
   encodeReviewLedgerXml,
+  mergeReviewLedgerLoads,
 } from "./WordCustomXmlReviewLedgerAdapter.helpers";
 import { REVIEW_LEDGER_XML_NAMESPACE } from "./WordCustomXmlReviewLedgerAdapter.constants";
 
@@ -20,30 +21,34 @@ import { REVIEW_LEDGER_XML_NAMESPACE } from "./WordCustomXmlReviewLedgerAdapter.
  */
 export class WordCustomXmlReviewLedgerAdapter implements IReviewLedgerPort {
   // `parts.items.find(Boolean)`, `slice(1)` and `const { value } = content` stand in for
-  // `items[0]`, `items.length` and `.value`: the `office-addins/load-object-before-read`
-  // lint rule rejects those even after load + sync.
+  // `items[0]`, `items.length` and `.value`: the `office-addins/load-object-before-read` lint rule
+  // rejects those even after load + sync.
   async load(): Promise<ReviewLedgerLoadResult> {
     return Word.run(async (context) => {
       const parts = context.document.customXmlParts.getByNamespace(REVIEW_LEDGER_XML_NAMESPACE);
       parts.load("items/id");
       await context.sync();
-      const first = parts.items.find(Boolean);
-      const duplicates = parts.items.slice(1);
-      if (!first) {
+      const contents = parts.items.map((part) => part.getXml());
+      if (contents.length === 0) {
         return { status: "absent" };
       }
-      if (duplicates.length > 0) {
-        console.warn(
-          `[ReviewLedger] ${duplicates.length + 1} ledger parts found; reading the first one.`
-        );
-      }
-      const content = first.getXml();
       await context.sync();
-      const { value } = content;
-      return decodeReviewLedgerXml(value);
+      if (contents.length > 1) {
+        console.warn(`[ReviewLedger] ${contents.length} ledger parts found; merging them.`);
+      }
+      return mergeReviewLedgerLoads(
+        contents.map((content) => {
+          const { value } = content;
+          return decodeReviewLedgerXml(value);
+        })
+      );
     });
   }
 
+  /**
+   * Writes the ledger to the first part and deletes the others. Callers save only
+   * a ledger built from a `loaded` result, which already holds every part's entries.
+   */
   async save(snapshot: ReviewLedgerSnapshot): Promise<void> {
     const xml = encodeReviewLedgerXml(snapshot);
     await Word.run(async (context) => {

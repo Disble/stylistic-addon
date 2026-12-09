@@ -4,14 +4,22 @@ import { WordCustomXmlReviewLedgerAdapter } from "../WordCustomXmlReviewLedgerAd
 import { encodeReviewLedgerXml } from "../WordCustomXmlReviewLedgerAdapter.helpers";
 import { REVIEW_LEDGER_XML_NAMESPACE } from "../WordCustomXmlReviewLedgerAdapter.constants";
 import { installCustomXmlStore } from "./WordCustomXmlLedgerTestHelper";
-import type { ReviewLedgerSnapshot } from "../../../../domain/review/ReviewLedger.types";
+import type {
+  LedgerReviewRecord,
+  ReviewLedgerLoadResult,
+  ReviewLedgerSnapshot,
+} from "../../../../domain/review/ReviewLedger.types";
 
-const ledger = (id: string): ReviewLedgerSnapshot => ({
+const ledger = (
+  id: string,
+  recordedAt = "2026-12-09T10:00:00.000Z",
+  review: LedgerReviewRecord = { kind: "pending" }
+): ReviewLedgerSnapshot => ({
   schemaVersion: 1,
   entries: [
     {
       analysisId: "analysis-1",
-      recordedAt: "2026-12-09T10:00:00.000Z",
+      recordedAt,
       isSelection: false,
       suggestion: {
         id,
@@ -23,10 +31,21 @@ const ledger = (id: string): ReviewLedgerSnapshot => ({
         severity: "medium",
         type: "track-change",
       },
-      review: { kind: "pending" },
+      review,
     },
   ],
 });
+
+const ledgerPart = (id: string, snapshot: ReviewLedgerSnapshot) => ({
+  id,
+  namespaceUri: REVIEW_LEDGER_XML_NAMESPACE,
+  xml: encodeReviewLedgerXml(snapshot),
+});
+
+const loadedIds = (result: ReviewLedgerLoadResult) =>
+  result.status === "loaded"
+    ? result.snapshot.entries.map((entry) => `${entry.suggestion.id}:${entry.review.kind}`)
+    : result;
 
 const otherPart = {
   id: "foreign",
@@ -79,24 +98,51 @@ describe("WordCustomXmlReviewLedgerAdapter", () => {
     await expect(adapter.load()).resolves.toEqual({ status: "loaded", snapshot: ledger("new") });
   });
 
-  it("keeps one part when duplicates exist (for example after merging documents)", async () => {
-    const { parts } = installCustomXmlStore([
-      {
-        id: "a",
-        namespaceUri: REVIEW_LEDGER_XML_NAMESPACE,
-        xml: encodeReviewLedgerXml(ledger("a")),
-      },
-      {
-        id: "b",
-        namespaceUri: REVIEW_LEDGER_XML_NAMESPACE,
-        xml: encodeReviewLedgerXml(ledger("b")),
-      },
+  it("reads every ledger part, oldest analysis first, when duplicates exist (for example after merging documents)", async () => {
+    installCustomXmlStore([
+      ledgerPart("a", ledger("late", "2026-12-09T12:00:00.000Z")),
+      ledgerPart("b", ledger("early", "2026-12-08T12:00:00.000Z")),
     ]);
 
-    await expect(adapter.load()).resolves.toEqual({ status: "loaded", snapshot: ledger("a") });
-    await adapter.save(ledger("c"));
+    const loaded = await adapter.load();
+
+    expect(loadedIds(loaded)).toEqual(["early:pending", "late:pending"]);
+  });
+
+  it("keeps the first part's copy of a suggestion stored in several parts", async () => {
+    installCustomXmlStore([
+      ledgerPart("a", ledger("s1", undefined, { kind: "resolved", action: "accept" })),
+      ledgerPart("b", ledger("s1")),
+    ]);
+
+    const loaded = await adapter.load();
+
+    expect(loadedIds(loaded)).toEqual(["s1:resolved"]);
+  });
+
+  it("collapses the duplicates into one part only after writing the merged ledger", async () => {
+    const { parts } = installCustomXmlStore([
+      ledgerPart("a", ledger("a")),
+      ledgerPart("b", ledger("b")),
+    ]);
+    const loaded = await adapter.load();
+
+    await adapter.save(loaded.status === "loaded" ? loaded.snapshot : ledger("unexpected"));
 
     expect(parts.map((part) => part.id)).toEqual(["a"]);
+    expect(loadedIds(await adapter.load())).toEqual(["a:pending", "b:pending"]);
+  });
+
+  it("reports a duplicate part it cannot read instead of dropping it", async () => {
+    installCustomXmlStore([
+      ledgerPart("a", ledger("a")),
+      { id: "b", namespaceUri: REVIEW_LEDGER_XML_NAMESPACE, xml: "<broken/>" },
+    ]);
+
+    await expect(adapter.load()).resolves.toEqual({
+      status: "unreadable",
+      reason: "missing reviewLedger root element",
+    });
   });
 
   it("passes through an unsupported version so callers never overwrite it", async () => {

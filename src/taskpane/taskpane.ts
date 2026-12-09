@@ -209,14 +209,31 @@ export async function handleReviewMemoryHasPending(): Promise<boolean> {
   return reviewLedgerRepository.hasPendingSuggestions();
 }
 
+/** Logs and reports whether an analysis is running. */
+function isAnalysisRunning(): boolean {
+  if (stateMachine.isRunning) {
+    console.warn("[Taskpane] Review memory not cleared: an analysis is running.");
+    return true;
+  }
+  return false;
+}
+
 /**
  * Removes only the review memory (the ledger's custom XML part). Never touches
  * content controls, comments, tracked changes or the document UUID, nor the
- * cards on screen. Resolves true when the memory was removed.
+ * cards on screen. Resolves true when the memory was removed. Refuses while an
+ * analysis runs, whose results the memory is about to record.
  */
 export async function handleClearReviewMemory(): Promise<boolean> {
+  if (isAnalysisRunning()) {
+    return false;
+  }
   // A resolution still queued would record its outcome into the fresh ledger.
   await whenResultsPanelResolutionsIdle();
+  // An analysis that was waiting for the same queue may have started meanwhile.
+  if (isAnalysisRunning()) {
+    return false;
+  }
   return reviewLedgerRepository.clear();
 }
 
