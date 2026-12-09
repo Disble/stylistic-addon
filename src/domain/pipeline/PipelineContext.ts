@@ -78,6 +78,12 @@ export interface PipelineContext {
   /** Analysis still being polled; the user can cancel it. */
   activeAnalysisId?: string;
 
+  /**
+   * Analysis that finished polling with suggestions to review. Unlike
+   * `activeAnalysisId` it is never cleared, so the review ledger can record it.
+   */
+  completedAnalysisId?: string;
+
   /** Analysis whose polling failed locally; the user can query it again. */
   retryableAnalysisId?: string;
 

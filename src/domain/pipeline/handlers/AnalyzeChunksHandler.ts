@@ -79,6 +79,7 @@ export class AnalyzeChunksHandler implements PipelineHandler {
       return;
     }
 
+    ctx.completedAnalysisId = started.analysisId;
     this.collectResults(ctx, outcome.snapshot);
 
     if ((ctx.rawSuggestions ?? []).length === 0) {

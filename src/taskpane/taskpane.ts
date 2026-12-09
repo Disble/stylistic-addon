@@ -22,6 +22,8 @@ import { HubUserCorrectionPreferencesAdapter } from "../adapters/hub/HubUserCorr
 import { ConsoleResolutionObservabilityAdapter } from "../adapters/observability/ConsoleResolutionObservabilityAdapter";
 import { OfficeUserPreferencesAdapter } from "../adapters/preferences/OfficeUserPreferencesAdapter";
 import { RetryAnalysisDecorator } from "../adapters/RetryAnalysisDecorator";
+import { WordCustomXmlReviewLedgerAdapter } from "../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter";
+import { WordPendingSuggestionArtifactsAdapter } from "../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter";
 import { WordAdapter } from "../adapters/word/WordAdapter";
 import { AnalyzeChunksHandler } from "../domain/pipeline/handlers/AnalyzeChunksHandler";
 import { PreferenceGatedApplyFailureDiagnostics } from "../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
@@ -40,6 +42,8 @@ import type {
   IUserPreferencesPort,
 } from "../domain/ports";
 import type { UserCorrectionPreferences } from "../domain/user-preferences/UserCorrectionPreferences.types";
+import { ReviewLedgerRecordingResolver } from "../domain/review/ReviewLedgerRecordingResolver";
+import { ReviewLedgerRepository } from "../domain/review/ReviewLedgerRepository";
 import { ReviewSessionMediator } from "../domain/review/ReviewSessionMediator";
 import { HttpClient } from "../infrastructure/http/HttpClient";
 import { buildHubApiBaseUrl, readHubToken } from "../infrastructure/hub/HubConnection.helpers";
@@ -104,6 +108,14 @@ const applyFailureDiagnosticsPort: IApplyFailureDiagnosticsPort =
     userPreferencesPort
   );
 const reviewSessionMediator = new ReviewSessionMediator(documentPort, feedbackPort);
+const reviewLedgerRepository = new ReviewLedgerRepository(
+  new WordCustomXmlReviewLedgerAdapter(),
+  new WordPendingSuggestionArtifactsAdapter()
+);
+const recordingResolver = new ReviewLedgerRecordingResolver(
+  reviewSessionMediator,
+  reviewLedgerRepository
+);
 
 const orchestrator = new PipelineOrchestrator([
   new ReadTextHandler(),
@@ -121,8 +133,8 @@ const cancelState = { value: false };
 /** Deps injected into the card renderer — closures over module-level ports. */
 const cardRendererDeps: ResultsPanelDeps = {
   navigateToText: (target) => documentPort.navigateToText(target),
-  acceptSuggestion: (s, comment) => reviewSessionMediator.acceptSuggestion(s, comment),
-  rejectSuggestion: (s, comment) => reviewSessionMediator.rejectSuggestion(s, comment),
+  acceptSuggestion: (s, comment) => recordingResolver.acceptSuggestion(s, comment),
+  rejectSuggestion: (s, comment) => recordingResolver.rejectSuggestion(s, comment),
 };
 
 /** Shared runtime injected into extracted taskpane analysis handlers. */
@@ -135,13 +147,16 @@ const analysisHandlersRuntime: TaskpaneAnalysisHandlersRuntime = {
   applyFailureDiagnosticsPort,
   orchestrator,
   refreshCleanupVisibility: () => refreshCleanupVisibility(bootstrapRuntime),
+  reviewLedgerRepository,
   stateMachine,
 };
 
 /** Shared runtime injected into bootstrap and settings handlers. */
 const bootstrapRuntime: TaskpaneBootstrapRuntime = {
+  cardRendererDeps,
   documentPort,
   onSelectionSnapshot: setSelectionPreviewSnapshot,
+  reviewLedgerRepository,
   reviewSessionMediator,
   setSelectedGenero: setTaskpaneSelectedGenero,
   setReportApplyFailures: setTaskpaneReportApplyFailures,

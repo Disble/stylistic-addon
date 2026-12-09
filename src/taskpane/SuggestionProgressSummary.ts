@@ -10,6 +10,7 @@
  */
 
 import type { ApplySuggestionsResult } from "../domain/DocumentApplication.types";
+import type { LedgerEntry } from "../domain/review/ReviewLedger.types";
 import type { Suggestion } from "../domain/suggestion/Suggestion.types";
 import type { SuggestionActionResult } from "../domain/suggestion/SuggestionResolutionWorkflow.types";
 import type {
@@ -43,6 +44,56 @@ export function createSuggestionProgressSummaryModel(
     notFound: result.failedSuggestions.filter((failure) => failure.reason === "not-found").length,
     failedOther: result.failedSuggestions.filter((failure) => failure.reason !== "not-found")
       .length,
+    chunkErrors: chunkErrors.length,
+    appliedStates,
+  };
+}
+
+/**
+ * Creates the live summary model from review-ledger entries, so a panel rebuilt
+ * from the document's memory counts exactly like one built from an analysis.
+ *
+ * A suggestion resolved outside Stylistic counts as resolved: the author is
+ * done with it. Other closed outcomes need attention, as after a live resolution.
+ */
+export function createSuggestionProgressSummaryModelFromLedger(
+  entries: readonly LedgerEntry[],
+  chunkErrors: readonly string[]
+): SuggestionProgressSummaryModel {
+  const appliedStates = new Map<string, AppliedSuggestionProgressState>();
+  let notFound = 0;
+  let failedOther = 0;
+
+  for (const { suggestion, review } of entries) {
+    switch (review.kind) {
+      case "apply-failed":
+        if (review.reason === "not-found") {
+          notFound += 1;
+        } else {
+          failedOther += 1;
+        }
+        break;
+      case "resolved":
+        appliedStates.set(suggestion.id, "resolved");
+        break;
+      case "closed":
+        appliedStates.set(
+          suggestion.id,
+          review.status === "resolved-outside-stylistic" ? "resolved" : "needs-attention"
+        );
+        break;
+      case "pending":
+      case "resolution-requested":
+        appliedStates.set(suggestion.id, "pending");
+        break;
+    }
+  }
+
+  return {
+    total: entries.length,
+    applied: appliedStates.size,
+    notFound,
+    failedOther,
     chunkErrors: chunkErrors.length,
     appliedStates,
   };

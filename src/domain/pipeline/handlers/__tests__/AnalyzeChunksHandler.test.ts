@@ -146,6 +146,26 @@ describe("AnalyzeChunksHandler", () => {
     expect(next).toHaveBeenCalledOnce();
   });
 
+  it("keeps the finished analysis id for the review ledger after the cancel handle is cleared", async () => {
+    const analysisPort = makeMockAnalysisPort();
+    const ctx = makePipelineContext({ analysisPort });
+
+    await handler.handle(ctx, next);
+
+    expect(ctx.activeAnalysisId).toBeUndefined();
+    expect(ctx.completedAnalysisId).toBe("a1");
+  });
+
+  it("does not report a completed analysis when polling fails locally", async () => {
+    const analysisPort = makeMockAnalysisPort();
+    vi.mocked(analysisPort.getAnalysis).mockRejectedValueOnce(new Error("Failed to fetch"));
+    const ctx = makePipelineContext({ analysisPort });
+
+    await handler.handle(ctx, next);
+
+    expect(ctx.completedAnalysisId).toBeUndefined();
+  });
+
   it("keeps polling while the analysis is running", async () => {
     const analysisPort = makeMockAnalysisPort();
     vi.mocked(analysisPort.getAnalysis)

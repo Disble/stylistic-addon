@@ -1,12 +1,16 @@
 import type { ApplySuggestionsResult } from "../domain/DocumentApplication.types";
+import type { ReviewLedger } from "../domain/review/ReviewLedger";
 import { reportApplyFailures } from "../domain/diagnostics/reportApplyFailures";
 import type { PipelineContext } from "../domain/pipeline/PipelineContext";
 import type { PipelineObserver } from "../domain/pipeline/PipelineEvents.types";
 import { PipelineEventEmitter } from "../domain/pipeline/PipelineEvents";
 import { DEFAULT_MAX_CHUNK_SIZE, POLL_INTERVAL_MS } from "../infrastructure/config";
-import { hideResultsPanel } from "./ResultsPanelStore";
+import { hideResultsPanel, restoreResultsPanel } from "./ResultsPanelStore";
 import { buildApplyStatusMessage, renderResultsPanel } from "./SuggestionCardRenderer";
-import type { TaskpaneAnalysisHandlersRuntime } from "./TaskpaneAnalysisHandlers.types";
+import type {
+  PublishedAnalysis,
+  TaskpaneAnalysisHandlersRuntime,
+} from "./TaskpaneAnalysisHandlers.types";
 import {
   clearTaskpaneAsyncAnalysisSession,
   getTaskpaneAsyncAnalysisSessionState,
@@ -51,6 +55,62 @@ function reportRetriedApplyFailures(
   );
 }
 
+/**
+ * Records the analysis in the review ledger. Resolves with the ledger to show,
+ * or `null` when nothing was recorded (no analysis id, or the stored ledger
+ * cannot be used); the ledger never makes the analysis fail.
+ */
+async function recordAnalysisInLedger(
+  runtime: TaskpaneAnalysisHandlersRuntime,
+  analysis: PublishedAnalysis
+): Promise<ReviewLedger | null> {
+  if (!analysis.analysisId) {
+    return null;
+  }
+
+  try {
+    return await runtime.reviewLedgerRepository.recordAnalysis({
+      analysisId: analysis.analysisId,
+      isSelection: analysis.isSelection,
+      recordedAt: new Date().toISOString(),
+      suggestions: analysis.suggestions,
+      failures: analysis.applyResult.failedSuggestions,
+    });
+  } catch (error) {
+    console.error("[Taskpane] No se pudo registrar el análisis en la memoria de revisión:", error);
+    return null;
+  }
+}
+
+/**
+ * Shows the cards of a finished analysis. When the review ledger took it, the
+ * list also carries the still-pending suggestions of earlier analyses; otherwise
+ * it shows the new suggestions only, as before the ledger existed.
+ */
+async function publishAnalysisResults(
+  runtime: TaskpaneAnalysisHandlersRuntime,
+  analysis: PublishedAnalysis
+): Promise<void> {
+  const ledger = await recordAnalysisInLedger(runtime, analysis);
+
+  if (!ledger) {
+    renderResultsPanel(
+      analysis.suggestions,
+      analysis.applyResult,
+      analysis.chunkErrors,
+      analysis.isSelection,
+      runtime.cardRendererDeps
+    );
+    return;
+  }
+
+  restoreResultsPanel(ledger.entries, runtime.cardRendererDeps, {
+    chunkErrors: analysis.chunkErrors,
+    disableTrackChangesCtaVisible:
+      analysis.applyResult.documentState === "ready-to-disable-track-changes",
+  });
+}
+
 /** Applies the suggestions a retry query recovered and republishes the results surface. */
 async function applyRetriedSuggestions(
   runtime: TaskpaneAnalysisHandlersRuntime,
@@ -61,13 +121,13 @@ async function applyRetriedSuggestions(
   const applyResult = await runtime.documentPort.applySuggestions(recoveredSuggestions);
   reportRetriedApplyFailures(runtime, applyResult);
   clearTaskpaneAnalysisError();
-  renderResultsPanel(
-    recoveredSuggestions,
+  await publishAnalysisResults(runtime, {
+    analysisId: snapshot.analysisId,
+    suggestions: recoveredSuggestions,
     applyResult,
-    describeAnalysisFailures(snapshot),
+    chunkErrors: describeAnalysisFailures(snapshot),
     isSelection,
-    runtime.cardRendererDeps
-  );
+  });
   showTaskpaneStatus(
     buildApplyStatusMessage(applyResult, isSelection),
     applyResult.successCount > 0 ? "success" : "error"
@@ -251,6 +311,8 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
     shouldCancelAnalysis: () => runtime.cancelState.value,
   };
 
+  let resultsPublished: Promise<void> = Promise.resolve();
+
   const uiObserver: PipelineObserver = {
     onPhaseStart(_phase, message) {
       updateTaskpaneProgress(0, 1, message);
@@ -279,7 +341,13 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
       publishAsyncSessionSnapshot(readAsyncRunSessionSnapshot(ctx));
       hideTaskpaneProgress();
       clearTaskpaneAnalysisError();
-      renderResultsPanel(suggestions, result, chunkErrors, isSelection, runtime.cardRendererDeps);
+      resultsPublished = publishAnalysisResults(runtime, {
+        analysisId: ctx.completedAnalysisId,
+        suggestions,
+        applyResult: result,
+        chunkErrors,
+        isSelection,
+      });
       void runtime.refreshCleanupVisibility();
       showTaskpaneStatus(
         buildApplyStatusMessage(result, isSelection),
@@ -294,6 +362,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
   try {
     console.log("🚀 [Taskpane] Pipeline iniciado");
     await runtime.orchestrator.run(ctx);
+    await resultsPublished;
     console.log(`✅ [Taskpane] Pipeline completado. Abortado: ${ctx.aborted ?? false}`);
   } catch (error) {
     console.error("💥 [Taskpane] Error no capturado en pipeline:", error);

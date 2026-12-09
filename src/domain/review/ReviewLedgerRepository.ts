@@ -57,9 +57,22 @@ export class ReviewLedgerRepository {
     });
   }
 
-  /** Records a completed analysis as applied to Word. */
-  recordAnalysis(analysis: RecordedAnalysis): Promise<void> {
-    return this.mutate((ledger) => ledger.recordAnalysis(analysis));
+  /**
+   * Records a completed analysis as applied to Word and resolves with the
+   * resulting ledger (earlier open entries included), or `null` when the stored
+   * ledger is blocked and nothing was recorded.
+   */
+  recordAnalysis(analysis: RecordedAnalysis): Promise<ReviewLedger | null> {
+    return this.enqueue(async () => {
+      const state = await this.loaded();
+      if (state.status === "blocked") {
+        console.warn(`[ReviewLedger] Not recording: stored ledger is ${state.reason}.`);
+        return null;
+      }
+      const next = state.ledger.recordAnalysis(analysis);
+      await this.persist(next);
+      return next;
+    });
   }
 
   /** Records the author's click before Word is asked to resolve it. */

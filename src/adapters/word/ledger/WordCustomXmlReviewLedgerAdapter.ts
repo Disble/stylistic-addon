@@ -19,6 +19,9 @@ import { REVIEW_LEDGER_XML_NAMESPACE } from "./WordCustomXmlReviewLedgerAdapter.
  * costs about 10 ms on an 816-page manuscript (odd/tasks/suggestion-memory.md F6).
  */
 export class WordCustomXmlReviewLedgerAdapter implements IReviewLedgerPort {
+  // `parts.items.find(Boolean)`, `slice(1)` and `const { value } = content` stand in for
+  // `items[0]`, `items.length` and `.value`: the `office-addins/load-object-before-read`
+  // lint rule rejects those even after load + sync.
   async load(): Promise<ReviewLedgerLoadResult> {
     return Word.run(async (context) => {
       const parts = context.document.customXmlParts.getByNamespace(REVIEW_LEDGER_XML_NAMESPACE);

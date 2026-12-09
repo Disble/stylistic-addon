@@ -112,6 +112,28 @@ describe("ReviewLedgerRepository", () => {
     expect(port.load).toHaveBeenCalledTimes(1);
   });
 
+  it("resolves recordAnalysis with the resulting ledger, carried-over entries included", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: storedLedger(["old"]) });
+    const repository = new ReviewLedgerRepository(port, artifacts(["old", "new"]));
+
+    const ledger = await repository.recordAnalysis(analysis("analysis-2", ["new"]));
+
+    expect(ledger?.entries.map((entry) => `${entry.suggestion.id}:${entry.analysisId}`)).toEqual([
+      "old:stored",
+      "new:analysis-2",
+    ]);
+  });
+
+  it("resolves recordAnalysis with null and writes nothing when the stored ledger is blocked", async () => {
+    const port = new FakeLedgerPort({ status: "unsupported", schemaVersion: 9 });
+    const repository = new ReviewLedgerRepository(port, artifacts([]));
+
+    const ledger = await repository.recordAnalysis(analysis("analysis-2", ["new"]));
+
+    expect(ledger).toBeNull();
+    expect(port.saved).toEqual([]);
+  });
+
   it("applies writes one at a time, in call order, even when a save is slow", async () => {
     const port = new FakeLedgerPort();
     port.saveDelays = [30, 0, 0];
