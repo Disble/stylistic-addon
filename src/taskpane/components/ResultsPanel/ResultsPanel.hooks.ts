@@ -11,6 +11,7 @@ import {
   computeResultsPanelChipCounts,
   selectResultsPanelVisibleCards,
 } from "../../ResultsPanelFilters";
+import { useResolutionQueueStore } from "../../ResolutionQueueStore";
 import { useResultsPanelStyles } from "./ResultsPanel.styles";
 import type { ResultsPanelClasses } from "./ResultsPanel.types";
 
@@ -21,6 +22,7 @@ function useResultsPanelClasses(): ResultsPanelClasses {
     root: styles.root,
     list: styles.list,
     empty: styles.empty,
+    wordSlow: styles.wordSlow,
   };
 }
 
@@ -28,6 +30,7 @@ function useResultsPanelClasses(): ResultsPanelClasses {
 export function useResultsPanel() {
   const state = useResultsPanelStore();
   const classes = useResultsPanelClasses();
+  const isWordSlow = useResolutionQueueStore((queue) => queue.isWordSlow);
 
   const counts = computeResultsPanelChipCounts(state.cards);
   const visibleCards = selectResultsPanelVisibleCards(state.cards, state.activeFilter);
@@ -38,6 +41,7 @@ export function useResultsPanel() {
     cards: state.cards,
     classes,
     counts,
+    isWordSlow,
     navigateToSuggestion: navigateResultsPanelSuggestion,
     rejectSuggestion: rejectResultsPanelSuggestion,
     setFeedbackComment: setResultsPanelFeedbackComment,

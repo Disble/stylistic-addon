@@ -16,6 +16,10 @@ export const useResultsPanelStyles = makeStyles({
     paddingBottom: 0,
     paddingLeft: 0,
   },
+  wordSlow: {
+    paddingTop: tokens.spacingVerticalXS,
+    color: tokens.colorNeutralForeground2,
+  },
   empty: {
     paddingTop: tokens.spacingVerticalL,
     paddingBottom: tokens.spacingVerticalL,

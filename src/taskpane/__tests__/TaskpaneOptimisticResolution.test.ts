@@ -313,4 +313,51 @@ describe("optimistic suggestion resolution", () => {
     expect(getResultsPanelState().summaryText).toBe(summaryBefore);
     expect(getTaskpaneShellState().disableTrackChangesCtaVisible).toBe(false);
   });
+  it("skips the Word call of a queued click whose results panel was replaced before its turn", async () => {
+    const first = deferred();
+    const deps: ResultsPanelDeps = {
+      navigateToText: vi.fn(),
+      acceptSuggestion: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(result()),
+      rejectSuggestion: vi.fn(),
+    };
+    seed(deps, ["s-1", "s-2"]);
+
+    const firstDone = acceptResultsPanelSuggestion("s-1");
+    const secondDone = acceptResultsPanelSuggestion("s-2");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(deps.acceptSuggestion).toHaveBeenCalledOnce();
+    seed(deps, ["s-3"]);
+    first.resolve(result());
+    await Promise.all([firstDone, secondDone]);
+
+    expect(deps.acceptSuggestion).toHaveBeenCalledOnce();
+    expect(card("s-3").state).toBe("pending");
+  });
+
+  it("returns a card before its nearest click-time follower still in its group when the next one was queued too", async () => {
+    const first = deferred();
+    const second = deferred();
+    const deps: ResultsPanelDeps = {
+      navigateToText: vi.fn(),
+      acceptSuggestion: vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise),
+      rejectSuggestion: vi.fn(),
+    };
+    seed(deps, ["s-1", "s-2", "s-3"]);
+
+    const firstDone = acceptResultsPanelSuggestion("s-1");
+    const secondDone = acceptResultsPanelSuggestion("s-2");
+    first.resolve(result({ status: "unobservable", feedbackStatus: "skipped" }));
+    await firstDone;
+
+    expect(getResultsPanelState().cards.map((entry) => entry.suggestion.id)).toEqual([
+      "s-1",
+      "s-3",
+      "s-2",
+    ]);
+    second.resolve(result());
+    await secondDone;
+  });
 });

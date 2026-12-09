@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Caption1 } from "@fluentui/react-components";
+import { Caption1, Spinner } from "@fluentui/react-components";
 import { ResultSuggestionCard } from "../ResultSuggestionCard";
 import { ResultsSummaryChips } from "../ResultsSummaryChips";
 import { useResultsPanel } from "./ResultsPanel.hooks";
@@ -12,6 +12,7 @@ export function ResultsPanel(): React.JSX.Element | null {
     cards,
     classes,
     counts,
+    isWordSlow,
     navigateToSuggestion,
     rejectSuggestion,
     setFeedbackComment,
@@ -37,6 +38,16 @@ export function ResultsPanel(): React.JSX.Element | null {
           counts={counts}
           onFilterChange={setFilter}
           summaryText={summaryText}
+        />
+      ) : null}
+
+      {isWordSlow ? (
+        <Spinner
+          className={classes.wordSlow}
+          data-testid="results-word-slow"
+          label="Word sigue trabajando; las siguientes acciones esperan su turno."
+          labelPosition="after"
+          size="extra-tiny"
         />
       ) : null}
 

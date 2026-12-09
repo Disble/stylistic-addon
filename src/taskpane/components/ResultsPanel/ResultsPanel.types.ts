@@ -6,4 +6,5 @@ export type ResultsPanelClasses = Readonly<{
   root: string;
   list: string;
   empty: string;
+  wordSlow: string;
 }>;

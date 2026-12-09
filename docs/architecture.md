@@ -561,8 +561,18 @@ card to the processed group at once, in a "Confirmando en Word…" state, and
 queues the mediator call. The queue runs the calls one at a time, in click
 order. The card's final state, the summary counts, the CTAs and the feedback
 change only when the mediator returns a certified result. If Word does not
-confirm, the card goes back to where it was, with its actions and a note.
-Actions that also touch Word (analysis, retry, comment cleanup, disabling Track
+confirm, the card goes back to where it was, with its actions and a note: before
+the nearest card that followed it at click time and is still in that group. A
+queued click whose results panel was replaced before its turn (a new analysis
+or a restore) skips its Word call, because the card it targeted no longer
+exists.
+
+The queue itself lives in `ResolutionQueueStore`. It has no timeout that
+releases the next job: an Office.js batch is not transactional and may still
+finish in Word, so starting the next job early would break click order. A job
+that runs longer than `WORD_SLOW_NOTICE_MS` (10 s) shows "Word sigue
+trabajando…" in the results panel and logs a warning; the notice clears when
+the job ends. Actions that also touch Word (analysis, retry, comment cleanup, disabling Track
 Changes, clearing the review memory) first await
 `whenResultsPanelResolutionsIdle()`.
 
@@ -574,7 +584,9 @@ large documents in Print Layout). The apply phase does not insert comments at
 all: `BatchApplyOrchestrator` returns them as `pendingComments`, and the task
 pane shows the results and writes the review memory first. Only then does it
 queue `IDocumentPort.insertPendingComments` as the first job of the resolution
-queue, so a click on a card waits for the comments instead of racing them.
+queue, so a click on a card waits for the comments instead of racing them. If
+apply ran but the analysis fails before the results are shown, the analysis
+handler still queues those comments, so applied suggestions do not lose them.
 
 ### 5.3 Document review state flow
 

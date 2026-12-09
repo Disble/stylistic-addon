@@ -17,6 +17,7 @@ import {
   showTaskpaneStatus,
 } from "./TaskpaneShellStore";
 import { INITIAL_RESULTS_PANEL_STATE } from "./ResultsPanelStore.constants";
+import { enqueueWordTask, whenWordTasksIdle } from "./ResolutionQueueStore";
 import type { ResultsPanelFilter } from "./ResultsPanelFilters.types";
 import {
   createCardsFromLedger,
@@ -33,7 +34,6 @@ import type {
 } from "./ResultsPanelStore.types";
 
 let context: ResultsPanelContext = { isSelection: false };
-let resolutionQueueTail: Promise<void> = Promise.resolve();
 
 /** Zustand store holding the reactive results-panel state. */
 export const useResultsPanelStore = create<ResultsPanelState>()(() => INITIAL_RESULTS_PANEL_STATE);
@@ -170,12 +170,8 @@ export async function rejectResultsPanelSuggestion(cardId: string): Promise<void
  * Word (analysis, cleanup, disabling Track Changes, clearing the review memory)
  * await it first, so Word sees host operations in the order the author clicked.
  */
-export async function whenResultsPanelResolutionsIdle(): Promise<void> {
-  const tail = resolutionQueueTail;
-  await tail;
-  if (tail !== resolutionQueueTail) {
-    await whenResultsPanelResolutionsIdle();
-  }
+export function whenResultsPanelResolutionsIdle(): Promise<void> {
+  return whenWordTasksIdle();
 }
 
 /**
@@ -184,14 +180,7 @@ export async function whenResultsPanelResolutionsIdle(): Promise<void> {
  * comments right after the results are shown).
  */
 export function queueResultsPanelWordTask(task: () => Promise<void>): Promise<void> {
-  return enqueueResolution(task);
-}
-
-/** Runs resolution jobs strictly one at a time, in the order they were queued. */
-function enqueueResolution(job: () => Promise<void>): Promise<void> {
-  const run = resolutionQueueTail.then(job);
-  resolutionQueueTail = run.catch(() => undefined);
-  return run;
+  return enqueueWordTask(task);
 }
 
 function findResultsPanelCard(cardId: string): ResultsPanelCardState | undefined {
@@ -223,7 +212,9 @@ function resolveResultsPanelSuggestion(cardId: string, action: "accept" | "rejec
   const previousGroup = card.cardGroup;
   const feedbackComment = getFeedbackComment(cardId);
   const cardsAtClick = useResultsPanelStore.getState().cards;
-  const followerId = cardsAtClick[cardsAtClick.indexOf(card) + 1]?.suggestion.id;
+  const followerIds = cardsAtClick
+    .slice(cardsAtClick.indexOf(card) + 1)
+    .map((entry) => entry.suggestion.id);
 
   updateResultsPanelCards((cards) =>
     cards.map((entry) =>
@@ -241,8 +232,8 @@ function resolveResultsPanelSuggestion(cardId: string, action: "accept" | "rejec
   );
 
   const panel = context;
-  return enqueueResolution(() =>
-    certifyResolution(deps, card, action, feedbackComment, { panel, previousGroup, followerId })
+  return enqueueWordTask(() =>
+    certifyResolution(deps, card, action, feedbackComment, { panel, previousGroup, followerIds })
   );
 }
 
@@ -258,6 +249,10 @@ async function certifyResolution(
   // restore): its cards and counts come from a fresh read, so leave them alone.
   const isStale = (): boolean => context !== origin.panel;
   const cardId = card.suggestion.id;
+  if (isStale()) {
+    // The card the author clicked no longer exists, so Word must not act on it.
+    return;
+  }
   let result: SuggestionResolutionMediatorResult;
 
   try {
@@ -327,7 +322,11 @@ async function certifyResolution(
   );
 }
 
-/** Puts a card that Word did not confirm back where it was, before the card that followed it. */
+/**
+ * Puts a card that Word did not confirm back where it was: before the nearest
+ * card that followed it at click time and is still in that group. Followers
+ * clicked after it may have left the group meanwhile.
+ */
 function returnToOrigin(
   cards: readonly ResultsPanelCardState[],
   cardId: string,
@@ -338,13 +337,30 @@ function returnToOrigin(
     return [...cards];
   }
   const rest = cards.filter((entry) => entry.suggestion.id !== cardId);
-  const followerIndex = rest.findIndex(
-    (entry) => entry.suggestion.id === origin.followerId && entry.cardGroup === origin.previousGroup
-  );
+  const followerIndex = findNearestFollowerIndex(rest, origin);
   if (followerIndex < 0) {
     return [...rest, moving];
   }
   return [...rest.slice(0, followerIndex), moving, ...rest.slice(followerIndex)];
+}
+
+function findNearestFollowerIndex(
+  cards: readonly ResultsPanelCardState[],
+  origin: ResolutionOrigin
+): number {
+  const indexById = new Map<string, number>();
+  cards.forEach((entry, index) => {
+    if (entry.cardGroup === origin.previousGroup) {
+      indexById.set(entry.suggestion.id, index);
+    }
+  });
+  for (const followerId of origin.followerIds) {
+    const index = indexById.get(followerId);
+    if (index !== undefined) {
+      return index;
+    }
+  }
+  return -1;
 }
 
 function showResolutionStatus(
