@@ -29,7 +29,7 @@ Assumptions (not verified, checked by T0):
 | T1 | S1, S2a | delegated writer (parallel with T3) | done, unit-tested; host check in T4 | resolution order: the comment change is the last host operation of a click; certification, content-control cleanup and cleanup preview run before it; at most one layout wait per click |
 | T2 | S1, S2 | inline + independent verifier (Risk item 4) | deferred | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session) |
 | T3 | S4 | delegated writer (parallel with T1) + parent fix | done, unit-tested; host check in T4 | apply phase: comments inserted per batch in one sync |
-| T4 | S1, S4 | user, beta through the hub | pending | real document, diagnostic log, user confirmation |
+| T4 | S1, S4 | inline on a copy (dev hub + local build); user beta still pending | partial (L19) | Accept fixed, Reject unchanged, apply ~2.3x faster per suggestion |
 
 Route evidence: T1 (resolve path) and T3 (apply path) are independent units with disjoint edit surfaces, each several files; delegated as parallel writers (Writer trigger a, plus context backstop). T0's A3 is checked in the T4 beta. T2 changes async ordering (Risk item 4), so it gets an independent verifier.
 
@@ -79,3 +79,16 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
     | Delete-only + accept | 2,423 ms | A1 also applies to accept: accepting the deletion removes the commented text, so Word deletes the comment. The inspect read pays 2,075 ms. |
 
   - Conclusion: T1 removes the wait whenever the comment survives the resolution. When Word deletes the comment itself (reject of replace, accept of delete-only), any read after execute pays it, and certification has to read. Those two cases need T2 (certify in the background) or a comment anchor that survives both outcomes. Anchoring on the whole wrapper range would survive for replace but not for delete-only + accept, and it changes the artifacts (S4). That is a product decision.
+- L18 (2026-12-09, user): "Si puedes cerrar el hub, el Word mío no depende de que siempre esté abierto, depende de estar abierto cuando lo vaya a usar. Ahorita no estoy en casa, si que no lo voy a usar". Later: "Sobre los caminos, ya dijimos que iríamos sobre UI optimista. Además, no estaré disponible, así que avanza lo que puedas con lo aprobado."
+- L19 (2026-12-09): T4 on a copy with the real panel. The installed hub was quit and a dev hub was run with `--module` pointing at a local build; the copy's `webextension2.xml` was pointed at the hub add-in, version 1.3.1.1. A/B on fresh copies with the same instrument: UIA invoke, then poll the cached button until the card leaves. Guarded selections of about 4,000 characters, Print Layout. The original's hash was unchanged; the installed hub was restarted afterwards.
+
+  | Measure | main (173ce20) | this branch |
+  |---|---|---|
+  | Accept, replace | 1.9–2.5 s (n=3) | 0.60–0.74 s (n=3) |
+  | Reject, replace or style | 1.75–1.87 s, one at 6.7 s (n=3) | 1.98–2.02 s (n=3) |
+  | Acknowledge, comment-only | — | 0.36 s |
+  | Apply, per suggestion | 1.45 s (16 in 23.2 s) | 0.62 s (26 in 16 s) |
+  | Apply, tail after the last suggestion | ~1 s | ~10 s (comment batch) |
+
+  - The comment-layout cost of the batch grows with the number of comments; it is not a fixed ~2.8 s. Even so, the whole apply phase dropped from 1.45 to about 1.0 s per suggestion. Every comment overlapped a Stylistic content control (55/55).
+  - Follow-up for T2: put the final review-state read before the comment batch, so the comment batch is the last host operation of the apply phase. Then the cards appear about 10 s sooner. The layout cost would land on the first click's certification, which T2 runs in the background.
