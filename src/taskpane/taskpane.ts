@@ -18,6 +18,8 @@
 import { HubAnalysisAdapter } from "../adapters/hub/HubAnalysisAdapter";
 import { HubFeedbackAdapter } from "../adapters/hub/HubFeedbackAdapter";
 import { HubApplyFailureDiagnosticsAdapter } from "../adapters/hub/HubApplyFailureDiagnosticsAdapter";
+import { SyncTimingObserver } from "../adapters/word/diagnostics/SyncTimingObserver";
+import type { SyncTimingReport } from "../adapters/word/diagnostics/SyncTimingObserver.types";
 import { HubUserCorrectionPreferencesAdapter } from "../adapters/hub/HubUserCorrectionPreferencesAdapter";
 import { ConsoleResolutionObservabilityAdapter } from "../adapters/observability/ConsoleResolutionObservabilityAdapter";
 import { OfficeUserPreferencesAdapter } from "../adapters/preferences/OfficeUserPreferencesAdapter";
@@ -118,11 +120,38 @@ const orchestrator = new PipelineOrchestrator([
 const stateMachine = new PipelineStateMachine();
 const cancelState = { value: false };
 
+// Diagnostic build only (branch diag/resolve-sync-timing): times every host
+// round-trip of a card action and files it in the hub's apply-failure log,
+// tagged "[diag-sync]", because that is the only log the hub writes to disk.
+let diagnosticDocumentId: string | undefined;
+async function publishSyncTiming(report: SyncTimingReport): Promise<void> {
+  diagnosticDocumentId ??= await documentPort.getDocumentUuid().catch(() => undefined);
+  if (!diagnosticDocumentId) {
+    return;
+  }
+  await applyFailureDiagnosticsPort.reportApplyFailure({
+    suggestionId: report.suggestionId,
+    documentId: diagnosticDocumentId,
+    reason: "command-error",
+    stage: "unknown",
+    message: report.message,
+    observedText: report.details,
+  });
+}
+const syncTimingObserver = new SyncTimingObserver((report) => void publishSyncTiming(report));
+syncTimingObserver.install();
+
 /** Deps injected into the card renderer — closures over module-level ports. */
 const cardRendererDeps: ResultsPanelDeps = {
   navigateToText: (target) => documentPort.navigateToText(target),
-  acceptSuggestion: (s, comment) => reviewSessionMediator.acceptSuggestion(s, comment),
-  rejectSuggestion: (s, comment) => reviewSessionMediator.rejectSuggestion(s, comment),
+  acceptSuggestion: (s, comment) =>
+    syncTimingObserver.measure("accept", s.id, () =>
+      reviewSessionMediator.acceptSuggestion(s, comment)
+    ),
+  rejectSuggestion: (s, comment) =>
+    syncTimingObserver.measure("reject", s.id, () =>
+      reviewSessionMediator.rejectSuggestion(s, comment)
+    ),
 };
 
 /** Shared runtime injected into extracted taskpane analysis handlers. */
