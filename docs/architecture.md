@@ -74,6 +74,13 @@ persists document identity in `Office.context.document.settings` through the
 document adapter boundary so analysis and feedback stay tied to the actual Word
 file instead of user-scoped storage.
 
+The review ledger is a document artifact too: one custom XML part (namespace
+`urn:stylistic:review-ledger:v1`) that remembers what Word cannot, namely each
+suggestion's content and the outcome history of the author's review. On open it
+is reconciled against the operational-wrapper and comment-only content controls
+still in the document, and Word wins every disagreement. A ledger that is
+unsupported (another schema version) or unreadable is never overwritten.
+
 ### 2.3 Search is a technical capability, not a business domain module
 
 The project needs a reusable text-location capability, but it should not be
@@ -149,7 +156,6 @@ whitelist, then mirrored into `TaskpaneShellStore.selectedGenero`.
 While an analysis run is active, the selector in `SettingsView` must stay
 disabled so the persisted preference cannot diverge from the pipeline snapshot
 already in flight.
-
 
 ---
 
@@ -567,16 +573,16 @@ pending-state authority into taskpane-local state.
 The project already uses several patterns well. The upcoming refactor should
 strengthen them instead of replacing them with ad-hoc glue.
 
-| Pattern | Location | Why it matters |
-|---------|----------|----------------|
-| Chain of Responsibility | `domain/pipeline/handlers/` | Keeps analysis phases isolated and composable. |
-| Mediator | `domain/review/ReviewSessionMediator.ts` | Prevents taskpane logic from becoming workflow glue. |
-| State | `PipelineStateMachine.ts`, `DocumentReviewStateMachine.ts` | Makes workflow and review UI semantics explicit. |
-| Command | `ApplySuggestionCommand.ts`, `ResolveSuggestionCommand.ts` | Gives explicit mutation entry points for apply and resolve. |
-| Facade | `WordAdapter.ts` | Preserves the `IDocumentPort` boundary for the rest of the app. |
-| Decorator | `RetryAnalysisDecorator.ts` | Keeps retry behavior outside the backend transport adapter. |
-| Operational Wrapper Identity | `ApplySuggestionCommand.ts` + identity parser docs | Corrects the false assumption that one inserted-side content control equals every Track Changes suggestion. |
-| Partial Success | pipeline and Word operations | Maximizes user value even when some chunks or suggestions fail. |
+| Pattern                      | Location                                                   | Why it matters                                                                                              |
+| ---------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Chain of Responsibility      | `domain/pipeline/handlers/`                                | Keeps analysis phases isolated and composable.                                                              |
+| Mediator                     | `domain/review/ReviewSessionMediator.ts`                   | Prevents taskpane logic from becoming workflow glue.                                                        |
+| State                        | `PipelineStateMachine.ts`, `DocumentReviewStateMachine.ts` | Makes workflow and review UI semantics explicit.                                                            |
+| Command                      | `ApplySuggestionCommand.ts`, `ResolveSuggestionCommand.ts` | Gives explicit mutation entry points for apply and resolve.                                                 |
+| Facade                       | `WordAdapter.ts`                                           | Preserves the `IDocumentPort` boundary for the rest of the app.                                             |
+| Decorator                    | `RetryAnalysisDecorator.ts`                                | Keeps retry behavior outside the backend transport adapter.                                                 |
+| Operational Wrapper Identity | `ApplySuggestionCommand.ts` + identity parser docs         | Corrects the false assumption that one inserted-side content control equals every Track Changes suggestion. |
+| Partial Success              | pipeline and Word operations                               | Maximizes user value even when some chunks or suggestions fail.                                             |
 
 The refactor approved for the next cycle introduces additional intentional
 pattern usage:

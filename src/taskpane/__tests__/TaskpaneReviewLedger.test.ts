@@ -1,0 +1,207 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ReviewLedger } from "../../domain/review/ReviewLedger";
+import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger.types";
+import {
+  createOffice,
+  createTaskpaneDocument,
+  getTaskpaneMocks,
+  getTaskpaneReactMocks,
+  makeSuggestion,
+  resetTaskpaneHarness,
+  teardownTaskpaneHarness,
+} from "./TaskpaneTestHelper";
+import {
+  flushTaskpaneWork,
+  getRenderedAppProps,
+  importTaskpaneRuntime,
+} from "./TaskpaneRuntimeTestHelper";
+
+const APPLIED = {
+  successCount: 1,
+  failedSuggestions: [],
+  pendingAfter: {
+    pendingStylisticArtifacts: 1,
+    hasPendingStylisticArtifacts: true,
+    trackChangesActive: true,
+  },
+  documentState: "pending-review" as const,
+  trackChangesActivatedForBatch: false,
+};
+
+function storedSnapshot(
+  analysisId: string,
+  ids: string[],
+  isSelection = false
+): ReviewLedgerSnapshot {
+  return ReviewLedger.empty()
+    .recordAnalysis({
+      analysisId,
+      isSelection,
+      recordedAt: "2026-12-08T09:00:00.000Z",
+      suggestions: ids.map((id) => makeSuggestion({ id })),
+      failures: [],
+    })
+    .toSnapshot();
+}
+
+function lastSavedIds(mocks: ReturnType<typeof getTaskpaneMocks>): string[] {
+  const calls = mocks.ledgerSave.mock.calls;
+  const snapshot = calls[calls.length - 1][0] as ReviewLedgerSnapshot;
+  return snapshot.entries.map(
+    (entry) => `${entry.analysisId}/${entry.suggestion.id}:${entry.review.kind}`
+  );
+}
+
+describe("taskpane review ledger wiring", () => {
+  const mocks = getTaskpaneMocks();
+  const reactMocks = getTaskpaneReactMocks();
+
+  beforeEach(() => {
+    resetTaskpaneHarness();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const officeHarness = createOffice();
+    (globalThis as any).document = createTaskpaneDocument();
+    (globalThis as any).Office = officeHarness.office;
+    (globalThis as any).triggerReady = officeHarness.triggerReady;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    teardownTaskpaneHarness();
+  });
+
+  async function openTaskpane() {
+    const runtime = await importTaskpaneRuntime();
+    (globalThis as any).triggerReady({ host: "Word" });
+    await flushTaskpaneWork(40);
+    return { ...runtime, appProps: getRenderedAppProps(reactMocks) };
+  }
+
+  function emitCompletedAnalysis(analysisId: string, ids: string[], isSelection = false) {
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.completedAnalysisId = analysisId;
+      ctx.emitter.emitComplete(
+        ids.map((id) => makeSuggestion({ id })),
+        { ...APPLIED, successCount: ids.length },
+        [],
+        isSelection
+      );
+    });
+  }
+
+  it("records a completed analysis with its hub id and shows pending cards of earlier analyses beside the new ones", async () => {
+    mocks.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: storedSnapshot("a1", ["old"]),
+    });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["old"]));
+    emitCompletedAnalysis("a2", ["new"]);
+    const { appProps, getResultsPanelState } = await openTaskpane();
+    expect(getResultsPanelState().visible).toBe(true);
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    expect(lastSavedIds(mocks)).toEqual(["a1/old:pending", "a2/new:pending"]);
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["old", "new"]);
+  });
+
+  it("falls back to the new suggestions only when the stored ledger cannot be used", async () => {
+    mocks.ledgerLoad.mockResolvedValue({ status: "unsupported", schemaVersion: 9 });
+    emitCompletedAnalysis("a2", ["new"]);
+    const { appProps, getResultsPanelState } = await openTaskpane();
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    expect(mocks.ledgerSave).not.toHaveBeenCalled();
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["new"]);
+    expect(getResultsPanelState().summaryText).toBe(
+      "Te faltan 1 de 1 sugerencia aplicada por revisar. Todavía no resolviste ninguna."
+    );
+  });
+
+  it("records a retried analysis under the analysis id the retry query read", async () => {
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.retryableAnalysisId = "a7";
+      ctx.emitter.emitAbort("La consulta del análisis falló localmente. Reintentá la consulta.");
+    });
+    mocks.getAnalysis.mockResolvedValueOnce({
+      analysisId: "a7",
+      status: "completed",
+      chunks: [
+        {
+          chunkIndex: 0,
+          status: "completed",
+          suggestions: [makeSuggestion({ id: "r" })],
+          dropped: 0,
+        },
+      ],
+    });
+    const { appProps, getResultsPanelState } = await openTaskpane();
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    await appProps.onRetryAnalysisQuery();
+    await flushTaskpaneWork(40);
+
+    expect(lastSavedIds(mocks)).toEqual(["a7/r:pending"]);
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["r"]);
+  });
+
+  it("restores the cards of the stored ledger when the task pane opens, reconciled with Word", async () => {
+    mocks.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: storedSnapshot("a1", ["kept", "gone"], true),
+    });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["kept"]));
+
+    const { getResultsPanelState } = await openTaskpane();
+
+    const state = getResultsPanelState();
+    expect(state.visible).toBe(true);
+    expect(state.cards.map((card) => `${card.suggestion.id}:${card.cardGroup}`)).toEqual([
+      "kept:active",
+      "gone:processed",
+    ]);
+    expect(state.cards[1].resolutionNote).toBe("Resuelta fuera de Stylistic.");
+    expect(state.summaryText).toMatch(/^Sobre selección — /);
+  });
+
+  it("keeps the panel hidden when there is no ledger to restore", async () => {
+    const { getResultsPanelState } = await openTaskpane();
+
+    expect(getResultsPanelState().visible).toBe(false);
+    expect(mocks.ledgerSave).not.toHaveBeenCalled();
+  });
+
+  it("keeps the panel hidden when the stored ledger is unsupported, without overwriting it", async () => {
+    mocks.ledgerLoad.mockResolvedValue({ status: "unsupported", schemaVersion: 9 });
+
+    const { getResultsPanelState } = await openTaskpane();
+
+    expect(getResultsPanelState().visible).toBe(false);
+    expect(mocks.ledgerSave).not.toHaveBeenCalled();
+  });
+
+  it("records the request and the outcome of an Accept in the ledger", async () => {
+    mocks.ledgerLoad.mockResolvedValue({
+      status: "loaded",
+      snapshot: storedSnapshot("a1", ["p"]),
+    });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["p"]));
+    const { getResultsPanelState, acceptResultsPanelSuggestion } = await openTaskpane();
+
+    await acceptResultsPanelSuggestion("p");
+    await flushTaskpaneWork(40);
+
+    expect(mocks.acceptSuggestion).toHaveBeenCalledWith(expect.objectContaining({ id: "p" }));
+    const saved = mocks.ledgerSave.mock.calls.map(
+      (call) => (call[0] as ReviewLedgerSnapshot).entries[0].review.kind
+    );
+    expect(saved).toEqual(["resolution-requested", "resolved"]);
+    expect(getResultsPanelState().cards[0].state).toBe("accepted");
+  });
+});

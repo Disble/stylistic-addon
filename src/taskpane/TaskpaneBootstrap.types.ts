@@ -4,13 +4,17 @@ import type {
   IUserPreferencesPort,
 } from "../domain/ports";
 import type { AnalysisProfileId } from "../domain/Profile.types";
+import { ReviewLedgerRepository } from "../domain/review/ReviewLedgerRepository";
 import { ReviewSessionMediator } from "../domain/review/ReviewSessionMediator";
 import type { UserCorrectionPreferences } from "../domain/user-preferences/UserCorrectionPreferences.types";
+import type { ResultsPanelDeps } from "./SuggestionCardRenderer.types";
 import type { SettingsDraft } from "./components/SettingsView";
 
 /** Collaborators required by taskpane bootstrap and settings handlers. */
 export type TaskpaneBootstrapRuntime = {
+  cardRendererDeps: ResultsPanelDeps;
   documentPort: IDocumentPort;
+  reviewLedgerRepository: ReviewLedgerRepository;
   reviewSessionMediator: ReviewSessionMediator;
   userCorrectionPreferencesPort: IUserCorrectionPreferencesPort;
   userPreferencesPort: IUserPreferencesPort;

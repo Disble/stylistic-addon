@@ -9,6 +9,7 @@ import {
   setTaskpaneDisableTrackChangesLoading,
   showTaskpaneStatus,
 } from "./TaskpaneShellStore";
+import { restoreResultsPanel } from "./ResultsPanelStore";
 import { toTaskpaneUserMessage } from "./TaskpaneError.helpers";
 import type {
   SaveTaskpanePreferencesHandler,
@@ -68,12 +69,31 @@ async function refreshTrackChangesCtaVisibility(runtime: TaskpaneBootstrapRuntim
   }
 }
 
+/**
+ * Shows the cards of the review the document remembers, once it is reconciled
+ * with Word. An unusable or empty ledger leaves the panel as it is. A new
+ * analysis cannot be recorded before this restore ends (the repository orders
+ * its writes), so it always replaces these cards, never the other way round.
+ */
+async function restoreReviewLedger(runtime: TaskpaneBootstrapRuntime): Promise<void> {
+  try {
+    const restored = await runtime.reviewLedgerRepository.restore();
+    if (restored.status !== "restored" || restored.ledger.isEmpty()) {
+      return;
+    }
+    restoreResultsPanel(restored.ledger.entries, runtime.cardRendererDeps);
+  } catch (error) {
+    console.warn("⚠️ [Taskpane] No se pudo restaurar la revisión guardada en el documento:", error);
+  }
+}
+
 /** Initializes taskpane-side subscriptions and store hydration once React is mounted. */
 export function bootstrapTaskpane(runtime: TaskpaneBootstrapRuntime): void {
   void bootstrapAnalysisProfile(runtime);
   void bootstrapApplyFailureReporting(runtime);
   void refreshCleanupVisibility(runtime);
   void refreshTrackChangesCtaVisibility(runtime);
+  void restoreReviewLedger(runtime);
   runtime.documentPort.subscribeSelectionChanges(runtime.onSelectionSnapshot);
 }
 

@@ -39,6 +39,10 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   getDocumentUuid: vi.fn<() => Promise<string>>(),
   cancelAnalysis: vi.fn<(analysisId: string) => Promise<void>>(),
   getAnalysis: vi.fn<(analysisId: string) => Promise<any>>(),
+  ledgerLoad: vi.fn<() => Promise<any>>(),
+  ledgerSave: vi.fn<(snapshot: any) => Promise<void>>(),
+  ledgerClear: vi.fn<() => Promise<void>>(),
+  getPendingSuggestionIds: vi.fn<() => Promise<ReadonlySet<string>>>(),
 }));
 
 const hoistedReactMocks = vi.hoisted(() => ({
@@ -141,6 +145,30 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
 
     subscribeSelectionChanges() {
       return () => {};
+    }
+  },
+}));
+
+vi.mock("../../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter", () => ({
+  WordCustomXmlReviewLedgerAdapter: class {
+    load() {
+      return hoistedTaskpaneMocks.ledgerLoad();
+    }
+
+    save(snapshot: any) {
+      return hoistedTaskpaneMocks.ledgerSave(snapshot);
+    }
+
+    clear() {
+      return hoistedTaskpaneMocks.ledgerClear();
+    }
+  },
+}));
+
+vi.mock("../../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter", () => ({
+  WordPendingSuggestionArtifactsAdapter: class {
+    getPendingSuggestionIds() {
+      return hoistedTaskpaneMocks.getPendingSuggestionIds();
     }
   },
 }));
@@ -286,6 +314,10 @@ export function resetTaskpaneHarness() {
   taskpaneMocks.getAnalysis.mockRejectedValue(new Error("poll timeout"));
   taskpaneMocks.cancelAnalysis.mockClear();
   taskpaneMocks.getAnalysis.mockClear();
+  taskpaneMocks.ledgerLoad.mockResolvedValue({ status: "absent" });
+  taskpaneMocks.ledgerSave.mockResolvedValue(undefined);
+  taskpaneMocks.ledgerClear.mockResolvedValue(undefined);
+  taskpaneMocks.getPendingSuggestionIds.mockResolvedValue(new Set());
   taskpaneMocks.disableTrackChanges.mockResolvedValue(undefined);
   taskpaneMocks.navigateToText.mockResolvedValue({ status: "navigated" });
   taskpaneMocks.acceptSuggestion.mockResolvedValue({

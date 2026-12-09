@@ -1,19 +1,14 @@
 import { create } from "zustand";
-import type {
-  ApplySuggestionsResult,
-  SuggestionApplicationFailure,
-} from "../domain/DocumentApplication.types";
+import type { ApplySuggestionsResult } from "../domain/DocumentApplication.types";
+import type { LedgerEntry } from "../domain/review/ReviewLedger.types";
 import { mapResultStatusToState } from "../domain/suggestion/SuggestionStateMachine";
-import type {
-  Suggestion,
-  SuggestionNavigationResult,
-  SuggestionState,
-} from "../domain/suggestion/Suggestion.types";
+import type { Suggestion, SuggestionNavigationResult } from "../domain/suggestion/Suggestion.types";
 import type { SuggestionResolutionMediatorResult } from "../domain/suggestion/SuggestionResolutionWorkflow.types";
 import {
   applySuggestionProgressOutcome,
   buildSuggestionProgressSummaryText,
   createSuggestionProgressSummaryModel,
+  createSuggestionProgressSummaryModelFromLedger,
 } from "./SuggestionProgressSummary";
 import type { ResultsPanelDeps } from "./SuggestionCardRenderer.types";
 import {
@@ -23,11 +18,17 @@ import {
 } from "./TaskpaneShellStore";
 import { INITIAL_RESULTS_PANEL_STATE } from "./ResultsPanelStore.constants";
 import type { ResultsPanelFilter } from "./ResultsPanelFilters.types";
+import {
+  createCardsFromLedger,
+  createInitialCards,
+  getResolutionNote,
+  sortCards,
+} from "./ResultsPanelStore.helpers";
 import type {
-  ResultsCardGroup,
   ResultsPanelCardState,
   ResultsPanelContext,
   ResultsPanelState,
+  RestoreResultsPanelOptions,
 } from "./ResultsPanelStore.types";
 
 let context: ResultsPanelContext = { isSelection: false };
@@ -65,6 +66,43 @@ export function setResultsPanelData(
   setTaskpaneDisableTrackChangesCtaVisible(
     result.documentState === "ready-to-disable-track-changes"
   );
+}
+
+/**
+ * Rebuilds the results panel from review-ledger entries (oldest first): the
+ * entry point for showing the author's review of earlier analyses, whether the
+ * task pane just reopened or a new analysis completed on top of pending ones.
+ *
+ * Every entry becomes the card its history implies (see `createCardsFromLedger`),
+ * the summary counts them like a live panel, and resolving a restored card goes
+ * through `deps` exactly as for a fresh one. The panel's scope is that of the
+ * latest entry.
+ */
+export function restoreResultsPanel(
+  entries: readonly LedgerEntry[],
+  deps: ResultsPanelDeps,
+  options: RestoreResultsPanelOptions = {}
+): void {
+  const isSelection = entries[entries.length - 1]?.isSelection ?? false;
+  const summaryModel = createSuggestionProgressSummaryModelFromLedger(
+    entries,
+    options.chunkErrors ?? []
+  );
+
+  context = { deps, isSelection, summaryModel };
+  useResultsPanelStore.setState(
+    {
+      activeFilter: "all",
+      cards: sortCards(createCardsFromLedger(entries)),
+      summaryText: buildSuggestionProgressSummaryText(summaryModel, isSelection),
+      visible: true,
+    },
+    true
+  );
+
+  if (options.disableTrackChangesCtaVisible !== undefined) {
+    setTaskpaneDisableTrackChangesCtaVisible(options.disableTrackChangesCtaVisible);
+  }
 }
 
 /** Clears the panel back to its initial hidden state. */
@@ -125,29 +163,6 @@ export async function rejectResultsPanelSuggestion(cardId: string): Promise<void
   await resolveResultsPanelSuggestion(cardId, "reject");
 }
 
-function createInitialCards(
-  suggestions: Suggestion[],
-  failedSuggestions: SuggestionApplicationFailure[]
-): ResultsPanelCardState[] {
-  return suggestions.map((suggestion) => {
-    const failure = failedSuggestions.find((entry) => entry.suggestion.id === suggestion.id);
-    const isNotFoundFailure = failure?.reason === "not-found";
-
-    return {
-      cardGroup: isNotFoundFailure ? "not-found" : "active",
-      feedbackComment: "",
-      feedbackOpen: false,
-      failure,
-      hideActions: Boolean(failure),
-      isFailed: Boolean(failure),
-      isNotFoundFailure,
-      isResolving: false,
-      state: "pending",
-      suggestion,
-    };
-  });
-}
-
 function findResultsPanelCard(cardId: string): ResultsPanelCardState | undefined {
   return useResultsPanelStore.getState().cards.find((card) => card.suggestion.id === cardId);
 }
@@ -158,40 +173,6 @@ function getNavigationNote(result: SuggestionNavigationResult): string | undefin
   }
 
   return "(no se pudo ubicar la sugerencia de forma segura)";
-}
-
-function getResolutionNote(
-  nextState: SuggestionState,
-  result: SuggestionResolutionMediatorResult
-): string | undefined {
-  switch (nextState) {
-    case "identity-lost":
-      return "(metadata inconsistente; reanalizá la sugerencia)";
-    case "ambiguous-location":
-    case "mixed-group":
-      return "(resolución ambigua; reanalizá la sugerencia)";
-    case "error":
-      if (result.status === "cc-not-found") {
-        return "(aplicación falló)";
-      }
-      return undefined;
-    default:
-      return undefined;
-  }
-}
-
-function sortCards(cards: readonly ResultsPanelCardState[]): ResultsPanelCardState[] {
-  const groups: Record<ResultsCardGroup, ResultsPanelCardState[]> = {
-    active: [],
-    processed: [],
-    "not-found": [],
-  };
-
-  for (const card of cards) {
-    groups[card.cardGroup].push(card);
-  }
-
-  return [...groups.active, ...groups.processed, ...groups["not-found"]];
 }
 
 async function resolveResultsPanelSuggestion(
@@ -290,7 +271,7 @@ async function resolveResultsPanelSuggestion(
         cardGroup: isTerminalProcessed ? "processed" : entry.cardGroup,
         hideActions: isTerminalProcessed,
         isResolving: false,
-        resolutionNote: getResolutionNote(nextState, result),
+        resolutionNote: getResolutionNote(nextState, result.status),
         state: nextState,
       };
     })

@@ -49,3 +49,11 @@ export type ResultsPanelDataInput = Readonly<{
   isSelection: boolean;
   deps: ResultsPanelDeps;
 }>;
+
+/** Optional extras when the panel is rebuilt from review-ledger entries. */
+export type RestoreResultsPanelOptions = Readonly<{
+  /** Chunk-level analysis errors to mention in the summary. */
+  chunkErrors?: readonly string[];
+  /** Shows the "disable Track Changes" CTA; left untouched when omitted. */
+  disableTrackChangesCtaVisible?: boolean;
+}>;
