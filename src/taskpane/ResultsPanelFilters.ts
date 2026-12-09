@@ -10,6 +10,10 @@ export function getResultsPanelCardBucket(card: ResultsPanelCardState): ResultsP
   if (card.isFailed || card.cardGroup === "not-found") {
     return "failed";
   }
+  if (card.isResolving) {
+    // Confirming in Word: nothing is certified yet, so it keeps its severity chip.
+    return card.suggestion.severity;
+  }
   if (card.cardGroup === "processed") {
     if (card.state === "accepted") return "accepted";
     if (card.state === "rejected") return "rejected";

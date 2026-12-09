@@ -12,6 +12,7 @@ import {
   setResultsPanelFeedbackComment,
   whenResultsPanelResolutionsIdle,
 } from "../ResultsPanelStore";
+import { computeResultsPanelChipCounts } from "../ResultsPanelFilters";
 import { getTaskpaneShellState, resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { ResultSuggestionCard } from "../components/ResultSuggestionCard";
 import { makeSuggestion } from "./TaskpaneTestHelper";
@@ -268,5 +269,47 @@ describe("optimistic suggestion resolution", () => {
     await waiting;
     expect(idle).toBe(true);
     expect(card("s-1").state).toBe("accepted");
+  });
+
+  it("keeps a confirming card in its severity chip until Word certifies it", async () => {
+    const pending = deferred();
+    const deps: ResultsPanelDeps = {
+      navigateToText: vi.fn(),
+      acceptSuggestion: vi.fn().mockReturnValue(pending.promise),
+      rejectSuggestion: vi.fn(),
+    };
+    seed(deps, ["s-1", "s-2"]);
+    const before = computeResultsPanelChipCounts(getResultsPanelState().cards);
+
+    const done = acceptResultsPanelSuggestion("s-1");
+    expect(computeResultsPanelChipCounts(getResultsPanelState().cards)).toEqual(before);
+
+    pending.resolve(result());
+    await done;
+    const after = computeResultsPanelChipCounts(getResultsPanelState().cards);
+    expect(after.accepted).toBe(before.accepted + 1);
+    expect(after.failed).toBe(before.failed);
+  });
+
+  it("does not apply a late result to a results panel that was replaced meanwhile", async () => {
+    const pending = deferred();
+    const deps: ResultsPanelDeps = {
+      navigateToText: vi.fn(),
+      acceptSuggestion: vi.fn().mockReturnValue(pending.promise),
+      rejectSuggestion: vi.fn(),
+    };
+    seed(deps, ["s-1"]);
+
+    const done = acceptResultsPanelSuggestion("s-1");
+    seed(deps, ["s-1"]);
+    const summaryBefore = getResultsPanelState().summaryText;
+    pending.resolve(result());
+    await done;
+
+    expect(card("s-1").state).toBe("pending");
+    expect(card("s-1").cardGroup).toBe("active");
+    expect(card("s-1").hideActions).toBe(false);
+    expect(getResultsPanelState().summaryText).toBe(summaryBefore);
+    expect(getTaskpaneShellState().disableTrackChangesCtaVisible).toBe(false);
   });
 });

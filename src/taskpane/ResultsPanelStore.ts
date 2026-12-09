@@ -231,8 +231,9 @@ function resolveResultsPanelSuggestion(cardId: string, action: "accept" | "rejec
     )
   );
 
+  const panel = context;
   return enqueueResolution(() =>
-    certifyResolution(deps, card, action, feedbackComment, { previousGroup, followerId })
+    certifyResolution(deps, card, action, feedbackComment, { panel, previousGroup, followerId })
   );
 }
 
@@ -244,6 +245,9 @@ async function certifyResolution(
   origin: ResolutionOrigin
 ): Promise<void> {
   const { previousGroup } = origin;
+  // The panel was replaced while this job waited or ran (a new analysis or a
+  // restore): its cards and counts come from a fresh read, so leave them alone.
+  const isStale = (): boolean => context !== origin.panel;
   const cardId = card.suggestion.id;
   let result: SuggestionResolutionMediatorResult;
 
@@ -253,6 +257,9 @@ async function certifyResolution(
         ? await deps.acceptSuggestion(card.suggestion, feedbackComment)
         : await deps.rejectSuggestion(card.suggestion, feedbackComment);
   } catch (error) {
+    if (isStale()) {
+      return;
+    }
     const message = error instanceof Error ? error.message : String(error);
 
     showTaskpaneStatus(message || "Error desconocido al resolver sugerencia", "error");
@@ -270,6 +277,10 @@ async function certifyResolution(
           : entry
       )
     );
+    return;
+  }
+
+  if (isStale()) {
     return;
   }
 

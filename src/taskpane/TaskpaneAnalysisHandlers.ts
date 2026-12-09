@@ -245,7 +245,7 @@ export async function handleRetryAnalysisQuery(
 ): Promise<void> {
   const session = getTaskpaneAsyncAnalysisSessionState();
   const analysisId = session.retryableAnalysisId;
-  if (analysisId === null) {
+  if (analysisId === null || isWaitingForQueuedResolutions) {
     return;
   }
 
@@ -254,13 +254,13 @@ export async function handleRetryAnalysisQuery(
   // Queued Accept/Reject clicks reach Word before the new analysis does. The
   // flag covers this wait; once it ends, the state machine starts running
   // synchronously, before the next await.
+  runtime.cancelState.value = false;
   isWaitingForQueuedResolutions = true;
   try {
     await whenResultsPanelResolutionsIdle();
   } finally {
     isWaitingForQueuedResolutions = false;
   }
-  runtime.cancelState.value = false;
   publishAsyncSessionSnapshot({
     isSelection: session.isSelection,
     activeAnalysisId: analysisId,
@@ -314,13 +314,13 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
   // Queued Accept/Reject clicks reach Word before the new analysis does. The
   // flag covers this wait; once it ends, the state machine starts running
   // synchronously, before the next await.
+  runtime.cancelState.value = false;
   isWaitingForQueuedResolutions = true;
   try {
     await whenResultsPanelResolutionsIdle();
   } finally {
     isWaitingForQueuedResolutions = false;
   }
-  runtime.cancelState.value = false;
   startTaskpaneAsyncAnalysisSession();
   syncTaskpaneAsyncAnalysisProgressSession();
   hideResultsPanel();

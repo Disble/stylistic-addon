@@ -9,7 +9,11 @@ import {
 } from "../ResultsPanelStore";
 import { handleCleanup, handleDisableTrackChanges } from "../TaskpaneBootstrap";
 import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap.types";
-import { handleAnalyze } from "../TaskpaneAnalysisHandlers";
+import { handleAnalyze, handleRetryAnalysisQuery } from "../TaskpaneAnalysisHandlers";
+import {
+  clearTaskpaneAsyncAnalysisSession,
+  setTaskpaneAsyncAnalysisSnapshot,
+} from "../TaskpaneAsyncAnalysisSession";
 import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers.types";
 import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
@@ -136,5 +140,29 @@ describe("Word actions wait for queued resolutions", () => {
     release();
     await analysis;
     expect(events).toEqual(["resolution-certified", "analysis-started"]);
+  });
+
+  it("ignores a second retry click while the first one waits for the queue", async () => {
+    const { release } = clickAcceptAndHold();
+    setTaskpaneAsyncAnalysisSnapshot({
+      isSelection: false,
+      activeAnalysisId: null,
+      retryableAnalysisId: "a-1",
+    });
+    const getAnalysis = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    const runtime = {
+      analysisPort: { getAnalysis },
+      cancelState: { value: false },
+    } as unknown as TaskpaneAnalysisHandlersRuntime;
+
+    const first = handleRetryAnalysisQuery(runtime);
+    const second = handleRetryAnalysisQuery(runtime);
+    release();
+    await Promise.all([first, second]);
+
+    expect(getAnalysis).toHaveBeenCalledOnce();
+    clearTaskpaneAsyncAnalysisSession();
   });
 });

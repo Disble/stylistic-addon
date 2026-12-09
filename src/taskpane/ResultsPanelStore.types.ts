@@ -60,6 +60,8 @@ export type RestoreResultsPanelOptions = Readonly<{
 
 /** Where a card was when the author clicked, so an unconfirmed resolution can put it back. */
 export type ResolutionOrigin = Readonly<{
+  /** The panel context at click time; a different one means the panel was replaced. */
+  panel: ResultsPanelContext;
   previousGroup: ResultsCardGroup;
   /** The card that followed it at click time, if any. */
   followerId?: string;

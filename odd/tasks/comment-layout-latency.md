@@ -28,7 +28,7 @@ Assumptions (not verified, checked by T0):
 | T0 | S2, S4, S6 | inline (lab `reject-word-testing`, copy only) | done (L17) | A1 confirmed and wider; A2 not tested; A3 holds |
 | T1 | S1, S2a | delegated writer (parallel with T3) | done, unit-tested; host check in T4 | resolution order: the comment change is the last host operation of a click; certification, content-control cleanup and cleanup preview run before it; at most one layout wait per click |
 | T2 | S1, S2 | inline + independent verifier (Risk item 4) | in progress, branch `feat/optimistic-resolution` | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session); design L20 |
-| T5 | S4 | inline | pending | apply: final review-state read before the comment batch, so the batch is the last host operation (L19) |
+| T5 | S4 | — | proposal, not started (L21) | apply tail: insert the comment batch after the results are published, through the resolution queue |
 | T3 | S4 | delegated writer (parallel with T1) + parent fix | done, unit-tested; host check in T4 | apply phase: comments inserted per batch in one sync |
 | T4 | S1, S4 | inline on a copy (dev hub + local build); user beta still pending | partial (L19) | Accept fixed, Reject unchanged, apply ~2.3x faster per suggestion |
 
@@ -100,3 +100,10 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
   - Not certified (`unobservable`, `error`, or an exception): the card goes back to its previous group (active), with its actions and a visible note (S2b). Notes: "(Word no confirmó la resolución; reintentá)" and "(no se pudo resolver; reintentá)". The status bar error is kept.
   - Other actions that touch Word (analyze, comment cleanup, disable Track Changes, clear review memory) first wait for the queue to drain (`whenResultsPanelResolutionsIdle`). This keeps Word host order the same as click order (A2 is not needed).
   - Closing the pane with jobs still queued: jobs that never started did not touch Word or the ledger, so on reopen those cards are pending again (fail closed). A job interrupted while running is reconciled by the review ledger (suggestion-memory).
+- L21 (2026-12-09): T5 as proposed in L19 would not help. The cards render only after `recordAnalysisInLedger` writes the review memory to Word (`TaskpaneAnalysisHandlers.ts` `publishAnalysisResults`), and that write's sync would wait for the comment layout instead. What would help is to return the pending comments from apply and insert them after publishing, as the first job of the resolution queue, so that clicks queue behind it. That changes `IDocumentPort` (the apply result plus a new insert method), so it is left as a proposal for the user.
+- L22 (2026-12-09): T2 committed as b97467b. An independent verifier (Risk item 4) found one blocker. A confirming card counted in the "failed" filter chip before certification, which violated S2a. It also flagged four hardening points:
+  - a late result could land on a replaced panel;
+  - a double click on Retry could run twice during the queue wait;
+  - a Cancel click during the wait was lost;
+  - clearing the memory did not wait for the queue.
+  The peer stylistic-addon-fa approved the change to `handleClearReviewMemory`. All five are fixed, each with a regression test. Rechecked: the verifier's probe now shows equal chip counts before and during confirmation. Full suite 751/751; typecheck, lint, rails and complexity are clean. Navigation is still not queued; that needs a host check (T4).

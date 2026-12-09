@@ -15,6 +15,7 @@
 
 /* global Office, __ADDIN_VERSION__ */
 
+import { whenResultsPanelResolutionsIdle } from "./ResultsPanelStore";
 import { HubAnalysisAdapter } from "../adapters/hub/HubAnalysisAdapter";
 import { HubFeedbackAdapter } from "../adapters/hub/HubFeedbackAdapter";
 import { HubApplyFailureDiagnosticsAdapter } from "../adapters/hub/HubApplyFailureDiagnosticsAdapter";
@@ -214,6 +215,8 @@ export async function handleReviewMemoryHasPending(): Promise<boolean> {
  * cards on screen. Resolves true when the memory was removed.
  */
 export async function handleClearReviewMemory(): Promise<boolean> {
+  // A resolution still queued would record its outcome into the fresh ledger.
+  await whenResultsPanelResolutionsIdle();
   return reviewLedgerRepository.clear();
 }
 

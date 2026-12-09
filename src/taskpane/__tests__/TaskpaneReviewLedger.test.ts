@@ -108,6 +108,30 @@ describe("taskpane review ledger wiring", () => {
     expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["old", "new"]);
   });
 
+  it("clears the review memory only after the queued resolutions reached Word", async () => {
+    let release!: () => void;
+    mocks.acceptSuggestion.mockImplementationOnce(
+      () =>
+        new Promise<unknown>((resolve) => {
+          release = () => resolve(mocks.acceptSuggestion.getMockImplementation()?.());
+        })
+    );
+    emitCompletedAnalysis("a1", ["s-1"]);
+    const { appProps, acceptResultsPanelSuggestion } = await openTaskpane();
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    const accepting = acceptResultsPanelSuggestion("s-1");
+    const clearing = appProps.onClearReviewMemory();
+    await flushTaskpaneWork(40);
+    expect(mocks.ledgerClear).not.toHaveBeenCalled();
+
+    release();
+    await accepting;
+    await clearing;
+    expect(mocks.ledgerClear).toHaveBeenCalledOnce();
+  });
+
   it("falls back to the new suggestions only when the stored ledger cannot be used", async () => {
     mocks.ledgerLoad.mockResolvedValue({ status: "unsupported", schemaVersion: 9 });
     emitCompletedAnalysis("a2", ["new"]);
