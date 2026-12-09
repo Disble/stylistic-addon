@@ -1,6 +1,6 @@
 /* global Word, console */
 
-import type { PendingStylisticComment } from "../ApplySuggestionCommand.types";
+import type { PendingSuggestionComment } from "../../../domain/DocumentApplication.types";
 import type { PendingCommentInserter } from "./PendingCommentExecutor.types";
 
 /**
@@ -15,7 +15,7 @@ import type { PendingCommentInserter } from "./PendingCommentExecutor.types";
  * the resolver tolerates a missing comment.
  */
 export class PendingCommentExecutor implements PendingCommentInserter {
-  async insertAll(comments: PendingStylisticComment[]): Promise<void> {
+  async insertAll(comments: readonly PendingSuggestionComment[]): Promise<void> {
     if (comments.length === 0) {
       return;
     }

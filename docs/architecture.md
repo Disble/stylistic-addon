@@ -562,15 +562,19 @@ queues the mediator call. The queue runs the calls one at a time, in click
 order. The card's final state, the summary counts, the CTAs and the feedback
 change only when the mediator returns a certified result. If Word does not
 confirm, the card goes back to where it was, with its actions and a note.
-Actions that also touch Word (analysis, comment cleanup, disabling Track
-Changes) first await `whenResultsPanelResolutionsIdle()`.
+Actions that also touch Word (analysis, retry, comment cleanup, disabling Track
+Changes, clearing the review memory) first await
+`whenResultsPanelResolutionsIdle()`.
 
 **Comment last.** Inside the resolve `Word.run`, the Stylistic comment delete
 is the last host operation, with no read after it. The cleanup preview is
 computed earlier in the same run. Word lays out comments in the background,
 and a host read issued before that layout finishes waits for it (about 2.5 s on
-large documents in Print Layout). The apply phase likewise inserts all comments
-in one batch after the suggestions are applied.
+large documents in Print Layout). The apply phase does not insert comments at
+all: `BatchApplyOrchestrator` returns them as `pendingComments`, and the task
+pane shows the results and writes the review memory first. Only then does it
+queue `IDocumentPort.insertPendingComments` as the first job of the resolution
+queue, so a click on a card waits for the comments instead of racing them.
 
 ### 5.3 Document review state flow
 

@@ -110,6 +110,7 @@ describe("taskpane entrypoint", () => {
           },
           documentState: "pending-review",
           trackChangesActivatedForBatch: false,
+          pendingComments: [],
         },
         [],
         true
@@ -422,6 +423,7 @@ describe("taskpane entrypoint", () => {
       },
       documentState: "idle",
       trackChangesActivatedForBatch: false,
+      pendingComments: [],
     });
 
     await importTaskpaneRuntime();

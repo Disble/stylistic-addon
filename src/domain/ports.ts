@@ -16,7 +16,11 @@
  * @module ports
  */
 
-import type { ApplySuggestionsResult, ApplyFailureReport } from "./DocumentApplication.types";
+import type {
+  ApplyFailureReport,
+  ApplySuggestionsResult,
+  PendingSuggestionComment,
+} from "./DocumentApplication.types";
 import type {
   AnalysisReadiness,
   AnalysisRequest,
@@ -137,6 +141,14 @@ export interface IDocumentPort {
     suggestions: Suggestion[],
     onProgress?: ProgressCallback
   ): Promise<ApplySuggestionsResult>;
+
+  /**
+   * Inserts the comments an apply batch left pending, in one batch. Word lays
+   * comments out in the background and the next host read waits for it, so the
+   * task pane calls this after it has shown the results. Never rejects: a comment
+   * that is not inserted is logged, and its suggestion stays applied.
+   */
+  insertPendingComments(comments: readonly PendingSuggestionComment[]): Promise<void>;
 
   /**
    * Returns a dry-run summary of the cleanup operation.

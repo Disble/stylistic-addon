@@ -38,6 +38,7 @@ function makeInsertionResult(
     },
     documentState: "pending-review",
     trackChangesActivatedForBatch: false,
+    pendingComments: [],
     ...overrides,
   };
 }
@@ -50,6 +51,7 @@ function makeMockDocumentPort(
     getDocumentUuid: vi.fn(),
     getAppliedOriginalTexts: vi.fn(),
     applySuggestions: vi.fn().mockResolvedValue(result),
+    insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
     cleanupResolvedComments: vi.fn(),
     acceptSuggestion: vi.fn(),

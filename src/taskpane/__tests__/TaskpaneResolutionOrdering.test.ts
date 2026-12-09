@@ -54,6 +54,7 @@ function clickAcceptAndHold(): { release: () => void; events: string[] } {
       },
       documentState: "pending-review",
       trackChangesActivatedForBatch: true,
+      pendingComments: [],
     },
     [],
     false,

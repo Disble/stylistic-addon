@@ -107,6 +107,7 @@ describe("domain types (compile-time checks)", () => {
       pendingAfter: reviewState,
       documentState: "pending-review",
       trackChangesActivatedForBatch: true,
+      pendingComments: [],
     };
     const workflowResult: SuggestionResolutionWorkflowResult = {
       status: "accepted",

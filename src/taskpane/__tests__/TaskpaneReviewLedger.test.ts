@@ -27,6 +27,7 @@ const APPLIED = {
   },
   documentState: "pending-review" as const,
   trackChangesActivatedForBatch: false,
+  pendingComments: [] as Array<{ suggestionId: string; tag: string; content: string }>,
 };
 
 function storedSnapshot(
@@ -106,6 +107,63 @@ describe("taskpane review ledger wiring", () => {
 
     expect(lastSavedIds(mocks)).toEqual(["a1/old:pending", "a2/new:pending"]);
     expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["old", "new"]);
+  });
+
+  it("shows the results before inserting the pending comments, and queues clicks behind that insertion", async () => {
+    const events: string[] = [];
+    const comments = [
+      { suggestionId: "s-1", tag: "stylistic-s-1", content: "[Gramática]\nporque" },
+    ];
+    let releaseInsert!: () => void;
+    mocks.ledgerSave.mockImplementation(async () => {
+      events.push("ledger-saved");
+    });
+    mocks.insertPendingComments.mockImplementationOnce(
+      (inserted) =>
+        new Promise<void>((resolve) => {
+          events.push(
+            `insert:${(inserted as typeof comments).map((c) => c.suggestionId).join(",")}`
+          );
+          releaseInsert = () => {
+            events.push("insert-done");
+            resolve();
+          };
+        })
+    );
+    const certified = mocks.acceptSuggestion.getMockImplementation();
+    mocks.acceptSuggestion.mockImplementationOnce((suggestion) => {
+      events.push("accept");
+      return certified?.(suggestion);
+    });
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.completedAnalysisId = "a1";
+      ctx.emitter.emitComplete(
+        [makeSuggestion({ id: "s-1" })],
+        { ...APPLIED, pendingComments: comments },
+        [],
+        false
+      );
+    });
+    const { appProps, acceptResultsPanelSuggestion, getResultsPanelState } = await openTaskpane();
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["s-1"]);
+    expect(events).toEqual(["ledger-saved", "insert:s-1"]);
+    expect(mocks.insertPendingComments).toHaveBeenCalledWith(comments);
+
+    const accepting = acceptResultsPanelSuggestion("s-1");
+    await flushTaskpaneWork(40);
+    expect(events).not.toContain("accept");
+
+    releaseInsert();
+    await accepting;
+    expect(events.filter((event) => event !== "ledger-saved")).toEqual([
+      "insert:s-1",
+      "insert-done",
+      "accept",
+    ]);
   });
 
   it("clears the review memory only after the queued resolutions reached Word", async () => {

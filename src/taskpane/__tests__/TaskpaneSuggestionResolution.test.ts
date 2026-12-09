@@ -61,6 +61,7 @@ function seedResultsPanel(deps: ResultsPanelDeps) {
       },
       documentState: "pending-review",
       trackChangesActivatedForBatch: true,
+      pendingComments: [],
     },
     [],
     false,

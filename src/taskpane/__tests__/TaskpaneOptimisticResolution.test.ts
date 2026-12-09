@@ -69,6 +69,7 @@ function seed(deps: ResultsPanelDeps, ids: string[] = ["s-1"]): void {
       },
       documentState: "pending-review",
       trackChangesActivatedForBatch: true,
+      pendingComments: [],
     },
     [],
     false,

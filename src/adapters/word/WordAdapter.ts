@@ -9,7 +9,11 @@
  * @module WordAdapter
  */
 
-import type { ApplySuggestionsResult, CommandResult } from "../../domain/DocumentApplication.types";
+import type {
+  ApplySuggestionsResult,
+  CommandResult,
+  PendingSuggestionComment,
+} from "../../domain/DocumentApplication.types";
 import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents.types";
 import type { IDocumentPort, IResolutionObservabilityPort } from "../../domain/ports";
 import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine.types";
@@ -21,6 +25,7 @@ import type {
 import type { SuggestionActionResult } from "../../domain/suggestion/SuggestionResolutionWorkflow.types";
 import type { TextSource } from "../../domain/TextSource.types";
 import { NoopResolutionObservabilityAdapter } from "../observability/NoopResolutionObservabilityAdapter";
+import { PendingCommentExecutor } from "./apply-comments/PendingCommentExecutor";
 import { BatchApplyOrchestrator } from "./BatchApplyOrchestrator";
 import { cleanupResolvedComments, getCleanupPreview } from "./cleanup/CommentCleanup";
 import { ResolveSuggestionCommand } from "./resolve-suggestion/ResolveSuggestionCommand";
@@ -42,6 +47,8 @@ export class WordAdapter implements IDocumentPort {
   private readonly appliedSuggestionInspector = new WordAppliedSuggestionInspector();
 
   private readonly trackChangesAdapter = new WordTrackChangesAdapter();
+
+  private readonly pendingCommentExecutor = new PendingCommentExecutor();
 
   private readonly selectionMonitor = new WordSelectionMonitorAdapter();
 
@@ -90,6 +97,11 @@ export class WordAdapter implements IDocumentPort {
         this.rereadSuggestionPositionHint(suggestion, patch),
     });
     return orchestrator.run(suggestions, onProgress);
+  }
+
+  /** Inserts the comments an apply batch left pending, in one `Word.run`. */
+  async insertPendingComments(comments: readonly PendingSuggestionComment[]): Promise<void> {
+    return this.pendingCommentExecutor.insertAll(comments);
   }
 
   /** Rebuilds one localized hint from real Word after local patch reseed stops being trustworthy. */

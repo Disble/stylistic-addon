@@ -178,6 +178,15 @@ export async function whenResultsPanelResolutionsIdle(): Promise<void> {
   }
 }
 
+/**
+ * Queues host work that must reach Word before any later click, on the same
+ * serial queue as Accept/Reject (for example, inserting an apply batch's
+ * comments right after the results are shown).
+ */
+export function queueResultsPanelWordTask(task: () => Promise<void>): Promise<void> {
+  return enqueueResolution(task);
+}
+
 /** Runs resolution jobs strictly one at a time, in the order they were queued. */
 function enqueueResolution(job: () => Promise<void>): Promise<void> {
   const run = resolutionQueueTail.then(job);

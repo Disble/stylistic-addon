@@ -37,6 +37,7 @@ describe("WordAdapter.applySuggestions", () => {
       },
       documentState: "idle",
       trackChangesActivatedForBatch: false,
+      pendingComments: [],
     });
 
     expect(commandMocks.constructor).not.toHaveBeenCalled();
@@ -118,6 +119,7 @@ describe("WordAdapter.applySuggestions", () => {
       },
       documentState: "pending-review",
       trackChangesActivatedForBatch: false,
+      pendingComments: [],
     });
   });
 

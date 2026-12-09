@@ -19,8 +19,9 @@
  *    `stylistic:{type}:{id}`.
  * 5. Does NOT insert the comment: Word lays comments out in the background and
  *    stalls the next host read, so the result carries a `pendingComment`
- *    (category + justification content and that content-control tag) that the
- *    batch inserts once, after every suggestion has been mutated.
+ *    (category + justification content and that content-control tag). The
+ *    batch returns them all, and the task pane inserts them in one batch
+ *    after it has shown the results.
  *
  * Each suggestion runs in its own `Word.run` context (per-suggestion isolation)
  * to avoid stale ranges after insertions shift document positions.
@@ -32,6 +33,7 @@
  * @module ApplySuggestionCommand
  */
 
+import type { PendingSuggestionComment } from "../../domain/DocumentApplication.types";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import { applySuggestionObservability } from "../observability/ConsoleApplySuggestionObservabilityAdapter";
 import { ApplySuggestionAnchorResolver } from "./apply-suggestion/ApplySuggestionAnchorResolver";
@@ -45,7 +47,6 @@ import { buildStylisticCommentContent } from "./StylisticCommentBuilder";
 import type {
   ApplySuggestionCommandOptions,
   ApplySuggestionCommandResult,
-  PendingStylisticComment,
 } from "./ApplySuggestionCommand.types";
 import type { TextLocator } from "./WordTextLocatorContext.types";
 
@@ -333,7 +334,7 @@ export class ApplySuggestionCommand {
   }
 
   /** The comment the batch inserts later on the content control created here. */
-  private buildPendingComment(): PendingStylisticComment {
+  private buildPendingComment(): PendingSuggestionComment {
     return {
       suggestionId: this.id,
       tag: this.identityBuilder.buildSuggestionTag(this.suggestion),

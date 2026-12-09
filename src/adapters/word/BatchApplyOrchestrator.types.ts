@@ -3,7 +3,6 @@ import type {
   DocumentReviewState,
   DocumentReviewUiState,
 } from "../../domain/review/DocumentReviewStateMachine.types";
-import type { PendingCommentInserter } from "./apply-comments/PendingCommentExecutor.types";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 
 /** Injected capabilities required by the orchestrator. */
@@ -21,8 +20,6 @@ export type BatchApplyDependencies = {
     suggestion: Suggestion,
     patch: NonNullable<CommandResult["mutationPatch"]>
   ) => Promise<Suggestion["positionHint"] | undefined>;
-  /** Inserts the batch's deferred comments in one sync; defaults to `PendingCommentExecutor`. */
-  pendingCommentInserter?: PendingCommentInserter;
 };
 
 /** Where one applied change sits in a paragraph, before and after it. */

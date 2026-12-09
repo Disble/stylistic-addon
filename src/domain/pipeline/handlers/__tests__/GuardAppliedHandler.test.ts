@@ -43,6 +43,7 @@ function makeMockDocumentPort(appliedTexts: Set<string> = new Set()): IDocumentP
     getDocumentUuid: vi.fn(),
     getAppliedOriginalTexts: vi.fn().mockResolvedValue(appliedTexts),
     applySuggestions: vi.fn(),
+    insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
     cleanupResolvedComments: vi.fn(),
     acceptSuggestion: vi.fn(),

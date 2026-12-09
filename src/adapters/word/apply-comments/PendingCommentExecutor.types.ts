@@ -1,7 +1,7 @@
-import type { PendingStylisticComment } from "../ApplySuggestionCommand.types";
+import type { PendingSuggestionComment } from "../../../domain/DocumentApplication.types";
 
 /** Inserts the comments a batch deferred; never rejects. */
 export type PendingCommentInserter = {
-  /** Inserts every pending comment, batched first and per item on failure. */
-  insertAll: (comments: PendingStylisticComment[]) => Promise<void>;
+  /** Inserts every pending comment in one sync; never retried. */
+  insertAll: (comments: readonly PendingSuggestionComment[]) => Promise<void>;
 };

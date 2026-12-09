@@ -7,6 +7,7 @@ import { PipelineEventEmitter } from "../domain/pipeline/PipelineEvents";
 import { DEFAULT_MAX_CHUNK_SIZE, POLL_INTERVAL_MS } from "../infrastructure/config";
 import {
   hideResultsPanel,
+  queueResultsPanelWordTask,
   restoreResultsPanel,
   whenResultsPanelResolutionsIdle,
 } from "./ResultsPanelStore";
@@ -99,7 +100,13 @@ async function publishAnalysisResults(
 ): Promise<void> {
   const ledger = await recordAnalysisInLedger(runtime, analysis);
 
-  if (!ledger) {
+  if (ledger) {
+    restoreResultsPanel(ledger.entries, runtime.cardRendererDeps, {
+      chunkErrors: analysis.chunkErrors,
+      disableTrackChangesCtaVisible:
+        analysis.applyResult.documentState === "ready-to-disable-track-changes",
+    });
+  } else {
     renderResultsPanel(
       analysis.suggestions,
       analysis.applyResult,
@@ -107,14 +114,25 @@ async function publishAnalysisResults(
       analysis.isSelection,
       runtime.cardRendererDeps
     );
-    return;
   }
 
-  restoreResultsPanel(ledger.entries, runtime.cardRendererDeps, {
-    chunkErrors: analysis.chunkErrors,
-    disableTrackChangesCtaVisible:
-      analysis.applyResult.documentState === "ready-to-disable-track-changes",
-  });
+  queuePendingComments(runtime, analysis.applyResult.pendingComments);
+}
+
+/**
+ * Inserts the apply batch's comments only now that the results are on screen:
+ * Word lays comments out in the background and the next host read waits for
+ * it. The insertion goes first in the resolution queue, so a click on a card
+ * waits for it instead of resolving a suggestion whose comment is not there yet.
+ */
+function queuePendingComments(
+  runtime: TaskpaneAnalysisHandlersRuntime,
+  comments: ApplySuggestionsResult["pendingComments"]
+): void {
+  if (comments.length === 0) {
+    return;
+  }
+  void queueResultsPanelWordTask(() => runtime.documentPort.insertPendingComments(comments));
 }
 
 /** Applies the suggestions a retry query recovered and republishes the results surface. */

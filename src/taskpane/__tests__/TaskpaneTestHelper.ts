@@ -28,6 +28,7 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   getCleanupPreview: vi.fn<() => Promise<{ deletable: number; kept: number }>>(),
   cleanupResolvedComments: vi.fn<() => Promise<{ deleted: number; kept: number }>>(),
   applySuggestions: vi.fn<(suggestions: any[]) => Promise<any>>(),
+  insertPendingComments: vi.fn<(comments: readonly unknown[]) => Promise<void>>(),
   acceptSuggestion: vi.fn(),
   rejectSuggestion: vi.fn(),
   disableTrackChanges: vi.fn<() => Promise<void>>(),
@@ -113,6 +114,10 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
 
     applySuggestions(suggestions: any[]) {
       return hoistedTaskpaneMocks.applySuggestions(suggestions);
+    }
+
+    insertPendingComments(comments: readonly unknown[]) {
+      return hoistedTaskpaneMocks.insertPendingComments(comments);
     }
 
     getDocumentUuid() {
@@ -296,6 +301,7 @@ export function resetTaskpaneHarness() {
     deleted: 0,
     kept: 0,
   });
+  taskpaneMocks.insertPendingComments.mockResolvedValue(undefined);
   taskpaneMocks.applySuggestions.mockResolvedValue({
     successCount: 1,
     failedSuggestions: [],
@@ -306,6 +312,7 @@ export function resetTaskpaneHarness() {
     },
     documentState: "pending-review",
     trackChangesActivatedForBatch: false,
+    pendingComments: [],
   });
   taskpaneMocks.feedbackSendFeedback.mockResolvedValue(undefined);
   taskpaneMocks.reportApplyFailure.mockResolvedValue(undefined);

@@ -80,6 +80,20 @@ export interface InsertionResult {
   failedSuggestions: SuggestionApplicationFailure[];
 }
 
+/**
+ * A Stylistic comment that an apply batch left for later insertion. Word lays
+ * comments out in the background and the next host read waits for that layout,
+ * so the task pane inserts them only after it has shown the results.
+ */
+export type PendingSuggestionComment = {
+  /** Id of the suggestion the comment belongs to. */
+  suggestionId: string;
+  /** Tag of the content control whose range the comment annotates. */
+  tag: string;
+  /** Comment text (`[Category]\njustification`). */
+  content: string;
+};
+
 /** Batch insertion result enriched with document-review semantics. */
 export interface ApplySuggestionsResult extends InsertionResult {
   /** Document-derived review state after the batch finishes. */
@@ -90,6 +104,9 @@ export interface ApplySuggestionsResult extends InsertionResult {
 
   /** Whether this batch had to activate Track Changes lazily. */
   trackChangesActivatedForBatch: boolean;
+
+  /** Comments of the applied suggestions, not yet inserted; see `IDocumentPort.insertPendingComments`. */
+  pendingComments: PendingSuggestionComment[];
 }
 
 /** Localized mutation patch captured after a successful real-Word apply. */

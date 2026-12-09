@@ -28,7 +28,7 @@ Assumptions (not verified, checked by T0):
 | T0 | S2, S4, S6 | inline (lab `reject-word-testing`, copy only) | done (L17) | A1 confirmed and wider; A2 not tested; A3 holds |
 | T1 | S1, S2a | delegated writer (parallel with T3) | done, unit-tested; host check in T4 | resolution order: the comment change is the last host operation of a click; certification, content-control cleanup and cleanup preview run before it; at most one layout wait per click |
 | T2 | S1, S2 | inline + independent verifier (Risk item 4) | done b97467b + 82ce29c (verifier L22, Word L23); native review pending the user | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session); design L20 |
-| T5 | S4 | — | proposal, not started (L21) | apply tail: insert the comment batch after the results are published, through the resolution queue |
+| T5 | S4 | inline + independent verifier (Risk item 4) | done (commit in L24) | apply returns `pendingComments`; the task pane shows the results, writes the memory, then queues `insertPendingComments` first in the resolution queue (L21, L24) |
 | T3 | S4 | delegated writer (parallel with T1) + parent fix | done, unit-tested; host check in T4 | apply phase: comments inserted per batch in one sync |
 | T4 | S1, S4 | inline on a copy (dev hub + local build); user beta still pending | partial (L19) | Accept fixed, Reject unchanged, apply ~2.3x faster per suggestion |
 
@@ -117,3 +117,12 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
   - No card came back with a note. The confirmations were serial, in click order.
   - Afterwards: the copy was closed with Quit(0), the dev hub stopped, the installed hub restarted, the original's hash was unchanged (00c01ac07fe219bc), and the scratch was deleted.
   - Native review (RDD) of 298ca4b..82ce29c: assess returned risk high (item 4 escalated), review_due true. The preflight is stuck at collect `intended_untracked_selection_required`: the selection JSON schema (gentle-ai.review-intended-untracked-selection/v1) is not documented in `--help`, and four guessed shapes were rejected. START also needs the user's consent. Pending, for the user.
+- L24 (2026-12-09): User, verbatim: "Pide la revisión ahorita, la apruebo y salgo de nuevo. Dice la aparición, hazlo de una vez".
+  - Native review of T2 (298ca4b..82ce29c, lenses resilience and reliability; the user granted consent). Approved and acknowledged; authority burned. The preflight needed `--untracked-scope=exclude --expected-untracked-inventory=...` on the selectorless STATUS.
+  - Four advisory findings were left as follow-up:
+    - R4-001: a hung resolution blocks every queued Word action with no timeout or visible status.
+    - R3-001: a job queued before a panel replace still calls Word; only its UI update is skipped.
+    - R3-002: `returnToOrigin` appends the card at the end when its follower was also queued.
+    - R3-003: no test asserts that a Cancel during the queue wait stops the analysis.
+  - T5 implemented per L21. `ApplySuggestionsResult.pendingComments` and the domain type `PendingSuggestionComment` are new, as is `IDocumentPort.insertPendingComments` (WordAdapter delegates to `PendingCommentExecutor`). `BatchApplyOrchestrator` no longer inserts comments. In `publishAnalysisResults`, the analysis and retry paths queue the insertion through `queueResultsPanelWordTask` after rendering.
+  - Tests: the orchestrator returns the comments without inserting them; the task pane shows the cards and writes the ledger before the insert, and a click waits for the insert. Full suite 751/751; lint, typecheck, rails and complexity are clean.

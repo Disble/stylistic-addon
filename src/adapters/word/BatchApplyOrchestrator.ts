@@ -3,8 +3,10 @@
  * suggestions as tracked changes in Word.
  *
  * Comments are deferred: each command returns a `pendingComment` and the batch
- * inserts them all in one `Word.run` after the loop (Word lays comments out in
- * the background, which stalls the next host read).
+ * returns them all in `pendingComments` without inserting them. Word lays
+ * comments out in the background and the next host read waits for it, so the
+ * caller inserts them after it has shown the results
+ * (`IDocumentPort.insertPendingComments`).
  *
  * Each suggestion runs in its own `Word.run` context (per-suggestion isolation)
  * to avoid stale ranges after OOXML insertions. Suggestions are applied in
@@ -21,18 +23,14 @@
 import type {
   ApplySuggestionsResult,
   CommandResult,
+  PendingSuggestionComment,
   SuggestionApplicationFailure,
 } from "../../domain/DocumentApplication.types";
 import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents.types";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import { applySuggestionObservability } from "../observability/ConsoleApplySuggestionObservabilityAdapter";
 import { ApplySuggestionCommand } from "./ApplySuggestionCommand";
-import type {
-  ApplySuggestionCommandResult,
-  PendingStylisticComment,
-} from "./ApplySuggestionCommand.types";
-import { PendingCommentExecutor } from "./apply-comments/PendingCommentExecutor";
-import type { PendingCommentInserter } from "./apply-comments/PendingCommentExecutor.types";
+import type { ApplySuggestionCommandResult } from "./ApplySuggestionCommand.types";
 import {
   areComparableSnapshotHints,
   inferApplicationFailureReason,
@@ -54,11 +52,7 @@ import { getDefaultTextLocator } from "./WordTextLocatorContext";
 export class BatchApplyOrchestrator {
   private readonly textLocator = getDefaultTextLocator();
 
-  private readonly pendingCommentInserter: PendingCommentInserter;
-
-  constructor(private readonly deps: BatchApplyDependencies) {
-    this.pendingCommentInserter = deps.pendingCommentInserter ?? new PendingCommentExecutor();
-  }
+  constructor(private readonly deps: BatchApplyDependencies) {}
 
   /**
    * Applies suggestions as tracked changes, returning an aggregate result.
@@ -77,6 +71,7 @@ export class BatchApplyOrchestrator {
         pendingAfter,
         documentState: this.deps.deriveDocumentState(pendingAfter),
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       };
     }
 
@@ -90,7 +85,7 @@ export class BatchApplyOrchestrator {
     let latestMutationPatch: CommandResult["mutationPatch"];
     const rebasedContexts = new Map<string, string>();
     const appliedIds: string[] = [];
-    const pendingComments: PendingStylisticComment[] = [];
+    const pendingComments: PendingSuggestionComment[] = [];
 
     while (pendingSuggestions.length > 0) {
       for (const suggestion of pendingSuggestions) {
@@ -160,8 +155,6 @@ export class BatchApplyOrchestrator {
       `📝 [BatchApplyOrchestrator] Completado: ${successCount} éxitos, ${failedSuggestions.length} fallos`
     );
 
-    await this.insertPendingComments(pendingComments);
-
     const pendingAfter = await this.deps.getDocumentReviewState();
 
     return {
@@ -170,6 +163,7 @@ export class BatchApplyOrchestrator {
       pendingAfter,
       documentState: this.deps.deriveDocumentState(pendingAfter),
       trackChangesActivatedForBatch,
+      pendingComments,
     };
   }
 
@@ -269,31 +263,13 @@ export class BatchApplyOrchestrator {
     }
   }
 
-  /** Keeps the deferred comment of a successful command for the end-of-batch insertion. */
+  /** Keeps the deferred comment of a successful command for the caller to insert. */
   private collectPendingComment(
     commandResult: ApplySuggestionCommandResult,
-    pendingComments: PendingStylisticComment[]
+    pendingComments: PendingSuggestionComment[]
   ): void {
     if (commandResult.success && commandResult.pendingComment) {
       pendingComments.push(commandResult.pendingComment);
-    }
-  }
-
-  /**
-   * Inserts every deferred comment once, after the last mutation and before the
-   * next host read, so Word lays comments out a single time for the batch.
-   * Never throws: a missing comment must not fail an applied suggestion.
-   */
-  private async insertPendingComments(comments: PendingStylisticComment[]): Promise<void> {
-    if (comments.length === 0) {
-      return;
-    }
-
-    try {
-      await this.pendingCommentInserter.insertAll(comments);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(`⚠️ [BatchApplyOrchestrator] Comment insertion failed: ${message}`);
     }
   }
 

@@ -78,6 +78,7 @@ function seedResultsPanel(deps: ResultsPanelDeps, failed = false) {
       },
       documentState: failed ? "idle" : "pending-review",
       trackChangesActivatedForBatch: !failed,
+      pendingComments: [],
     },
     [],
     false,

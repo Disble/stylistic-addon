@@ -36,6 +36,7 @@ function makeInsertionResult(
     },
     documentState: "pending-review",
     trackChangesActivatedForBatch: false,
+    pendingComments: [],
     ...overrides,
   };
 }

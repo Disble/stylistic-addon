@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PendingStylisticComment } from "../../ApplySuggestionCommand.types";
+import type { PendingSuggestionComment } from "../../../../domain/DocumentApplication.types";
 import { PendingCommentExecutor } from "../PendingCommentExecutor";
 
 type FakeRange = { insertComment: ReturnType<typeof vi.fn> };
@@ -47,7 +47,7 @@ function installWord(options: { failSyncs?: number[]; missingTags?: string[] } =
   return { run, calls, ranges };
 }
 
-function pending(id: string): PendingStylisticComment {
+function pending(id: string): PendingSuggestionComment {
   return { suggestionId: id, tag: `stylistic:track-change:${id}`, content: `[Estilo]\n${id}` };
 }
 
