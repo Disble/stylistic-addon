@@ -35,6 +35,8 @@ export function App({
   onDisableTrackChanges,
   loadPreferences,
   savePreferences,
+  onHasPendingReviewMemory,
+  onClearReviewMemory,
   onMount,
 }: AppProps): React.JSX.Element {
   const {
@@ -59,6 +61,8 @@ export function App({
         <SettingsView
           loadPreferences={loadPreferences}
           onBack={handleCloseSettings}
+          onClearReviewMemory={onClearReviewMemory}
+          onHasPendingReviewMemory={onHasPendingReviewMemory}
           savePreferences={savePreferences}
         />
       </main>

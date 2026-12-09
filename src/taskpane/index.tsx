@@ -6,8 +6,10 @@ import {
   handleAnalyze,
   handleCancelAnalysis,
   handleCleanup,
+  handleClearReviewMemory,
   handleDisableTrackChanges,
   handleLoadPreferences,
+  handleReviewMemoryHasPending,
   handleRetryAnalysisQuery,
   handleSavePreferences,
 } from "./taskpane";
@@ -47,6 +49,8 @@ function renderTaskpaneShell(): void {
           onDisableTrackChanges: handleDisableTrackChanges,
           loadPreferences: handleLoadPreferences,
           savePreferences: handleSavePreferences,
+          onHasPendingReviewMemory: handleReviewMemoryHasPending,
+          onClearReviewMemory: handleClearReviewMemory,
           onMount: () => bootstrapTaskpane(),
         })
       )

@@ -164,6 +164,12 @@ describe("ReviewLedgerRepository", () => {
       reason: stored.status,
     });
     await repository.recordAnalysis(analysis("analysis-1", ["s1"]));
+    await repository.recordResolutionRequest({ suggestionId: "s1", action: "accept" });
+    await repository.recordResolution({
+      suggestionId: "s1",
+      action: "accept",
+      result: { status: "accepted" },
+    });
 
     expect(port.saved).toEqual([]);
   });

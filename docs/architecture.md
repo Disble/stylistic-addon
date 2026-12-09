@@ -80,6 +80,9 @@ suggestion's content and the outcome history of the author's review. On open it
 is reconciled against the operational-wrapper and comment-only content controls
 still in the document, and Word wins every disagreement. A ledger that is
 unsupported (another schema version) or unreadable is never overwritten.
+Settings can remove the ledger (only the ledger: never content controls,
+comments, tracked changes or the document UUID), warning first when
+suggestions are still pending.
 
 ### 2.3 Search is a technical capability, not a business domain module
 
@@ -133,7 +136,8 @@ surfaces are mutually exclusive at the App level:
   composed from `TaskpaneShellStore` and `ResultsPanelStore`.
 - **`view === "settings"`** → `SettingsView` page (back arrow, "Settings"
   title, the analysis-profile preference selector and the correction
-  instructions). Designed to host additional setting
+  instructions, plus an immediate, confirmed action that clears the review
+  memory outside the draft-and-save form). Designed to host additional setting
   groups (display language, defaults, etc.) over time without touching the
   shell.
 

@@ -9,6 +9,7 @@ import {
   REVIEW_LEDGER_XML_ROOT,
   REVIEW_LEDGER_XML_ROOT_PATTERN,
   XML_ENTITY_PATTERN,
+  XML_FORBIDDEN_JSON_CHARACTERS,
   XML_NAMED_ENTITIES,
 } from "./WordCustomXmlReviewLedgerAdapter.constants";
 
@@ -33,10 +34,21 @@ export function unescapeXmlText(text: string): string {
   );
 }
 
+/**
+ * Serializes to JSON whose text XML 1.0 accepts: the noncharacters JSON leaves
+ * literal (U+FFFE, U+FFFF) become `\\uXXXX` escapes, which JSON reads back as is.
+ */
+export function toXmlSafeJson(snapshot: ReviewLedgerSnapshot): string {
+  return JSON.stringify(snapshot).replace(
+    XML_FORBIDDEN_JSON_CHARACTERS,
+    (character) => `\\u${character.charCodeAt(0).toString(16)}`
+  );
+}
+
 /** Serializes a ledger snapshot into the custom XML part's content. */
 export function encodeReviewLedgerXml(snapshot: ReviewLedgerSnapshot): string {
   const root = REVIEW_LEDGER_XML_ROOT;
-  return `<${root} xmlns="${REVIEW_LEDGER_XML_NAMESPACE}">${escapeXmlText(JSON.stringify(snapshot))}</${root}>`;
+  return `<${root} xmlns="${REVIEW_LEDGER_XML_NAMESPACE}">${escapeXmlText(toXmlSafeJson(snapshot))}</${root}>`;
 }
 
 /** Whether a parsed value has the shape of a stored ledger entry. */

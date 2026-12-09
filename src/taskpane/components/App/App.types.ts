@@ -13,6 +13,8 @@ export type AppProps = Readonly<{
   onDisableTrackChanges: () => Promise<void> | void;
   loadPreferences: SettingsLoadPreferences;
   savePreferences: SettingsSavePreferences;
+  onHasPendingReviewMemory: () => Promise<boolean>;
+  onClearReviewMemory: () => Promise<boolean>;
   onMount?: () => void;
 }>;
 
