@@ -25,6 +25,7 @@ import type {
 import type { ProgressCallback } from "./pipeline/PipelineEvents.types";
 import type { AnalysisProfileId } from "./Profile.types";
 import type { DocumentReviewState } from "./review/DocumentReviewStateMachine.types";
+import type { ReviewLedgerLoadResult, ReviewLedgerSnapshot } from "./review/ReviewLedger.types";
 import type { SelectionSnapshot } from "./selection/SelectionSnapshot.types";
 import type { Suggestion, SuggestionNavigationResult } from "./suggestion/Suggestion.types";
 import type {
@@ -288,4 +289,41 @@ export interface IResolutionObservabilityPort {
 
   /** Captures one structured host-evidence snapshot for forensic debugging. */
   captureSnapshot(snapshot: ResolutionObservabilitySnapshot): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Review Ledger Port
+// ---------------------------------------------------------------------------
+
+/**
+ * Contract for storing the review ledger inside the document itself, so it
+ * travels with the file and is saved together with the Word artifacts it
+ * describes.
+ *
+ * Implemented by `WordCustomXmlReviewLedgerAdapter`.
+ */
+export interface IReviewLedgerPort {
+  /** Reads the stored ledger. Throws only when the host cannot be read. */
+  load(): Promise<ReviewLedgerLoadResult>;
+
+  /** Replaces the stored ledger with this snapshot. */
+  save(snapshot: ReviewLedgerSnapshot): Promise<void>;
+
+  /** Removes the stored ledger. Word artifacts are never touched. */
+  clear(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Pending Artifacts Port
+// ---------------------------------------------------------------------------
+
+/**
+ * Contract for reading which suggestions still have their resolvable artifact
+ * in the document (the operational wrapper or the comment-only content control).
+ *
+ * Implemented by `WordPendingSuggestionArtifactsAdapter`.
+ */
+export interface IPendingArtifactsPort {
+  /** Ids of the suggestions whose resolvable content control is still present. */
+  getPendingSuggestionIds(): Promise<ReadonlySet<string>>;
 }

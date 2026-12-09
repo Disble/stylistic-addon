@@ -94,3 +94,17 @@ export interface LedgerReconciliation<TLedger> {
   /** Whether any entry changed and the ledger must be written back. */
   changed: boolean;
 }
+
+/**
+ * What the document holds when the ledger is read.
+ *
+ * - `absent`: no ledger yet.
+ * - `loaded`: a ledger this version understands.
+ * - `unsupported`: a ledger written by another schema version; never overwritten.
+ * - `unreadable`: a ledger that cannot be parsed; never overwritten.
+ */
+export type ReviewLedgerLoadResult =
+  | { status: "absent" }
+  | { status: "loaded"; snapshot: ReviewLedgerSnapshot }
+  | { status: "unsupported"; schemaVersion: number }
+  | { status: "unreadable"; reason: string };
