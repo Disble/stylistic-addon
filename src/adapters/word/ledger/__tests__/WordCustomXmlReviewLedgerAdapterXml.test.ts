@@ -58,6 +58,15 @@ describe("ReviewLedgerXml", () => {
     });
   });
 
+  it("never writes the noncharacters U+FFFE and U+FFFF, which XML forbids", () => {
+    const text = "antes \ufffe medio \uffff fin";
+
+    const xml = encodeReviewLedgerXml(snapshot(text));
+
+    expect(xml).not.toMatch(/[\ufffe\uffff]/);
+    expect(decodeReviewLedgerXml(xml)).toEqual({ status: "loaded", snapshot: snapshot(text) });
+  });
+
   it("reports a ledger of another schema version as unsupported", () => {
     const xml = encodeReviewLedgerXml({ ...snapshot("x"), schemaVersion: 2 });
 

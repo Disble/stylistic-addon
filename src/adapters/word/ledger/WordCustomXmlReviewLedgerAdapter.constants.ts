@@ -18,3 +18,6 @@ export const XML_NAMED_ENTITIES: Readonly<Record<string, string>> = {
   quot: '"',
   apos: "'",
 };
+
+/** Matches the noncharacters JSON leaves literal but XML 1.0 forbids in a text node. */
+export const XML_FORBIDDEN_JSON_CHARACTERS = /[\uFFFE\uFFFF]/g;
