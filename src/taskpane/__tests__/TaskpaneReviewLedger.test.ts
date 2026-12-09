@@ -166,6 +166,52 @@ describe("taskpane review ledger wiring", () => {
     ]);
   });
 
+  it("still inserts the comments when the review memory cannot be used", async () => {
+    const comments = [{ suggestionId: "new", tag: "stylistic-new", content: "c" }];
+    mocks.ledgerLoad.mockResolvedValue({ status: "unsupported", schemaVersion: 9 });
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.completedAnalysisId = "a2";
+      ctx.emitter.emitComplete(
+        [makeSuggestion({ id: "new" })],
+        { ...APPLIED, pendingComments: comments },
+        [],
+        false
+      );
+    });
+    const { appProps, getResultsPanelState } = await openTaskpane();
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["new"]);
+    expect(mocks.insertPendingComments).toHaveBeenCalledWith(comments);
+  });
+
+  it("logs a failed comment insertion without breaking later clicks", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.insertPendingComments.mockRejectedValueOnce(new Error("layout exploded"));
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.completedAnalysisId = "a1";
+      ctx.emitter.emitComplete(
+        [makeSuggestion({ id: "s-1" })],
+        { ...APPLIED, pendingComments: [{ suggestionId: "s-1", tag: "t", content: "c" }] },
+        [],
+        false
+      );
+    });
+    const { appProps, acceptResultsPanelSuggestion } = await openTaskpane();
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+    await acceptResultsPanelSuggestion("s-1");
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("comment insertion failed"),
+      expect.any(Error)
+    );
+    expect(mocks.acceptSuggestion).toHaveBeenCalledOnce();
+  });
+
   it("clears the review memory only after the queued resolutions reached Word", async () => {
     let release!: () => void;
     mocks.acceptSuggestion.mockImplementationOnce(

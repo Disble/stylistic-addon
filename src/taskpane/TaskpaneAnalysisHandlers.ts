@@ -98,25 +98,28 @@ async function publishAnalysisResults(
   runtime: TaskpaneAnalysisHandlersRuntime,
   analysis: PublishedAnalysis
 ): Promise<void> {
-  const ledger = await recordAnalysisInLedger(runtime, analysis);
+  try {
+    const ledger = await recordAnalysisInLedger(runtime, analysis);
 
-  if (ledger) {
-    restoreResultsPanel(ledger.entries, runtime.cardRendererDeps, {
-      chunkErrors: analysis.chunkErrors,
-      disableTrackChangesCtaVisible:
-        analysis.applyResult.documentState === "ready-to-disable-track-changes",
-    });
-  } else {
-    renderResultsPanel(
-      analysis.suggestions,
-      analysis.applyResult,
-      analysis.chunkErrors,
-      analysis.isSelection,
-      runtime.cardRendererDeps
-    );
+    if (ledger) {
+      restoreResultsPanel(ledger.entries, runtime.cardRendererDeps, {
+        chunkErrors: analysis.chunkErrors,
+        disableTrackChangesCtaVisible:
+          analysis.applyResult.documentState === "ready-to-disable-track-changes",
+      });
+    } else {
+      renderResultsPanel(
+        analysis.suggestions,
+        analysis.applyResult,
+        analysis.chunkErrors,
+        analysis.isSelection,
+        runtime.cardRendererDeps
+      );
+    }
+  } finally {
+    // Even when showing the results fails, the applied suggestions get their comments.
+    queuePendingComments(runtime, analysis.applyResult.pendingComments);
   }
-
-  queuePendingComments(runtime, analysis.applyResult.pendingComments);
 }
 
 /**
@@ -132,7 +135,14 @@ function queuePendingComments(
   if (comments.length === 0) {
     return;
   }
-  void queueResultsPanelWordTask(() => runtime.documentPort.insertPendingComments(comments));
+  queueResultsPanelWordTask(() => runtime.documentPort.insertPendingComments(comments)).catch(
+    (error: unknown) => {
+      console.warn(
+        `⚠️ [Taskpane] comment insertion failed for ${comments.length} suggestion(s)`,
+        error
+      );
+    }
+  );
 }
 
 /** Applies the suggestions a retry query recovered and republishes the results surface. */

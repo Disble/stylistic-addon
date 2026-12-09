@@ -28,7 +28,7 @@ Assumptions (not verified, checked by T0):
 | T0 | S2, S4, S6 | inline (lab `reject-word-testing`, copy only) | done (L17) | A1 confirmed and wider; A2 not tested; A3 holds |
 | T1 | S1, S2a | delegated writer (parallel with T3) | done, unit-tested; host check in T4 | resolution order: the comment change is the last host operation of a click; certification, content-control cleanup and cleanup preview run before it; at most one layout wait per click |
 | T2 | S1, S2 | inline + independent verifier (Risk item 4) | done b97467b + 82ce29c (verifier L22, Word L23); native review pending the user | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session); design L20 |
-| T5 | S4 | inline + independent verifier (Risk item 4) | done (commit in L24) | apply returns `pendingComments`; the task pane shows the results, writes the memory, then queues `insertPendingComments` first in the resolution queue (L21, L24) |
+| T5 | S4 | inline + independent verifier (Risk item 4) | done a4b736a + hardening (L25) | apply returns `pendingComments`; the task pane shows the results, writes the memory, then queues `insertPendingComments` first in the resolution queue (L21, L24) |
 | T3 | S4 | delegated writer (parallel with T1) + parent fix | done, unit-tested; host check in T4 | apply phase: comments inserted per batch in one sync |
 | T4 | S1, S4 | inline on a copy (dev hub + local build); user beta still pending | partial (L19) | Accept fixed, Reject unchanged, apply ~2.3x faster per suggestion |
 
@@ -126,3 +126,14 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
     - R3-003: no test asserts that a Cancel during the queue wait stops the analysis.
   - T5 implemented per L21. `ApplySuggestionsResult.pendingComments` and the domain type `PendingSuggestionComment` are new, as is `IDocumentPort.insertPendingComments` (WordAdapter delegates to `PendingCommentExecutor`). `BatchApplyOrchestrator` no longer inserts comments. In `publishAnalysisResults`, the analysis and retry paths queue the insertion through `queueResultsPanelWordTask` after rendering.
   - Tests: the orchestrator returns the comments without inserting them; the task pane shows the cards and writes the ledger before the insert, and a click waits for the insert. Full suite 751/751; lint, typecheck, rails and complexity are clean.
+- L25 (2026-12-09): T5 checks.
+  - Independent verifier: no blockers. I applied its non-blocking points:
+    - the comments are queued in a `finally`, so a render failure cannot lose them;
+    - a rejected insert is caught and logged, so no rejection goes unhandled;
+    - new tests pin the retry path and the ledger-unusable fallback, plus the insert-failure test.
+    Full suite 754/754; lint, typecheck and complexity are clean.
+  - Word check on a copy (same safety model; build a4b736a, guarded selection of 3,189 characters, 21 applied):
+    - the cards showed and an immediate Accept left in 41 ms and was certified;
+    - the copy then held 20 Stylistic comments and 40 CCs in the selection, so every comment was inserted and the accepted one's was removed.
+    - The analysis-to-cards time was 119 s, mostly backend. There was no A/B against main in this run, so the saving on the ~10 s comment tail is not measured here.
+  - Cleanup: Quit(0), dev hub stopped, installed hub restarted, original hash unchanged (00c01ac07fe219bc), scratch deleted.

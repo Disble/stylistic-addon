@@ -383,7 +383,10 @@ describe("taskpane entrypoint", () => {
   });
 
   /** Runs a retry-query whose apply leaves one not-found suggestion. */
-  async function runRetryQueryWithOneNotFound(storedReporting: string | null): Promise<void> {
+  async function runRetryQueryWithOneNotFound(
+    storedReporting: string | null,
+    pendingComments: unknown[] = []
+  ): Promise<void> {
     const doc = createTaskpaneDocument();
     const officeHarness = createOffice();
     installOfficeRuntime({
@@ -423,7 +426,7 @@ describe("taskpane entrypoint", () => {
       },
       documentState: "idle",
       trackChangesActivatedForBatch: false,
-      pendingComments: [],
+      pendingComments,
     });
 
     await importTaskpaneRuntime();
@@ -448,6 +451,14 @@ describe("taskpane entrypoint", () => {
       message: "Anchor no encontrado en el contexto",
       observedText: "El reloj y los audífonos.",
     });
+  });
+
+  it("inserts the comments of suggestions applied by a retry-query after showing them", async () => {
+    const comments = [{ suggestionId: "s-9", tag: "stylistic-s-9", content: "[Léxico]\nporque" }];
+
+    await runRetryQueryWithOneNotFound(null, comments);
+
+    expect(taskpaneMocks.insertPendingComments).toHaveBeenCalledWith(comments);
   });
 
   it("reports nothing to the hub when the user turned apply-failure reporting off", async () => {
