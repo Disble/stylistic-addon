@@ -65,6 +65,27 @@ describe("resolution queue slow-Word notice", () => {
     expect(order).toEqual(["first", "second"]);
   });
 
+  it("clears the notice when a slow job fails, and still runs the next job", async () => {
+    let fail!: (error: Error) => void;
+    const failing = enqueueWordTask(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        })
+    );
+    const next = vi.fn(async () => undefined);
+    const nextRun = enqueueWordTask(next);
+
+    await vi.advanceTimersByTimeAsync(WORD_SLOW_NOTICE_MS);
+    expect(isWordSlow()).toBe(true);
+
+    fail(new Error("Word failed"));
+    await expect(failing).rejects.toThrow("Word failed");
+    await nextRun;
+    expect(isWordSlow()).toBe(false);
+    expect(next).toHaveBeenCalledOnce();
+  });
+
   it("does not show the notice for a job that ends before the threshold", async () => {
     await enqueueWordTask(async () => undefined);
     await vi.advanceTimersByTimeAsync(WORD_SLOW_NOTICE_MS * 2);
