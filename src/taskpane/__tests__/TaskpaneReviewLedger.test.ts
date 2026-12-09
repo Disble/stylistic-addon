@@ -185,6 +185,23 @@ describe("taskpane review ledger wiring", () => {
 
     expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["new"]);
     expect(mocks.insertPendingComments).toHaveBeenCalledWith(comments);
+    expect(mocks.insertPendingComments).toHaveBeenCalledOnce();
+  });
+
+  it("still inserts the comments of applied suggestions when the pipeline fails before showing the results", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const comments = [{ suggestionId: "s-1", tag: "stylistic-s-1", content: "c" }];
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.result = { ...APPLIED, pendingComments: comments };
+      throw new Error("observer failed after apply");
+    });
+    const { appProps } = await openTaskpane();
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    expect(mocks.insertPendingComments).toHaveBeenCalledWith(comments);
+    expect(mocks.insertPendingComments).toHaveBeenCalledOnce();
   });
 
   it("logs a failed comment insertion without breaking later clicks", async () => {

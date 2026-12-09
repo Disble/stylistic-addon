@@ -143,6 +143,30 @@ describe("Word actions wait for queued resolutions", () => {
     expect(events).toEqual(["resolution-certified", "analysis-started"]);
   });
 
+  it("lets a Cancel during the queue wait stop the analysis that follows", async () => {
+    const { release } = clickAcceptAndHold();
+    let canceledAtStart: boolean | undefined;
+    const runtime = {
+      stateMachine: { isRunning: false, transition: vi.fn(), reset: vi.fn() },
+      cancelState: { value: false },
+      getSelectedGenero: () => "narrativa",
+      refreshCleanupVisibility: vi.fn(),
+      orchestrator: {
+        run: vi.fn(async (ctx: { shouldCancelAnalysis: () => boolean }) => {
+          canceledAtStart = ctx.shouldCancelAnalysis();
+        }),
+      },
+    } as unknown as TaskpaneAnalysisHandlersRuntime;
+
+    const analysis = handleAnalyze(runtime);
+    await flush();
+    runtime.cancelState.value = true;
+    release();
+    await analysis;
+
+    expect(canceledAtStart).toBe(true);
+  });
+
   it("ignores a second retry click while the first one waits for the queue", async () => {
     const { release } = clickAcceptAndHold();
     setTaskpaneAsyncAnalysisSnapshot({

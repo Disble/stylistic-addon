@@ -363,7 +363,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
     shouldCancelAnalysis: () => runtime.cancelState.value,
   };
 
-  let resultsPublished: Promise<void> = Promise.resolve();
+  let resultsPublished: Promise<void> | undefined;
 
   const uiObserver: PipelineObserver = {
     onPhaseStart(_phase, message) {
@@ -423,6 +423,10 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
     showTaskpaneAnalysisError(message, "full-retry");
     showTaskpaneStatus(message, "error");
   } finally {
+    if (!resultsPublished && ctx.result) {
+      // Apply ran but the results were never shown: its suggestions still need their comments.
+      queuePendingComments(runtime, ctx.result.pendingComments);
+    }
     publishAsyncSessionSnapshot(readAsyncRunSessionSnapshot(ctx));
     runtime.stateMachine.reset();
     runtime.cancelState.value = false;
