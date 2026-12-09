@@ -27,7 +27,7 @@ Assumptions (not verified, checked by T0):
 |---|---|---|---|---|
 | T0 | S2, S4, S6 | inline (lab `reject-word-testing`, copy only) | done (L17) | A1 confirmed and wider; A2 not tested; A3 holds |
 | T1 | S1, S2a | delegated writer (parallel with T3) | done, unit-tested; host check in T4 | resolution order: the comment change is the last host operation of a click; certification, content-control cleanup and cleanup preview run before it; at most one layout wait per click |
-| T2 | S1, S2 | inline + independent verifier (Risk item 4) | in progress, branch `feat/optimistic-resolution` | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session); design L20 |
+| T2 | S1, S2 | inline + independent verifier (Risk item 4) | done b97467b + 82ce29c (verifier L22, Word L23); native review pending the user | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session); design L20 |
 | T5 | S4 | — | proposal, not started (L21) | apply tail: insert the comment batch after the results are published, through the resolution queue |
 | T3 | S4 | delegated writer (parallel with T1) + parent fix | done, unit-tested; host check in T4 | apply phase: comments inserted per batch in one sync |
 | T4 | S1, S4 | inline on a copy (dev hub + local build); user beta still pending | partial (L19) | Accept fixed, Reject unchanged, apply ~2.3x faster per suggestion |
@@ -107,3 +107,13 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
   - a Cancel click during the wait was lost;
   - clearing the memory did not wait for the queue.
   The peer stylistic-addon-fa approved the change to `handleClearReviewMemory`. All five are fixed, each with a regression test. Rechecked: the verifier's probe now shows equal chip counts before and during confirmation. Full suite 751/751; typecheck, lint, rails and complexity are clean. Navigation is still not queued; that needs a host check (T4).
+- L23 (2026-12-09): T2 host check on a copy. Same safety model as L19 (dev hub with `--module`, build 82ce29c, Print Layout, guarded selection of 3,315 characters, 17 active cards).
+  - Two Accepts invoked 40 ms apart. Each card left in 30–40 ms, and both were certified ("Aceptadas 2").
+  - Accept and Reject invoked 2 ms apart:
+    - At 0.4 s both cards had left. The chips were unchanged (Alta 12, Media 3, Aceptadas 2), which matches S2a.
+    - At 7.6 s the Accept was certified (Alta 11, Aceptadas 3).
+    - At about 12 s the Reject was certified (Alta 10, Rechazadas 1).
+    - In the copy, the selection went from 43 revisions, 15 comments and 29 CCs to 37, 13 and 25, so both resolutions were done in Word.
+  - No card came back with a note. The confirmations were serial, in click order.
+  - Afterwards: the copy was closed with Quit(0), the dev hub stopped, the installed hub restarted, the original's hash was unchanged (00c01ac07fe219bc), and the scratch was deleted.
+  - Native review (RDD) of 298ca4b..82ce29c: assess returned risk high (item 4 escalated), review_due true. The preflight is stuck at collect `intended_untracked_selection_required`: the selection JSON schema (gentle-ai.review-intended-untracked-selection/v1) is not documented in `--help`, and four guessed shapes were rejected. START also needs the user's consent. Pending, for the user.
