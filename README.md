@@ -258,15 +258,15 @@ The add-in relies on **WordApi 1.6** for tracked-change range comparison and `ch
 
 ## Releasing
 
-`package.json` `version` is the only version source; every build writes it into the manifest `<Version>` as `<version>.0`.
+`package.json` `version` is the only version source. Every build writes it into the manifest `<Version>`: a stable `x.y.z` as `x.y.z.0`, a beta `x.y.z-beta.N` (N >= 1) as `x.y.z.N`. Office needs four numeric parts; Stylistic Hub orders releases by the semver in `component.json`.
 
-1. Bump `version` in `package.json` (`major.minor.patch`) and merge it into `main`.
-2. Tag that commit `v<version>` and push the tag.
-3. `.github/workflows/release.yml` checks the tag matches `package.json`, runs `validate` and the tests, builds with `build:module`, signs the build with the `STYLISTIC_COMPONENT_KEY` secret (`scripts/release/packComponent.mjs`), and publishes a GitHub release with `stylistic-word-addin-<version>.zip`, `component.json` and `component.json.sig`. A tag on a commit that is not on `main` fails.
+1. Bump `version` in `package.json`: `major.minor.patch` for the stable channel, `major.minor.patch-beta.N` for the beta channel.
+2. Stable: merge the bump into `main`, then tag that commit `v<version>` and push the tag. Beta: tag the bump commit on any branch and push the tag.
+3. `.github/workflows/release.yml` checks the tag matches `package.json`, runs `validate` and the tests, builds with `build:module`, signs the build with the `STYLISTIC_COMPONENT_KEY` secret (`scripts/release/packComponent.mjs`) for the channel the version names, and publishes a GitHub release with `stylistic-word-addin-<version>.zip`, `component.json` and `component.json.sig`. A beta is published as a prerelease. A stable tag on a commit that is not on `main` fails.
 
 The `STYLISTIC_COMPONENT_KEY` repository secret holds the signing key's PKCS#8 PEM; Stylistic Hub's `keys.json` must list its public key with role `component` and scope `stylistic-addon`.
 
-The format is Stylistic Hub's signed component (`docs/signed-releases.md` and `docs/addin-contract.md` in stylistic-hub). Stylistic Hub picks a release up once its catalog lists it.
+The format is Stylistic Hub's signed component (`docs/signed-releases.md` and `docs/addin-contract.md` in stylistic-hub). Stylistic Hub picks a release up once its catalog lists it. A beta reaches only hubs whose user switched the module to the Beta channel in the Library.
 
 ## README image assets
 

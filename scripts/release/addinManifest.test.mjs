@@ -53,9 +53,26 @@ describe("transformManifest", () => {
     expect(result).not.toContain("localhost:3000");
   });
 
-  it("rejects a version that is not major.minor.patch", () => {
-    expect(() => transformManifest(manifest, { version: "1.0.0-beta.1" })).toThrow(
-      'package.json version "1.0.0-beta.1" must be major.minor.patch'
+  it("writes a beta version x.y.z-beta.N as the manifest version x.y.z.N", () => {
+    expect(transformManifest(manifest, { version: "1.3.1-beta.1" })).toContain(
+      "<Version>1.3.1.1</Version>"
     );
+    expect(transformManifest(manifest, { version: "1.4.0-beta.12" })).toContain(
+      "<Version>1.4.0.12</Version>"
+    );
+  });
+
+  it("rejects beta.0, which would collide with the stable x.y.z.0", () => {
+    expect(() => transformManifest(manifest, { version: "1.3.1-beta.0" })).toThrow(
+      'package.json version "1.3.1-beta.0" must be major.minor.patch or major.minor.patch-beta.N with N >= 1'
+    );
+  });
+
+  it("rejects any other version shape", () => {
+    for (const version of ["1.0.0-rc.1", "1.0", "1.0.0.0", "1.0.0-beta", "1.0.0-beta.01"]) {
+      expect(() => transformManifest(manifest, { version })).toThrow(
+        `package.json version "${version}" must be major.minor.patch or major.minor.patch-beta.N with N >= 1`
+      );
+    }
   });
 });
