@@ -211,9 +211,14 @@ export async function handleReviewMemoryHasPending(): Promise<boolean> {
 /**
  * Removes only the review memory (the ledger's custom XML part). Never touches
  * content controls, comments, tracked changes or the document UUID, nor the
- * cards on screen. Resolves true when the memory was removed.
+ * cards on screen. Resolves true when the memory was removed. Refuses while an
+ * analysis runs, whose results the memory is about to record.
  */
 export async function handleClearReviewMemory(): Promise<boolean> {
+  if (stateMachine.isRunning) {
+    console.warn("[Taskpane] Review memory not cleared: an analysis is running.");
+    return false;
+  }
   return reviewLedgerRepository.clear();
 }
 
