@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AnalysisProfileSectionProps } from "../../AnalysisProfileSection";
 import type { ApplyFailureReportingSectionProps } from "../../ApplyFailureReportingSection";
 import type { CorrectionInstructionsSectionProps } from "../../CorrectionInstructionsSection";
+import type { ReviewMemorySectionProps } from "../../ReviewMemorySection";
 import type { SettingsSaveBarProps } from "../../SettingsSaveBar";
 import { SettingsView } from "../SettingsView";
 import { useSettingsView } from "../SettingsView.hooks";
@@ -23,6 +24,11 @@ vi.mock("../../ApplyFailureReportingSection", () => ({
     React.createElement("apply-failure-reporting-section", props),
 }));
 
+vi.mock("../../ReviewMemorySection", () => ({
+  ReviewMemorySection: (props: ReviewMemorySectionProps) =>
+    React.createElement("review-memory-section", props),
+}));
+
 vi.mock("../../SettingsSaveBar", () => ({
   SettingsSaveBar: (props: SettingsSaveBarProps) => React.createElement("settings-save-bar", props),
 }));
@@ -35,6 +41,7 @@ type BodyChildren = readonly [
   React.ReactElement<AnalysisProfileSectionProps>,
   React.ReactElement<CorrectionInstructionsSectionProps>,
   React.ReactElement<ApplyFailureReportingSectionProps>,
+  React.ReactElement<ReviewMemorySectionProps>,
   React.ReactElement<SettingsSaveBarProps>,
 ];
 
@@ -43,15 +50,16 @@ function getBodyChildren(element: React.ReactElement): BodyChildren {
     children?: React.ReactNode;
   }>;
   const children = React.Children.toArray(body.props.children);
-  if (children.length !== 4) {
-    throw new Error(`Expected 4 settings body children, received ${children.length}.`);
+  if (children.length !== 5) {
+    throw new Error(`Expected 5 settings body children, received ${children.length}.`);
   }
 
   return [
     children[0] as React.ReactElement<AnalysisProfileSectionProps>,
     children[1] as React.ReactElement<CorrectionInstructionsSectionProps>,
     children[2] as React.ReactElement<ApplyFailureReportingSectionProps>,
-    children[3] as React.ReactElement<SettingsSaveBarProps>,
+    children[3] as React.ReactElement<ReviewMemorySectionProps>,
+    children[4] as React.ReactElement<SettingsSaveBarProps>,
   ];
 }
 
@@ -86,6 +94,8 @@ const NOOP_PROPS = {
   onBack: vi.fn(),
   loadPreferences: vi.fn(),
   savePreferences: vi.fn(),
+  onHasPendingReviewMemory: vi.fn(),
+  onClearReviewMemory: vi.fn(),
 };
 
 describe("SettingsView", () => {
@@ -137,11 +147,32 @@ describe("SettingsView", () => {
     expect(reporting.props.onChange).toBe(onReportApplyFailuresChange);
   });
 
+  it("passes the review-memory actions and the disabled flag to its section", () => {
+    const onHasPendingReviewMemory = vi.fn();
+    const onClearReviewMemory = vi.fn();
+    vi.mocked(useSettingsView).mockReturnValue(makeState({ isFormDisabled: true }));
+
+    const view = SettingsView({ ...NOOP_PROPS, onHasPendingReviewMemory, onClearReviewMemory });
+    const [, , , reviewMemory] = getBodyChildren(view);
+
+    expect(reviewMemory.props.isDisabled).toBe(true);
+    expect(reviewMemory.props.onHasPending).toBe(onHasPendingReviewMemory);
+    expect(reviewMemory.props.onClear).toBe(onClearReviewMemory);
+  });
+
+  it("keeps the review-memory action enabled when no analysis is running", () => {
+    vi.mocked(useSettingsView).mockReturnValue(makeState({ isFormDisabled: false }));
+
+    const [, , , reviewMemory] = getBodyChildren(SettingsView(NOOP_PROPS));
+
+    expect(reviewMemory.props.isDisabled).toBe(false);
+  });
+
   it("disables the save bar when there are no pending changes", () => {
     vi.mocked(useSettingsView).mockReturnValue(makeState({ isDirty: false }));
 
     const view = SettingsView(NOOP_PROPS);
-    const [, , , saveBar] = getBodyChildren(view);
+    const [, , , , saveBar] = getBodyChildren(view);
 
     expect(saveBar.props.isDirty).toBe(false);
   });
@@ -150,7 +181,7 @@ describe("SettingsView", () => {
     vi.mocked(useSettingsView).mockReturnValue(makeState({ isDirty: true, isFormDisabled: true }));
 
     const view = SettingsView(NOOP_PROPS);
-    const [, , , saveBar] = getBodyChildren(view);
+    const [, , , , saveBar] = getBodyChildren(view);
 
     expect(saveBar.props.isDirty).toBe(false);
   });
@@ -161,7 +192,7 @@ describe("SettingsView", () => {
     );
 
     const view = SettingsView(NOOP_PROPS);
-    const [, , , saveBar] = getBodyChildren(view);
+    const [, , , , saveBar] = getBodyChildren(view);
 
     expect(saveBar.props.saveError).toBe("No se pudo guardar.");
   });

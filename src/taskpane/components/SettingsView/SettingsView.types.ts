@@ -28,6 +28,10 @@ export type SettingsViewProps = Readonly<{
   onBack: () => void;
   loadPreferences: SettingsLoadPreferences;
   savePreferences: SettingsSavePreferences;
+  /** Whether any recorded suggestion still waits for the author. */
+  onHasPendingReviewMemory: () => Promise<boolean>;
+  /** Removes only the review memory; resolves true when it was removed. */
+  onClearReviewMemory: () => Promise<boolean>;
 }>;
 
 /** Griffel class slots consumed by the settings view. */

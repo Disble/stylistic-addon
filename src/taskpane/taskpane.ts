@@ -200,6 +200,23 @@ export async function handleSavePreferences(
   return saveTaskpanePreferences(bootstrapRuntime)(draft);
 }
 
+/**
+ * Whether any recorded suggestion still waits for the author. Settings asks
+ * before offering to clear the review memory.
+ */
+export async function handleReviewMemoryHasPending(): Promise<boolean> {
+  return reviewLedgerRepository.hasPendingSuggestions();
+}
+
+/**
+ * Removes only the review memory (the ledger's custom XML part). Never touches
+ * content controls, comments, tracked changes or the document UUID, nor the
+ * cards on screen. Resolves true when the memory was removed.
+ */
+export async function handleClearReviewMemory(): Promise<boolean> {
+  return reviewLedgerRepository.clear();
+}
+
 // ---------------------------------------------------------------------------
 // Main Event Handler — Analysis Pipeline
 // ---------------------------------------------------------------------------
