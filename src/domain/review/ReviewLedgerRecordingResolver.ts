@@ -28,7 +28,7 @@ export class ReviewLedgerRecordingResolver implements SuggestionResolver {
     suggestion: Suggestion,
     comment?: string
   ): Promise<SuggestionResolutionMediatorResult> {
-    return this.resolve(suggestion, "accept", comment, () =>
+    return this.resolve(suggestion, "accept", () =>
       this.inner.acceptSuggestion(suggestion, comment)
     );
   }
@@ -37,7 +37,7 @@ export class ReviewLedgerRecordingResolver implements SuggestionResolver {
     suggestion: Suggestion,
     comment?: string
   ): Promise<SuggestionResolutionMediatorResult> {
-    return this.resolve(suggestion, "reject", comment, () =>
+    return this.resolve(suggestion, "reject", () =>
       this.inner.rejectSuggestion(suggestion, comment)
     );
   }
@@ -45,17 +45,10 @@ export class ReviewLedgerRecordingResolver implements SuggestionResolver {
   private async resolve(
     suggestion: Suggestion,
     action: LedgerResolutionAction,
-    comment: string | undefined,
     delegate: () => Promise<SuggestionResolutionMediatorResult>
   ): Promise<SuggestionResolutionMediatorResult> {
     const suggestionId = suggestion.id;
-    this.record(() =>
-      this.ledger.recordResolutionRequest({
-        suggestionId,
-        action,
-        ...(comment ? { comment } : {}),
-      })
-    );
+    this.record(() => this.ledger.recordResolutionRequest({ suggestionId, action }));
 
     let result: SuggestionResolutionMediatorResult;
     try {

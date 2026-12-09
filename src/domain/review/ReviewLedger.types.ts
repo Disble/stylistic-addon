@@ -37,7 +37,7 @@ export type LedgerReviewRecord =
       message: string;
       stage?: LocateFailureStage;
     }
-  | { kind: "resolution-requested"; action: LedgerResolutionAction; comment?: string }
+  | { kind: "resolution-requested"; action: LedgerResolutionAction }
   | { kind: "resolved"; action: LedgerResolutionAction }
   | { kind: "closed"; status: LedgerClosedStatus };
 
@@ -81,11 +81,13 @@ export interface RecordedResolution {
   result: { status: SuggestionActionResult["status"]; errorPhase?: ResolutionPhase };
 }
 
-/** The author's click, recorded before Word is asked to resolve it. */
+/**
+ * The author's click, recorded before Word is asked to resolve it. The author's
+ * comment is never stored: it goes to Word, and the ledger travels with the .docx.
+ */
 export interface RecordedResolutionRequest {
   suggestionId: string;
   action: LedgerResolutionAction;
-  comment?: string;
 }
 
 /** Result of settling the ledger against the content controls present in Word. */

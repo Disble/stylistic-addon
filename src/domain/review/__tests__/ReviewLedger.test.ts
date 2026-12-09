@@ -106,7 +106,6 @@ describe("ReviewLedger.recordAnalysis", () => {
     ]).recordResolutionRequest({
       suggestionId: "q1",
       action: "reject",
-      comment: "No aplica",
     });
 
     const second = record(first, "analysis-2", [suggestion("n1")]);
@@ -194,18 +193,10 @@ describe("ReviewLedger.recordResolution", () => {
     ).toBe(ledger);
   });
 
-  it("records a resolution request with its comment", () => {
-    const ledger = base().recordResolutionRequest({
-      suggestionId: "s1",
-      action: "reject",
-      comment: "No",
-    });
+  it("records a resolution request", () => {
+    const ledger = base().recordResolutionRequest({ suggestionId: "s1", action: "reject" });
 
-    expect(ledger.entries[0].review).toEqual({
-      kind: "resolution-requested",
-      action: "reject",
-      comment: "No",
-    });
+    expect(ledger.entries[0].review).toEqual({ kind: "resolution-requested", action: "reject" });
   });
 });
 

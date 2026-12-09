@@ -61,7 +61,7 @@ describe("ReviewLedgerRecordingResolver", () => {
     vi.restoreAllMocks();
   });
 
-  it("records the request before Word is asked and the outcome after, returning the inner result unchanged", async () => {
+  it("records the request (without the author's comment) before Word is asked and the outcome after, returning the inner result unchanged", async () => {
     const { ledger, calls } = makeLedger();
     const result = makeResult({ status: "rejected" });
     const inner = {
@@ -80,7 +80,6 @@ describe("ReviewLedgerRecordingResolver", () => {
     expect(ledger.recordResolutionRequest).toHaveBeenCalledWith({
       suggestionId: "s-1",
       action: "reject",
-      comment: "demasiado largo",
     });
     expect(ledger.recordResolution).toHaveBeenCalledWith({
       suggestionId: "s-1",
