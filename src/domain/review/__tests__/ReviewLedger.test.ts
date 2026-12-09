@@ -150,6 +150,11 @@ describe("ReviewLedger.recordResolution", () => {
       "accept" as const,
       { kind: "closed", status: "cc-not-found" },
     ],
+    [
+      { status: "not-found" as const },
+      "reject" as const,
+      { kind: "closed", status: "cc-not-found" },
+    ],
     [{ status: "unobservable" as const }, "accept" as const, { kind: "pending" }],
     [
       { status: "error" as const, errorPhase: "locate" as const },

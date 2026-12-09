@@ -83,3 +83,20 @@ export function reconcileReviewRecord(
 export function isOpenReview(entry: LedgerEntry): boolean {
   return entry.review.kind === "pending" || entry.review.kind === "resolution-requested";
 }
+
+/**
+ * Combines the entries of several stored ledgers (a document can hold more than
+ * one after documents are merged) without losing any: the first copy of each
+ * suggestion wins, and entries are ordered oldest first.
+ */
+export function mergeLedgerEntries(entryLists: readonly LedgerEntry[][]): LedgerEntry[] {
+  const seen = new Set<string>();
+  const merged = entryLists.flat().filter((entry) => {
+    if (seen.has(entry.suggestion.id)) {
+      return false;
+    }
+    seen.add(entry.suggestion.id);
+    return true;
+  });
+  return merged.sort((left, right) => left.recordedAt.localeCompare(right.recordedAt));
+}

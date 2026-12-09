@@ -174,18 +174,67 @@ describe("ReviewLedgerRepository", () => {
     expect(port.saved).toEqual([]);
   });
 
-  it("stops writing for the session when the ledger cannot be read from Word", async () => {
-    const port = new FakeLedgerPort();
+  it("skips the operation when the ledger cannot be read from Word, and reads it again next time", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: storedLedger(["old"]) });
     port.load.mockRejectedValueOnce(new Error("host error"));
-    const repository = new ReviewLedgerRepository(port, artifacts([]));
+    const repository = new ReviewLedgerRepository(port, artifacts(["old", "s1"]));
 
     await expect(repository.restore()).resolves.toEqual({
       status: "unavailable",
       reason: "load-failed",
     });
+    expect(port.saved).toEqual([]);
     await repository.recordAnalysis(analysis("analysis-1", ["s1"]));
 
+    expect(port.load).toHaveBeenCalledTimes(2);
+    expect(savedIds(port)).toEqual([["old:pending", "s1:pending"]]);
+  });
+
+  it("reports reconcile-failed and writes nothing when Word's pending artifacts cannot be read", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: storedLedger(["s1"]) });
+    const repository = new ReviewLedgerRepository(port, {
+      getPendingSuggestionIds: vi.fn(async () => {
+        throw new Error("host error");
+      }),
+    });
+
+    await expect(repository.restore()).resolves.toEqual({
+      status: "unavailable",
+      reason: "reconcile-failed",
+    });
     expect(port.saved).toEqual([]);
+  });
+
+  it("never lets an unexpected failure reach the review workflow, and keeps working after it", async () => {
+    const malformed = { status: "loaded", snapshot: storedLedger(["s1"]) } as const;
+    const port = new FakeLedgerPort({
+      ...malformed,
+      snapshot: {
+        ...malformed.snapshot,
+        entries: malformed.snapshot.entries.map(({ review: _review, ...entry }) => entry),
+      } as unknown as ReviewLedgerSnapshot,
+    });
+    const repository = new ReviewLedgerRepository(port, artifacts(["s1"]));
+
+    await expect(repository.restore()).resolves.toEqual({
+      status: "unavailable",
+      reason: "reconcile-failed",
+    });
+    await expect(repository.hasPendingSuggestions()).resolves.toBe(false);
+    await expect(
+      repository.recordResolution({ suggestionId: "s1", action: "accept" } as never)
+    ).resolves.toBeUndefined();
+    await expect(
+      repository.recordAnalysis({
+        ...analysis("analysis-2", ["s2"]),
+        failures: [{} as never],
+      })
+    ).resolves.toBeNull();
+    expect(port.saved).toEqual([]);
+
+    await repository.clear();
+    await repository.recordAnalysis(analysis("analysis-3", ["s3"]));
+    expect(savedIds(port)).toEqual([["s3:pending"]]);
   });
 
   it("keeps recording after a failed save", async () => {
@@ -213,6 +262,19 @@ describe("ReviewLedgerRepository", () => {
 
     expect(port.cleared).toBe(1);
     expect(savedIds(port)).toEqual([["s1:pending"]]);
+  });
+
+  it("keeps the stored ledger when it could not be removed", async () => {
+    const port = new FakeLedgerPort({ status: "loaded", snapshot: storedLedger(["old"]) });
+    port.clear = vi.fn(async () => {
+      throw new Error("host busy");
+    });
+    const repository = new ReviewLedgerRepository(port, artifacts(["old", "s1"]));
+
+    await expect(repository.clear()).resolves.toBe(false);
+    await repository.recordAnalysis(analysis("analysis-1", ["s1"]));
+
+    expect(savedIds(port)).toEqual([["old:pending", "s1:pending"]]);
   });
 
   it("tells whether suggestions still wait for the author", async () => {

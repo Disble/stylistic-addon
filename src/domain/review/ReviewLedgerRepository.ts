@@ -6,9 +6,11 @@
  * - Reads the stored ledger once, before the first operation, so a write never
  *   replaces a ledger it has not seen.
  * - Applies operations one at a time, in call order.
- * - Never overwrites a ledger it cannot understand (another schema version,
- *   unparseable content, or a failed read); only `clear()` removes it.
- * - Is best effort: failures are logged and never reach the review workflow.
+ * - Never overwrites a ledger it cannot understand (another schema version or
+ *   unparseable content); only `clear()` removes it. A failed read skips the
+ *   operation and is retried by the next one.
+ * - Is best effort: failures are logged and never reach the review workflow;
+ *   every operation resolves, with a neutral result when it could not run.
  *
  * @module ReviewLedgerRepository
  */
@@ -37,7 +39,8 @@ export class ReviewLedgerRepository {
 
   /** Reads the ledger and settles it against Word, writing it back when Word disagreed. */
   restore(): Promise<ReviewLedgerRestoreResult> {
-    return this.enqueue(async (): Promise<ReviewLedgerRestoreResult> => {
+    const failed: ReviewLedgerRestoreResult = { status: "unavailable", reason: "reconcile-failed" };
+    return this.enqueue(failed, async (): Promise<ReviewLedgerRestoreResult> => {
       const state = await this.loaded();
       if (state.status === "blocked") {
         return { status: "unavailable", reason: state.reason };
@@ -47,7 +50,7 @@ export class ReviewLedgerRepository {
         idsPresentInWord = await this.artifactsPort.getPendingSuggestionIds();
       } catch (error) {
         console.error("[ReviewLedger] Could not read pending artifacts from Word.", error);
-        return { status: "unavailable", reason: "reconcile-failed" };
+        return failed;
       }
       const { ledger, changed } = state.ledger.reconcile(idsPresentInWord);
       if (changed) {
@@ -63,7 +66,7 @@ export class ReviewLedgerRepository {
    * ledger is blocked and nothing was recorded.
    */
   recordAnalysis(analysis: RecordedAnalysis): Promise<ReviewLedger | null> {
-    return this.enqueue(async () => {
+    return this.enqueue(null, async () => {
       const state = await this.loaded();
       if (state.status === "blocked") {
         console.warn(`[ReviewLedger] Not recording: stored ledger is ${state.reason}.`);
@@ -87,7 +90,7 @@ export class ReviewLedgerRepository {
 
   /** Whether any recorded suggestion still waits for the author. */
   hasPendingSuggestions(): Promise<boolean> {
-    return this.enqueue(async () => {
+    return this.enqueue(false, async () => {
       const state = await this.loaded();
       return state.status === "ready" && state.ledger.hasPendingSuggestions();
     });
@@ -95,7 +98,7 @@ export class ReviewLedgerRepository {
 
   /** Removes the stored ledger and starts an empty one. Returns whether it was removed. */
   clear(): Promise<boolean> {
-    return this.enqueue(async () => {
+    return this.enqueue(false, async () => {
       try {
         await this.ledgerPort.clear();
       } catch (error) {
@@ -108,7 +111,7 @@ export class ReviewLedgerRepository {
   }
 
   private mutate(change: (ledger: ReviewLedger) => ReviewLedger): Promise<void> {
-    return this.enqueue(async () => {
+    return this.enqueue(undefined, async () => {
       const state = await this.loaded();
       if (state.status === "blocked") {
         console.warn(`[ReviewLedger] Not recording: stored ledger is ${state.reason}.`);
@@ -144,15 +147,20 @@ export class ReviewLedgerRepository {
         this.state = { status: "blocked", reason: stored.status };
       }
     } catch (error) {
+      // Not cached: a transient host error must not disable the memory for the session.
       console.error("[ReviewLedger] Could not read the review memory.", error);
-      this.state = { status: "blocked", reason: "load-failed" };
+      return { status: "blocked", reason: "load-failed" };
     }
     return this.state;
   }
 
-  private enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.tail.then(task);
-    this.tail = run.catch(() => undefined);
+  /** Runs the task after every earlier one; an unexpected throw resolves with `fallback`. */
+  private enqueue<T>(fallback: T, task: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(task).catch((error: unknown) => {
+      console.error("[ReviewLedger] Unexpected review memory failure.", error);
+      return fallback;
+    });
+    this.tail = run;
     return run;
   }
 }

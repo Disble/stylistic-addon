@@ -1,4 +1,5 @@
 import { REVIEW_LEDGER_SCHEMA_VERSION } from "../../../domain/review/ReviewLedger.constants";
+import { mergeLedgerEntries } from "../../../domain/review/ReviewLedger.helpers";
 import type {
   LedgerEntry,
   ReviewLedgerLoadResult,
@@ -91,5 +92,28 @@ export function decodeReviewLedgerXml(xml: string): ReviewLedgerLoadResult {
   return {
     status: "loaded",
     snapshot: { schemaVersion: candidate.schemaVersion, entries: candidate.entries },
+  };
+}
+
+/**
+ * Combines the decoded content of every ledger part. Any part this version cannot
+ * use blocks the whole ledger, so a later save never deletes it unread.
+ */
+export function mergeReviewLedgerLoads(
+  results: readonly ReviewLedgerLoadResult[]
+): ReviewLedgerLoadResult {
+  const snapshots: ReviewLedgerSnapshot[] = [];
+  for (const result of results) {
+    if (result.status !== "loaded") {
+      return result;
+    }
+    snapshots.push(result.snapshot);
+  }
+  return {
+    status: "loaded",
+    snapshot: {
+      schemaVersion: REVIEW_LEDGER_SCHEMA_VERSION,
+      entries: mergeLedgerEntries(snapshots.map((snapshot) => snapshot.entries)),
+    },
   };
 }
