@@ -8,6 +8,7 @@ import {
   Caption1,
   Caption1Strong,
   Card,
+  Spinner,
   Textarea,
 } from "@fluentui/react-components";
 import {
@@ -95,12 +96,24 @@ export function ResultSuggestionCard({
     </button>
   );
 
-  const notes = !card.navigationNote && !card.resolutionNote ? null : (
-    <>
-      {card.navigationNote ? <Caption1 className={classes.note}>{card.navigationNote}</Caption1> : null}
-      {card.resolutionNote ? <Caption1 className={classes.note}>{card.resolutionNote}</Caption1> : null}
-    </>
-  );
+  const notes =
+    !card.navigationNote && !card.resolutionNote ? null : (
+      <>
+        {card.navigationNote ? (
+          <Caption1 className={classes.note}>{card.navigationNote}</Caption1>
+        ) : null}
+        {card.resolutionNote ? (
+          <Caption1 className={classes.note}>{card.resolutionNote}</Caption1>
+        ) : null}
+      </>
+    );
+
+  const confirming =
+    card.isResolving && card.hideActions ? (
+      <div className={classes.footer} data-testid="card-confirming">
+        <Spinner size="extra-tiny" label="Confirmando en Word…" labelPosition="after" />
+      </div>
+    ) : null;
 
   const actions = card.hideActions ? null : (
     <div className={classes.footer}>
@@ -204,6 +217,7 @@ export function ResultSuggestionCard({
 
         {notes}
 
+        {confirming}
         {actions}
       </Card>
     </li>

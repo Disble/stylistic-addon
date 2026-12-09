@@ -27,7 +27,8 @@ Assumptions (not verified, checked by T0):
 |---|---|---|---|---|
 | T0 | S2, S4, S6 | inline (lab `reject-word-testing`, copy only) | done (L17) | A1 confirmed and wider; A2 not tested; A3 holds |
 | T1 | S1, S2a | delegated writer (parallel with T3) | done, unit-tested; host check in T4 | resolution order: the comment change is the last host operation of a click; certification, content-control cleanup and cleanup preview run before it; at most one layout wait per click |
-| T2 | S1, S2 | inline + independent verifier (Risk item 4) | deferred | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session) |
+| T2 | S1, S2 | inline + independent verifier (Risk item 4) | in progress, branch `feat/optimistic-resolution` | background resolution queue + provisional card state; built on top of `odd/tasks/suggestion-memory.md` (other session); design L20 |
+| T5 | S4 | inline | pending | apply: final review-state read before the comment batch, so the batch is the last host operation (L19) |
 | T3 | S4 | delegated writer (parallel with T1) + parent fix | done, unit-tested; host check in T4 | apply phase: comments inserted per batch in one sync |
 | T4 | S1, S4 | inline on a copy (dev hub + local build); user beta still pending | partial (L19) | Accept fixed, Reject unchanged, apply ~2.3x faster per suggestion |
 
@@ -92,3 +93,10 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
 
   - The comment-layout cost of the batch grows with the number of comments; it is not a fixed ~2.8 s. Even so, the whole apply phase dropped from 1.45 to about 1.0 s per suggestion. Every comment overlapped a Stylistic content control (55/55).
   - Follow-up for T2: put the final review-state read before the comment batch, so the comment batch is the last host operation of the apply phase. Then the cards appear about 10 s sooner. The layout cost would land on the first click's certification, which T2 runs in the background.
+- L20 (2026-12-09): T2 design. Branch `feat/optimistic-resolution` = this branch + `feat/suggestion-memory` (7399db5). The user approved optimistic UI ("ya dijimos que iríamos sobre UI optimista", L18).
+  - Click: the existing guard (`isFailed`, `isResolving`, `hideActions`) decides whether the click counts; a second click on a queued card is ignored (S2c). The card moves at once to the processed group, hides its actions and sets `isResolving`. The card shows "Confirmando en Word…" with a small spinner (S2b). `state`, summary counts, CTAs and feedback do not change yet (S2a).
+  - Queue: a serial `ResolutionQueue` in the task pane runs the mediator calls one at a time, in click order (S2c). The feedback comment is captured at click time.
+  - Certified (`accepted`, `rejected`, or a terminal manual-review status): the same update as today. The card stays in the processed group with its final state and note.
+  - Not certified (`unobservable`, `error`, or an exception): the card goes back to its previous group (active), with its actions and a visible note (S2b). Notes: "(Word no confirmó la resolución; reintentá)" and "(no se pudo resolver; reintentá)". The status bar error is kept.
+  - Other actions that touch Word (analyze, comment cleanup, disable Track Changes, clear review memory) first wait for the queue to drain (`whenResultsPanelResolutionsIdle`). This keeps Word host order the same as click order (A2 is not needed).
+  - Closing the pane with jobs still queued: jobs that never started did not touch Word or the ledger, so on reopen those cards are pending again (fail closed). A job interrupted while running is reconciled by the review ledger (suggestion-memory).

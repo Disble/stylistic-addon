@@ -81,11 +81,13 @@ export function getResolutionNote(
     case "ambiguous-location":
     case "mixed-group":
       return "(resolución ambigua; reanalizá la sugerencia)";
+    case "unobservable":
+      return "(Word no confirmó la resolución; reintentá)";
     case "error":
       if (status === "cc-not-found") {
         return "(aplicación falló)";
       }
-      return undefined;
+      return "(no se pudo resolver; reintentá)";
     default:
       return undefined;
   }

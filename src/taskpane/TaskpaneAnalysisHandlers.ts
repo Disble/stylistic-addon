@@ -5,7 +5,11 @@ import type { PipelineContext } from "../domain/pipeline/PipelineContext";
 import type { PipelineObserver } from "../domain/pipeline/PipelineEvents.types";
 import { PipelineEventEmitter } from "../domain/pipeline/PipelineEvents";
 import { DEFAULT_MAX_CHUNK_SIZE, POLL_INTERVAL_MS } from "../infrastructure/config";
-import { hideResultsPanel, restoreResultsPanel } from "./ResultsPanelStore";
+import {
+  hideResultsPanel,
+  restoreResultsPanel,
+  whenResultsPanelResolutionsIdle,
+} from "./ResultsPanelStore";
 import { buildApplyStatusMessage, renderResultsPanel } from "./SuggestionCardRenderer";
 import type {
   PublishedAnalysis,
@@ -38,6 +42,8 @@ import {
 import type { AnalysisSessionSnapshot, AnalysisSnapshot } from "../domain/analysis/Analysis.types";
 import { AnalysisPoller } from "../domain/analysis/AnalysisPoller";
 import type { AnalysisPollOutcome } from "../domain/analysis/AnalysisPoller.types";
+
+let isWaitingForQueuedResolutions = false;
 
 /** Reports the retry's not-found failures without blocking the results surface. */
 function reportRetriedApplyFailures(
@@ -245,6 +251,15 @@ export async function handleRetryAnalysisQuery(
 
   clearTaskpaneAnalysisError();
   setTaskpaneAnalyzeLoading(true);
+  // Queued Accept/Reject clicks reach Word before the new analysis does. The
+  // flag covers this wait; once it ends, the state machine starts running
+  // synchronously, before the next await.
+  isWaitingForQueuedResolutions = true;
+  try {
+    await whenResultsPanelResolutionsIdle();
+  } finally {
+    isWaitingForQueuedResolutions = false;
+  }
   runtime.cancelState.value = false;
   publishAsyncSessionSnapshot({
     isSelection: session.isSelection,
@@ -289,13 +304,22 @@ export async function handleRetryAnalysisQuery(
 
 /** Runs the main analysis pipeline and republishes state through the taskpane stores. */
 export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): Promise<void> {
-  if (runtime.stateMachine.isRunning) {
+  if (runtime.stateMachine.isRunning || isWaitingForQueuedResolutions) {
     console.warn("⚠️ [Taskpane] Pipeline ya en ejecución — ignorando click");
     return;
   }
 
   clearTaskpaneAnalysisError();
   setTaskpaneAnalyzeLoading(true);
+  // Queued Accept/Reject clicks reach Word before the new analysis does. The
+  // flag covers this wait; once it ends, the state machine starts running
+  // synchronously, before the next await.
+  isWaitingForQueuedResolutions = true;
+  try {
+    await whenResultsPanelResolutionsIdle();
+  } finally {
+    isWaitingForQueuedResolutions = false;
+  }
   runtime.cancelState.value = false;
   startTaskpaneAsyncAnalysisSession();
   syncTaskpaneAsyncAnalysisProgressSession();

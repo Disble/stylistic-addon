@@ -9,7 +9,7 @@ import {
   setTaskpaneDisableTrackChangesLoading,
   showTaskpaneStatus,
 } from "./TaskpaneShellStore";
-import { restoreResultsPanel } from "./ResultsPanelStore";
+import { restoreResultsPanel, whenResultsPanelResolutionsIdle } from "./ResultsPanelStore";
 import { toTaskpaneUserMessage } from "./TaskpaneError.helpers";
 import type {
   SaveTaskpanePreferencesHandler,
@@ -133,6 +133,7 @@ export async function handleCleanup(runtime: TaskpaneBootstrapRuntime): Promise<
 
   setTaskpaneCleanupLoading(true);
   try {
+    await whenResultsPanelResolutionsIdle();
     const { deleted, kept } = await runtime.documentPort.cleanupResolvedComments();
     console.log(`🧽 [Taskpane] Limpieza: ${deleted} eliminados, ${kept} conservados`);
     showTaskpaneStatus(`${deleted} comentario(s) eliminado(s), ${kept} conservado(s).`, "success");
@@ -152,6 +153,7 @@ export async function handleDisableTrackChanges(runtime: TaskpaneBootstrapRuntim
 
   setTaskpaneDisableTrackChangesLoading(true);
   try {
+    await whenResultsPanelResolutionsIdle();
     const taskpaneState = await runtime.reviewSessionMediator.disableTrackChanges();
     setTaskpaneDisableTrackChangesCtaVisible(taskpaneState.showDisableTrackChangesCta);
     showTaskpaneStatus("Control de cambios desactivado.", "success");

@@ -57,3 +57,10 @@ export type RestoreResultsPanelOptions = Readonly<{
   /** Shows the "disable Track Changes" CTA; left untouched when omitted. */
   disableTrackChangesCtaVisible?: boolean;
 }>;
+
+/** Where a card was when the author clicked, so an unconfirmed resolution can put it back. */
+export type ResolutionOrigin = Readonly<{
+  previousGroup: ResultsCardGroup;
+  /** The card that followed it at click time, if any. */
+  followerId?: string;
+}>;

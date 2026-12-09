@@ -556,6 +556,22 @@ This flow is conceptually correct at the outer layers. The weak spot is the
 internal decomposition of `ResolveSuggestionCommand`, not the mediator/workflow
 relationship.
 
+**Optimistic card, certified result.** `ResultsPanelStore` moves the clicked
+card to the processed group at once, in a "Confirmando en Word…" state, and
+queues the mediator call. The queue runs the calls one at a time, in click
+order. The card's final state, the summary counts, the CTAs and the feedback
+change only when the mediator returns a certified result. If Word does not
+confirm, the card goes back to where it was, with its actions and a note.
+Actions that also touch Word (analysis, comment cleanup, disabling Track
+Changes) first await `whenResultsPanelResolutionsIdle()`.
+
+**Comment last.** Inside the resolve `Word.run`, the Stylistic comment delete
+is the last host operation, with no read after it. The cleanup preview is
+computed earlier in the same run. Word lays out comments in the background,
+and a host read issued before that layout finishes waits for it (about 2.5 s on
+large documents in Print Layout). The apply phase likewise inserts all comments
+in one batch after the suggestions are applied.
+
 ### 5.3 Document review state flow
 
 ```mermaid

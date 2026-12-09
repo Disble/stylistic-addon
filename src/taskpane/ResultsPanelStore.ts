@@ -28,10 +28,12 @@ import type {
   ResultsPanelCardState,
   ResultsPanelContext,
   ResultsPanelState,
+  ResolutionOrigin,
   RestoreResultsPanelOptions,
 } from "./ResultsPanelStore.types";
 
 let context: ResultsPanelContext = { isSelection: false };
+let resolutionQueueTail: Promise<void> = Promise.resolve();
 
 /** Zustand store holding the reactive results-panel state. */
 export const useResultsPanelStore = create<ResultsPanelState>()(() => INITIAL_RESULTS_PANEL_STATE);
@@ -163,6 +165,26 @@ export async function rejectResultsPanelSuggestion(cardId: string): Promise<void
   await resolveResultsPanelSuggestion(cardId, "reject");
 }
 
+/**
+ * Resolves once every queued Accept/Reject has settled. Actions that also touch
+ * Word (analysis, cleanup, disabling Track Changes, clearing the review memory)
+ * await it first, so Word sees host operations in the order the author clicked.
+ */
+export async function whenResultsPanelResolutionsIdle(): Promise<void> {
+  const tail = resolutionQueueTail;
+  await tail;
+  if (tail !== resolutionQueueTail) {
+    await whenResultsPanelResolutionsIdle();
+  }
+}
+
+/** Runs resolution jobs strictly one at a time, in the order they were queued. */
+function enqueueResolution(job: () => Promise<void>): Promise<void> {
+  const run = resolutionQueueTail.then(job);
+  resolutionQueueTail = run.catch(() => undefined);
+  return run;
+}
+
 function findResultsPanelCard(cardId: string): ResultsPanelCardState | undefined {
   return useResultsPanelStore.getState().cards.find((card) => card.suggestion.id === cardId);
 }
@@ -175,44 +197,74 @@ function getNavigationNote(result: SuggestionNavigationResult): string | undefin
   return "(no se pudo ubicar la sugerencia de forma segura)";
 }
 
-async function resolveResultsPanelSuggestion(
-  cardId: string,
-  action: "accept" | "reject"
-): Promise<void> {
+/**
+ * Optimistic resolution: the card moves at once to the processed group in a
+ * "confirming" state, and the mediator call runs in a serial background queue.
+ * The card only reaches its final state, and the summary, CTAs and feedback
+ * only change, after Word certifies the resolution; otherwise the card returns
+ * to its previous group with its actions and a note.
+ */
+function resolveResultsPanelSuggestion(cardId: string, action: "accept" | "reject"): Promise<void> {
   const deps = context.deps;
   const card = findResultsPanelCard(cardId);
   if (!deps || !card || card.isFailed || card.isResolving || card.hideActions) {
-    return;
+    return Promise.resolve();
   }
+
+  const previousGroup = card.cardGroup;
+  const feedbackComment = getFeedbackComment(cardId);
+  const cardsAtClick = useResultsPanelStore.getState().cards;
+  const followerId = cardsAtClick[cardsAtClick.indexOf(card) + 1]?.suggestion.id;
 
   updateResultsPanelCards((cards) =>
     cards.map((entry) =>
       entry.suggestion.id === cardId
-        ? { ...entry, isResolving: true, navigationNote: undefined }
+        ? {
+            ...entry,
+            cardGroup: "processed",
+            hideActions: true,
+            isResolving: true,
+            navigationNote: undefined,
+            resolutionNote: undefined,
+          }
         : entry
     )
   );
 
+  return enqueueResolution(() =>
+    certifyResolution(deps, card, action, feedbackComment, { previousGroup, followerId })
+  );
+}
+
+async function certifyResolution(
+  deps: NonNullable<ResultsPanelContext["deps"]>,
+  card: ResultsPanelCardState,
+  action: "accept" | "reject",
+  feedbackComment: string | undefined,
+  origin: ResolutionOrigin
+): Promise<void> {
+  const { previousGroup } = origin;
+  const cardId = card.suggestion.id;
   let result: SuggestionResolutionMediatorResult;
 
   try {
     result =
       action === "accept"
-        ? await deps.acceptSuggestion(card.suggestion, getFeedbackComment(cardId))
-        : await deps.rejectSuggestion(card.suggestion, getFeedbackComment(cardId));
+        ? await deps.acceptSuggestion(card.suggestion, feedbackComment)
+        : await deps.rejectSuggestion(card.suggestion, feedbackComment);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
     showTaskpaneStatus(message || "Error desconocido al resolver sugerencia", "error");
     updateResultsPanelCards((cards) =>
-      cards.map((entry) =>
+      returnToOrigin(cards, cardId, origin).map((entry) =>
         entry.suggestion.id === cardId
           ? {
               ...entry,
-              cardGroup: "active",
+              cardGroup: previousGroup,
               hideActions: false,
               isResolving: false,
-              resolutionNote: undefined,
+              resolutionNote: getResolutionNote("error", "error"),
               state: "error",
             }
           : entry
@@ -229,7 +281,56 @@ async function resolveResultsPanelSuggestion(
 
   setTaskpaneDisableTrackChangesCtaVisible(result.taskpaneState.showDisableTrackChangesCta);
   setTaskpaneCleanupVisible(result.taskpaneState.showCleanupSection);
+  showResolutionStatus(nextState, result);
 
+  const isTerminalProcessed =
+    nextState === "accepted" ||
+    nextState === "rejected" ||
+    nextState === "identity-lost" ||
+    nextState === "ambiguous-location" ||
+    nextState === "mixed-group" ||
+    result.status === "cc-not-found";
+
+  updateResultsPanelCards((cards) =>
+    (isTerminalProcessed ? cards : returnToOrigin(cards, cardId, origin)).map((entry) =>
+      entry.suggestion.id === cardId
+        ? {
+            ...entry,
+            cardGroup: isTerminalProcessed ? "processed" : previousGroup,
+            hideActions: isTerminalProcessed,
+            isResolving: false,
+            resolutionNote: getResolutionNote(nextState, result.status),
+            state: nextState,
+          }
+        : entry
+    )
+  );
+}
+
+/** Puts a card that Word did not confirm back where it was, before the card that followed it. */
+function returnToOrigin(
+  cards: readonly ResultsPanelCardState[],
+  cardId: string,
+  origin: ResolutionOrigin
+): ResultsPanelCardState[] {
+  const moving = cards.find((entry) => entry.suggestion.id === cardId);
+  if (!moving) {
+    return [...cards];
+  }
+  const rest = cards.filter((entry) => entry.suggestion.id !== cardId);
+  const followerIndex = rest.findIndex(
+    (entry) => entry.suggestion.id === origin.followerId && entry.cardGroup === origin.previousGroup
+  );
+  if (followerIndex < 0) {
+    return [...rest, moving];
+  }
+  return [...rest.slice(0, followerIndex), moving, ...rest.slice(followerIndex)];
+}
+
+function showResolutionStatus(
+  nextState: ResultsPanelCardState["state"],
+  result: SuggestionResolutionMediatorResult
+): void {
   if (
     nextState === "identity-lost" ||
     nextState === "ambiguous-location" ||
@@ -251,31 +352,6 @@ async function resolveResultsPanelSuggestion(
   if (nextState === "error" && result.status !== "cc-not-found") {
     showTaskpaneStatus(result.error ?? "Error desconocido al resolver sugerencia", "error");
   }
-
-  updateResultsPanelCards((cards) =>
-    cards.map((entry) => {
-      if (entry.suggestion.id !== cardId) {
-        return entry;
-      }
-
-      const isTerminalProcessed =
-        nextState === "accepted" ||
-        nextState === "rejected" ||
-        nextState === "identity-lost" ||
-        nextState === "ambiguous-location" ||
-        nextState === "mixed-group" ||
-        result.status === "cc-not-found";
-
-      return {
-        ...entry,
-        cardGroup: isTerminalProcessed ? "processed" : entry.cardGroup,
-        hideActions: isTerminalProcessed,
-        isResolving: false,
-        resolutionNote: getResolutionNote(nextState, result.status),
-        state: nextState,
-      };
-    })
-  );
 }
 
 function getFeedbackComment(cardId: string): string | undefined {
