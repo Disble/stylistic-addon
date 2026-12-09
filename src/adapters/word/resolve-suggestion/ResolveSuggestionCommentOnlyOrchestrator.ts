@@ -6,19 +6,17 @@ import type { ResolveSuggestionOutcome } from "./ResolutionContext";
 import type { ResolutionObservabilityReporter } from "./ResolutionObservabilityAdapter";
 import type { ResolveSuggestionResultFactory } from "./ResolveSuggestionResultFactory";
 import type { SuggestionLocator } from "./SuggestionLocator";
-import type { SuggestionResolutionCleanup } from "./SuggestionResolutionCleanup";
 
 /**
  * Orchestrates the dedicated comment-only resolution branch.
  *
  * This workflow intentionally stays outside the tracked-change path: locate the
- * canonical comment-only anchor, delete the colocated Stylistic comment when
- * present, delete the anchor CC, and return one stable adapter result.
+ * canonical comment-only anchor and its colocated Stylistic comment, then let the
+ * resolver delete the anchor CC, preview cleanup and delete the comment last.
  */
 export class ResolveSuggestionCommentOnlyOrchestrator {
   constructor(
     private readonly locator: SuggestionLocator,
-    private readonly cleanup: SuggestionResolutionCleanup,
     private readonly resolver: CommentOnlySuggestionResolver,
     private readonly resultFactory: ResolveSuggestionResultFactory,
     private readonly stateInspector: DocumentReviewStateInspector,
@@ -61,14 +59,10 @@ export class ResolveSuggestionCommentOnlyOrchestrator {
     }
 
     const colocatedComment = await this.locator.findColocatedStylisticComment(context, selectedCc);
-    const commentDeleted = await this.cleanup.deleteLocatedStylisticComment(
-      context,
-      colocatedComment
-    );
     const result = await this.resolver.resolve({
       context,
       cc: selectedCc,
-      commentDeleted,
+      colocatedComment,
       pendingBefore,
     });
 
@@ -88,6 +82,7 @@ export class ResolveSuggestionCommentOnlyOrchestrator {
       pendingAfter: result.pendingAfter,
       error: result.error,
       executionReport: result.executionReport,
+      ...(result.cleanupPreview ? { cleanupPreview: result.cleanupPreview } : {}),
     };
   }
 }

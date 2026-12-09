@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   cleanupResolvedComments,
+  computeCleanupPreview,
   getCleanupPreview,
   isOverlappingRelation,
 } from "../CommentCleanup";
@@ -15,6 +16,7 @@ type CleanupRange = {
 type CleanupComment = {
   authorName: string;
   content?: string;
+  id?: string;
   delete: ReturnType<typeof vi.fn>;
   getRange: ReturnType<typeof vi.fn>;
 };
@@ -25,7 +27,12 @@ type CleanupContentControl = {
 };
 
 /** Creates a fake cleanup comment with optional range/content overrides. */
-function makeComment(authorName: string, range?: CleanupRange, content?: string): CleanupComment {
+function makeComment(
+  authorName: string,
+  range?: CleanupRange,
+  content?: string,
+  id?: string
+): CleanupComment {
   const actualRange =
     range ??
     ({
@@ -35,6 +42,7 @@ function makeComment(authorName: string, range?: CleanupRange, content?: string)
   return {
     authorName,
     content,
+    id,
     delete: vi.fn(),
     getRange: vi.fn(() => actualRange),
   };
@@ -254,5 +262,59 @@ describe("CommentCleanup", () => {
     expect(isOverlappingRelation("OverlapsBefore")).toBe(true);
     expect(isOverlappingRelation("OverlapsAfter")).toBe(true);
     expect(isOverlappingRelation("AdjacentBefore")).toBe(false);
+  });
+
+  it("computes the preview on a given context without opening a new Word.run", async () => {
+    const stylistic = makeComment("Usuario de prueba", undefined, "[Claridad]\nMas claro");
+    const { context } = installWordCleanupContext({
+      comments: [stylistic],
+      contentControls: [],
+    });
+
+    await expect(computeCleanupPreview(context as unknown as Word.RequestContext)).resolves.toEqual(
+      { deletable: 1, kept: 0 }
+    );
+
+    expect((globalThis as any).Word.run).not.toHaveBeenCalled();
+  });
+
+  it("excludes the comment about to be deleted from the preview by id", async () => {
+    const aboutToBeDeleted = makeComment(
+      "Usuario de prueba",
+      undefined,
+      "[Claridad]\nMas claro",
+      "comment-target"
+    );
+    const foreign = makeComment("Reviewer", undefined, "otro", "comment-foreign");
+    const { context, commentsCollection } = installWordCleanupContext({
+      comments: [aboutToBeDeleted, foreign],
+      contentControls: [],
+    });
+
+    await expect(getCleanupPreview()).resolves.toEqual({ deletable: 1, kept: 0 });
+    await expect(
+      computeCleanupPreview(context as unknown as Word.RequestContext, {
+        excludeCommentId: "comment-target",
+      })
+    ).resolves.toEqual({ deletable: 0, kept: 0 });
+
+    expect(commentsCollection.load).toHaveBeenCalledWith({
+      select: "authorName,content,id",
+    });
+  });
+
+  it("keeps counting other Stylistic orphans when excluding one comment", async () => {
+    const target = makeComment("Usuario de prueba", undefined, "[A]\nx", "comment-target");
+    const otherOrphan = makeComment("Usuario de prueba", undefined, "[B]\ny", "comment-other");
+    const { context } = installWordCleanupContext({
+      comments: [target, otherOrphan],
+      contentControls: [],
+    });
+
+    await expect(
+      computeCleanupPreview(context as unknown as Word.RequestContext, {
+        excludeCommentId: "comment-target",
+      })
+    ).resolves.toEqual({ deletable: 1, kept: 0 });
   });
 });

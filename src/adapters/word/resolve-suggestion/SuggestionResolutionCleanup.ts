@@ -2,7 +2,9 @@ import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,
 } from "../../../infrastructure/config";
+import type { CleanupPreview } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
 import { stringifyUnknownError } from "../../../infrastructure/errors/UnknownError.helpers";
+import { computeCleanupPreview } from "../cleanup/CommentCleanup";
 import type { ColocatedCommentContext } from "./ResolutionContext";
 import type { ResolvedTrackChangeMetadataCleanupResult } from "./SuggestionResolutionCleanup.types";
 
@@ -69,6 +71,27 @@ export class SuggestionResolutionCleanup {
       `🧹 [SuggestionResolutionCleanup] action=${this.action} suggestionId="${this.suggestionId}" comment=delete-done`
     );
     return true;
+  }
+
+  /**
+   * Computes the cleanup preview in the caller's request context, leaving out
+   * the located Stylistic comment that resolution deletes as its last host
+   * operation. Best-effort: a host failure returns `undefined` so the caller can
+   * fall back to a separate preview after resolution, as before.
+   */
+  async previewCleanupExcludingComment(
+    context: Word.RequestContext,
+    colocatedComment: ColocatedCommentContext | null
+  ): Promise<CleanupPreview | undefined> {
+    try {
+      const excludeCommentId = colocatedComment?.comment.id || undefined;
+      return await computeCleanupPreview(context, { excludeCommentId });
+    } catch (error) {
+      console.warn(
+        `🧹 [SuggestionResolutionCleanup] action=${this.action} suggestionId="${this.suggestionId}" preview=failed (${this.stringifyError(error)})`
+      );
+      return undefined;
+    }
   }
 
   /** Deletes a colocated comment after tracked changes have already been resolved. */

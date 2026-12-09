@@ -2,7 +2,9 @@
 
 import { isStylisticComment } from "../StylisticCommentBuilder";
 import { STYLISTIC_TAG_PREFIX } from "../../../infrastructure/config";
+import type { CleanupPreview } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
 import { OVERLAPPING_RELATIONS } from "./CommentCleanup.constants";
+import type { CleanupPreviewOptions } from "./CommentCleanup.types";
 
 /**
  * Comment cleanup — Range Colocation pattern for orphaned comment removal.
@@ -33,78 +35,88 @@ export function isOverlappingRelation(relation: string): boolean {
 }
 
 /**
- * Deletes Stylistic comments that are no longer colocated with an active
- * `stylistic:` Content Control.
+ * Counts Stylistic comments that a cleanup would delete or keep, running on an
+ * existing request context so callers can fold the preview into a larger host
+ * batch instead of opening a separate `Word.run`.
  *
- * @returns Counts of deleted and kept Stylistic comments.
+ * `excludeCommentId` leaves out a comment the caller is about to delete itself.
+ *
+ * @returns Counts of deletable and kept Stylistic comments.
  */
-export async function getCleanupPreview(): Promise<{
-  deletable: number;
-  kept: number;
-}> {
-  return Word.run(async (context) => {
-    // Sync 1: load collections
-    const comments = context.document.body.getComments();
-    const allCCs = context.document.contentControls;
-    comments.load({ select: "authorName,content" });
-    allCCs.load({ select: "tag" });
-    await context.sync();
+export async function computeCleanupPreview(
+  context: Word.RequestContext,
+  options: CleanupPreviewOptions = {}
+): Promise<CleanupPreview> {
+  // Sync 1: load collections
+  const comments = context.document.body.getComments();
+  const allCCs = context.document.contentControls;
+  comments.load({ select: "authorName,content,id" });
+  allCCs.load({ select: "tag" });
+  await context.sync();
 
-    const stylisticComments = comments.items.filter(isStylisticComment);
+  const stylisticComments = comments.items
+    .filter(isStylisticComment)
+    .filter((comment) => !options.excludeCommentId || comment.id !== options.excludeCommentId);
 
-    // Pre-filter: find all active Stylistic Content Controls (JS-side prefix
-    // filter — Office.js getByTag() is exact-match only, no prefix query).
-    const stylisticCCs = allCCs.items.filter((cc) =>
-      (cc.tag ?? "").startsWith(STYLISTIC_TAG_PREFIX)
+  // Pre-filter: find all active Stylistic Content Controls (JS-side prefix
+  // filter — Office.js getByTag() is exact-match only, no prefix query).
+  const stylisticCCs = allCCs.items.filter((cc) => (cc.tag ?? "").startsWith(STYLISTIC_TAG_PREFIX));
+
+  console.log(
+    `🧽 [CommentCleanup] ${stylisticComments.length} comentarios Stylistic, ` +
+      `${stylisticCCs.length} CCs Stylistic activos`
+  );
+
+  if (stylisticComments.length === 0) {
+    return { deletable: 0, kept: 0 };
+  }
+
+  // Sync 2: get ranges for comments and CCs
+  const commentRanges = stylisticComments.map((c) => c.getRange());
+  const ccRanges = stylisticCCs.map((cc) => cc.getRange());
+  await context.sync();
+
+  // Short-circuit: no active Stylistic CCs → delete all Stylistic comments
+  if (stylisticCCs.length === 0) {
+    return { deletable: stylisticComments.length, kept: 0 };
+  }
+
+  // Sync 3: build spatial comparison matrix (comments × CCs)
+  const comparisons: OfficeExtension.ClientResult<Word.LocationRelation>[][] = [];
+  for (let i = 0; i < commentRanges.length; i++) {
+    comparisons[i] = [];
+    for (let j = 0; j < ccRanges.length; j++) {
+      comparisons[i][j] = commentRanges[i].compareLocationWith(ccRanges[j]);
+    }
+  }
+  await context.sync();
+
+  // Evaluate colocation: keep comments overlapping a CC; delete orphans
+  let deletable = 0;
+  let kept = 0;
+
+  for (let i = 0; i < stylisticComments.length; i++) {
+    const hasColocatedCC = ccRanges.some((_, j) =>
+      isOverlappingRelation(comparisons[i][j].value as string)
     );
 
-    console.log(
-      `🧽 [CommentCleanup] ${stylisticComments.length} comentarios Stylistic, ` +
-        `${stylisticCCs.length} CCs Stylistic activos`
-    );
-
-    if (stylisticComments.length === 0) {
-      return { deletable: 0, kept: 0 };
+    if (hasColocatedCC) {
+      kept++;
+    } else {
+      deletable++;
     }
+  }
 
-    // Sync 2: get ranges for comments and CCs
-    const commentRanges = stylisticComments.map((c) => c.getRange());
-    const ccRanges = stylisticCCs.map((cc) => cc.getRange());
-    await context.sync();
+  return { deletable, kept };
+}
 
-    // Short-circuit: no active Stylistic CCs → delete all Stylistic comments
-    if (stylisticCCs.length === 0) {
-      return { deletable: stylisticComments.length, kept: 0 };
-    }
-
-    // Sync 3: build spatial comparison matrix (comments × CCs)
-    const comparisons: OfficeExtension.ClientResult<Word.LocationRelation>[][] = [];
-    for (let i = 0; i < commentRanges.length; i++) {
-      comparisons[i] = [];
-      for (let j = 0; j < ccRanges.length; j++) {
-        comparisons[i][j] = commentRanges[i].compareLocationWith(ccRanges[j]);
-      }
-    }
-    await context.sync();
-
-    // Evaluate colocation: keep comments overlapping a CC; delete orphans
-    let deletable = 0;
-    let kept = 0;
-
-    for (let i = 0; i < stylisticComments.length; i++) {
-      const hasColocatedCC = ccRanges.some((_, j) =>
-        isOverlappingRelation(comparisons[i][j].value as string)
-      );
-
-      if (hasColocatedCC) {
-        kept++;
-      } else {
-        deletable++;
-      }
-    }
-
-    return { deletable, kept };
-  });
+/**
+ * Dry-run of the cleanup in its own `Word.run`.
+ *
+ * @returns Counts of deletable and kept Stylistic comments.
+ */
+export async function getCleanupPreview(): Promise<CleanupPreview> {
+  return Word.run((context) => computeCleanupPreview(context));
 }
 
 /**

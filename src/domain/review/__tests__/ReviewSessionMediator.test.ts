@@ -103,6 +103,43 @@ describe("ReviewSessionMediator", () => {
     });
   });
 
+  it("uses the preview returned with the resolution instead of querying the document again", async () => {
+    vi.mocked(documentPort.rejectSuggestion).mockResolvedValue(
+      makeActionResult({
+        status: "rejected",
+        cleanupPreview: { deletable: 2, kept: 1 },
+      })
+    );
+
+    const result = await mediator.rejectSuggestion(makeSuggestion());
+
+    expect(documentPort.getCleanupPreview).not.toHaveBeenCalled();
+    expect(result.taskpaneState.showCleanupSection).toBe(true);
+  });
+
+  it("derives the hidden cleanup section from a returned zero-deletable preview", async () => {
+    vi.mocked(documentPort.acceptSuggestion).mockResolvedValue(
+      makeActionResult({ cleanupPreview: { deletable: 0, kept: 4 } })
+    );
+
+    const result = await mediator.acceptSuggestion(makeSuggestion());
+
+    expect(documentPort.getCleanupPreview).not.toHaveBeenCalled();
+    expect(result.taskpaneState.showCleanupSection).toBe(false);
+  });
+
+  it("falls back to querying the document when the resolution carries no preview", async () => {
+    vi.mocked(documentPort.acceptSuggestion).mockResolvedValue(
+      makeActionResult({ status: "error" })
+    );
+    vi.mocked(documentPort.getCleanupPreview).mockResolvedValueOnce({ deletable: 1, kept: 0 });
+
+    const result = await mediator.acceptSuggestion(makeSuggestion());
+
+    expect(documentPort.getCleanupPreview).toHaveBeenCalledOnce();
+    expect(result.taskpaneState.showCleanupSection).toBe(true);
+  });
+
   it("does not run deferred orphan cleanup after terminal accept", async () => {
     vi.mocked(documentPort.acceptSuggestion).mockResolvedValue(
       makeActionResult({

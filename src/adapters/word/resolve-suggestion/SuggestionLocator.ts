@@ -42,7 +42,7 @@ export class SuggestionLocator {
     cc: Word.ContentControl
   ): Promise<ColocatedCommentContext | null> {
     const comments = context.document.body.getComments();
-    comments.load({ select: "authorName,content" });
+    comments.load({ select: "authorName,content,id" });
     await context.sync();
 
     const stylisticComments = comments.items.filter(isStylisticComment);

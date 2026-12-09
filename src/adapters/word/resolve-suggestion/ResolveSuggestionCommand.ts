@@ -49,7 +49,8 @@ export class ResolveSuggestionCommand {
     const commentOnlyResolver = new CommentOnlySuggestionResolver(
       suggestion.id,
       this.resultFactory,
-      this.stateInspector
+      this.stateInspector,
+      cleanup
     );
     const observer = new SuggestionResolutionObserver(suggestion, locator, textLocator);
     this.observabilityReporter = new ResolutionObservabilityReporter(
@@ -59,7 +60,6 @@ export class ResolveSuggestionCommand {
     );
     this.commentOnlyOrchestrator = new ResolveSuggestionCommentOnlyOrchestrator(
       locator,
-      cleanup,
       commentOnlyResolver,
       this.resultFactory,
       this.stateInspector,
@@ -90,7 +90,8 @@ export class ResolveSuggestionCommand {
           outcome.pendingBefore,
           outcome.pendingAfter,
           outcome.error,
-          outcome.executionReport
+          outcome.executionReport,
+          outcome.cleanupPreview
         );
       });
     } catch (error) {

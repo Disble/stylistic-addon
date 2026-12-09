@@ -332,3 +332,55 @@ describe("SuggestionResolutionCleanup soft-success contract", () => {
     ]);
   });
 });
+
+describe("SuggestionResolutionCleanup preview", () => {
+  it("returns undefined when the host preview fails so callers can fall back", async () => {
+    const cleanup = new SuggestionResolutionCleanup("s-prev", "accept");
+    const context = {
+      document: {
+        body: {
+          getComments: vi.fn(() => {
+            throw new Error("host boom");
+          }),
+        },
+        contentControls: { load: vi.fn(), items: [] },
+      },
+      sync: vi.fn(async () => undefined),
+    } as unknown as Word.RequestContext;
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await expect(
+      cleanup.previewCleanupExcludingComment(context, makeColocatedComment())
+    ).resolves.toBeUndefined();
+  });
+
+  it("excludes the located comment id from the preview", async () => {
+    const cleanup = new SuggestionResolutionCleanup("s-prev", "accept");
+    const target = {
+      id: "comment-target",
+      authorName: "Usuario de prueba",
+      content: "[Claridad]\nMas claro",
+      getRange: vi.fn(() => ({ compareLocationWith: vi.fn() })),
+    };
+    const context = {
+      document: {
+        body: { getComments: vi.fn(() => ({ items: [target], load: vi.fn() })) },
+        contentControls: { load: vi.fn(), items: [] },
+      },
+      sync: vi.fn(async () => undefined),
+    } as unknown as Word.RequestContext;
+    const colocated = {
+      comment: { id: "comment-target" } as unknown as Word.Comment,
+      range: {} as Word.Range,
+    };
+
+    await expect(cleanup.previewCleanupExcludingComment(context, colocated)).resolves.toEqual({
+      deletable: 0,
+      kept: 0,
+    });
+    await expect(cleanup.previewCleanupExcludingComment(context, null)).resolves.toEqual({
+      deletable: 1,
+      kept: 0,
+    });
+  });
+});

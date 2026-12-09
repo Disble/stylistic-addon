@@ -62,4 +62,31 @@ describe("ResolveSuggestionResultFactory", () => {
     });
     expect(deriveDocumentState).toHaveBeenCalledWith(pendingAfter);
   });
+
+  it("carries the cleanup preview into the resolution result only when provided", () => {
+    const pending = {
+      pendingStylisticArtifacts: 0,
+      hasPendingStylisticArtifacts: false,
+      trackChangesActive: true,
+    };
+    const factory = new ResolveSuggestionResultFactory("accept", {
+      deriveDocumentState: vi.fn((): DocumentReviewUiState => "idle"),
+      inspect: vi.fn(),
+    });
+
+    const withPreview = factory.buildResolutionResult(
+      "accepted",
+      1,
+      true,
+      pending,
+      pending,
+      undefined,
+      undefined,
+      { deletable: 0, kept: 2 }
+    );
+    const withoutPreview = factory.buildResolutionResult("accepted", 1, true, pending, pending);
+
+    expect(withPreview.cleanupPreview).toEqual({ deletable: 0, kept: 2 });
+    expect("cleanupPreview" in withoutPreview).toBe(false);
+  });
 });

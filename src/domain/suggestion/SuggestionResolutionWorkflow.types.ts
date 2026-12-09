@@ -98,6 +98,14 @@ export interface ResolutionObservabilitySnapshot {
   heuristicDiagnostics?: Record<string, unknown>;
 }
 
+/** Dry-run summary of the Stylistic comments a cleanup would delete or keep. */
+export interface CleanupPreview {
+  /** Stylistic comments no longer colocated with an active Stylistic content control. */
+  deletable: number;
+  /** Stylistic comments still colocated with an active Stylistic content control. */
+  kept: number;
+}
+
 /** Result returned by document-port accept/reject operations. */
 export interface SuggestionActionResult {
   /** Final resolution status of the operation. */
@@ -125,6 +133,12 @@ export interface SuggestionActionResult {
   errorPhase?: ResolutionPhase;
   /** Execution summary emitted by tracked-change resolution, when available. */
   executionReport?: ResolutionExecutionReport;
+  /**
+   * Cleanup preview computed in the same host request as the resolution, after
+   * excluding the Stylistic comment that resolution deletes last. Absent when the
+   * resolution did not reach that point.
+   */
+  cleanupPreview?: CleanupPreview;
 }
 
 /** Fire-and-forget feedback dispatch semantics exposed by the resolution workflow. */

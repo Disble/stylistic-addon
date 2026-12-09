@@ -1,6 +1,7 @@
 import { DocumentReviewStateMachine } from "../../../domain/review/DocumentReviewStateMachine";
 import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine.types";
 import type {
+  CleanupPreview,
   ResolutionExecutionReport,
   ResolutionPhase,
   SuggestionActionResult,
@@ -32,7 +33,8 @@ export class ResolveSuggestionResultFactory {
     pendingBefore: DocumentReviewState,
     pendingAfter: DocumentReviewState,
     error?: string,
-    executionReport?: ResolutionExecutionReport
+    executionReport?: ResolutionExecutionReport,
+    cleanupPreview?: CleanupPreview
   ): SuggestionActionResult {
     const transition = DocumentReviewStateMachine.evaluateTransition(pendingBefore, pendingAfter);
 
@@ -44,6 +46,7 @@ export class ResolveSuggestionResultFactory {
       documentState: transition.to,
       ...(error ? { error } : {}),
       ...(executionReport ? { executionReport } : {}),
+      ...(cleanupPreview ? { cleanupPreview } : {}),
     };
   }
 

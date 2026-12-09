@@ -4,6 +4,7 @@ import type {
   SuggestionObservationStatus,
 } from "../../../domain/suggestion/Suggestion.types";
 import type {
+  CleanupPreview,
   ResolutionExecutionReport,
   SuggestionActionResult,
 } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
@@ -20,6 +21,7 @@ export type ResolveSuggestionOutcome = {
   pendingAfter: DocumentReviewState;
   executionReport?: ResolutionExecutionReport;
   error?: string;
+  cleanupPreview?: CleanupPreview;
 };
 
 /** Terminal success states produced by resolution workflows. */
@@ -107,6 +109,6 @@ export type LocatedSuggestionArtifacts = {
 export type CommentOnlyResolutionRequest = {
   context: Word.RequestContext;
   cc: Word.ContentControl;
-  commentDeleted: boolean;
+  colocatedComment: ColocatedCommentContext | null;
   pendingBefore: DocumentReviewState;
 };

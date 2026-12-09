@@ -92,7 +92,10 @@ export class ReviewSessionMediator {
 
     this.documentReviewStateMachine.syncFromDocument(workflowResult.pendingAfter);
 
-    const cleanup = await this.documentPort.getCleanupPreview();
+    // The resolution carries the preview computed before its last host operation,
+    // so the taskpane does not trigger another host read. Results that never got
+    // there (errors, observation failures) fall back to a separate query.
+    const cleanup = workflowResult.cleanupPreview ?? (await this.documentPort.getCleanupPreview());
 
     return {
       ...workflowResult,
