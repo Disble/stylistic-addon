@@ -15,10 +15,12 @@
  *      range because Word can expose an empty mutation range,
  *    - formatting: decode backend markdown and mutate `range.font` instead of
  *      inserting literal asterisks.
- * 4. Inserts a comment on the subtype-specific annotation range with category +
- *    justification.
- * 5. Wraps that annotation range in a ContentControl tagged
+ * 4. Wraps the subtype-specific annotation range in a ContentControl tagged
  *    `stylistic:{type}:{id}`.
+ * 5. Does NOT insert the comment: Word lays comments out in the background and
+ *    stalls the next host read, so the result carries a `pendingComment`
+ *    (category + justification content and that content-control tag) that the
+ *    batch inserts once, after every suggestion has been mutated.
  *
  * Each suggestion runs in its own `Word.run` context (per-suggestion isolation)
  * to avoid stale ranges after insertions shift document positions.
@@ -30,7 +32,6 @@
  * @module ApplySuggestionCommand
  */
 
-import type { CommandResult } from "../../domain/DocumentApplication.types";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import { applySuggestionObservability } from "../observability/ConsoleApplySuggestionObservabilityAdapter";
 import { ApplySuggestionAnchorResolver } from "./apply-suggestion/ApplySuggestionAnchorResolver";
@@ -41,7 +42,11 @@ import { ApplySuggestionReplaceRangeResolver } from "./apply-suggestion/ApplySug
 import type { TrackChangeSubtypeResolution } from "./apply-suggestion/TrackChangeSubtypeResolver.types";
 import { TrackChangeSubtypeResolver } from "./apply-suggestion/TrackChangeSubtypeResolver";
 import { buildStylisticCommentContent } from "./StylisticCommentBuilder";
-import type { ApplySuggestionCommandOptions } from "./ApplySuggestionCommand.types";
+import type {
+  ApplySuggestionCommandOptions,
+  ApplySuggestionCommandResult,
+  PendingStylisticComment,
+} from "./ApplySuggestionCommand.types";
 import type { TextLocator } from "./WordTextLocatorContext.types";
 
 /**
@@ -94,7 +99,7 @@ export class ApplySuggestionCommand {
    * Returns `{ success: false }` for recoverable application failures such as
    * missing anchor text, missing search matches, or Office insertion errors.
    */
-  async execute(): Promise<CommandResult> {
+  async execute(): Promise<ApplySuggestionCommandResult> {
     console.log(
       `🔍 [ApplySuggestionCommand] "${this.id}": "${this.suggestion.anchor.substring(0, 40)}" → "${(this.suggestion.suggestedText ?? "").substring(0, 40)}"`
     );
@@ -206,10 +211,6 @@ export class ApplySuggestionCommand {
           };
         }
 
-        annotationRange.insertComment(
-          buildStylisticCommentContent(this.suggestion.category, this.suggestion.justification)
-        );
-
         const cc = annotationRange.insertContentControl();
         cc.tag = this.identityBuilder.buildSuggestionTag(this.suggestion);
         cc.title = this.identityBuilder.buildContentControlTitle(this.suggestion);
@@ -220,7 +221,12 @@ export class ApplySuggestionCommand {
         console.log(`✅ [ApplySuggestionCommand] "${this.id}": insertado exitosamente`);
 
         if (subtypeResolution.subtype === "formatting") {
-          return { success: true, commandId: this.id, mutationPatch: undefined };
+          return {
+            success: true,
+            commandId: this.id,
+            mutationPatch: undefined,
+            pendingComment: this.buildPendingComment(),
+          };
         }
 
         const mutationPatch = this.mutationPatchBuilder.buildApplyMutationPatch(
@@ -233,6 +239,7 @@ export class ApplySuggestionCommand {
           success: true,
           commandId: this.id,
           mutationPatch,
+          pendingComment: this.buildPendingComment(),
         };
       });
     } catch (error) {
@@ -251,7 +258,7 @@ export class ApplySuggestionCommand {
    * The search + fallback logic mirrors the track-change path so both paths
    * share the same whitespace-insensitive anchor resolution behaviour.
    */
-  private async executeCommentOnly(): Promise<CommandResult> {
+  private async executeCommentOnly(): Promise<ApplySuggestionCommandResult> {
     try {
       return await Word.run(async (context) => {
         const body = context.document.body;
@@ -301,10 +308,6 @@ export class ApplySuggestionCommand {
 
         console.log(`📄 [ApplySuggestionCommand] "${this.id}": insertando comment-only nativo`);
 
-        range.insertComment(
-          buildStylisticCommentContent(this.suggestion.category, this.suggestion.justification)
-        );
-
         const cc = range.insertContentControl();
         cc.tag = this.identityBuilder.buildSuggestionTag(this.suggestion);
         cc.title = this.identityBuilder.buildContentControlTitle(this.suggestion);
@@ -316,13 +319,29 @@ export class ApplySuggestionCommand {
           `✅ [ApplySuggestionCommand] "${this.id}": comment-only insertado exitosamente`
         );
 
-        return { success: true, commandId: this.id };
+        return {
+          success: true,
+          commandId: this.id,
+          pendingComment: this.buildPendingComment(),
+        };
       });
     } catch (error) {
       const message = this.mutationPatchBuilder.stringifyUnknownError(error);
       console.warn(`⚠️ [ApplySuggestionCommand] "${this.id}": ${message}`);
       return { success: false, commandId: this.id, error: message };
     }
+  }
+
+  /** The comment the batch inserts later on the content control created here. */
+  private buildPendingComment(): PendingStylisticComment {
+    return {
+      suggestionId: this.id,
+      tag: this.identityBuilder.buildSuggestionTag(this.suggestion),
+      content: buildStylisticCommentContent(
+        this.suggestion.category,
+        this.suggestion.justification
+      ),
+    };
   }
 
   /**

@@ -30,9 +30,20 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       textLocator
     ).execute();
 
-    expect(result).toMatchObject({ success: true, commandId: "s1" });
-    expect(env.anchorRange.insertComment).toHaveBeenCalledWith("[Estilo]\nMejora la claridad");
+    expect(result).toMatchObject({
+      success: true,
+      commandId: "s1",
+      pendingComment: {
+        suggestionId: "s1",
+        tag: "stylistic:comment-only:s1",
+        content: "[Estilo]\nMejora la claridad",
+      },
+    });
+    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
     expect(env.anchorRange.insertContentControl).toHaveBeenCalledOnce();
+    expect(env.anchorRange.insertContentControl.mock.results[0]?.value.tag).toBe(
+      "stylistic:comment-only:s1"
+    );
   });
 
   it("comments an anchor inside a template content control whose tag is null", async () => {
@@ -45,9 +56,20 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       textLocator
     ).execute();
 
-    expect(result).toMatchObject({ success: true, commandId: "s1" });
-    expect(env.anchorRange.insertComment).toHaveBeenCalledWith("[Estilo]\nMejora la claridad");
+    expect(result).toMatchObject({
+      success: true,
+      commandId: "s1",
+      pendingComment: {
+        suggestionId: "s1",
+        tag: "stylistic:comment-only:s1",
+        content: "[Estilo]\nMejora la claridad",
+      },
+    });
+    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
     expect(env.anchorRange.insertContentControl).toHaveBeenCalledOnce();
+    expect(env.anchorRange.insertContentControl.mock.results[0]?.value.tag).toBe(
+      "stylistic:comment-only:s1"
+    );
   });
 
   it("aborts before mutation when an existing stylistic content control covers the anchor", async () => {
@@ -274,6 +296,11 @@ describe("ApplySuggestionCommand content-control recovery", () => {
     expect(result).toEqual({
       success: true,
       commandId: "replace-patch-1",
+      pendingComment: {
+        suggestionId: "replace-patch-1",
+        tag: "stylistic:track-change:replace-patch-1",
+        content: "[Estilo]\nMejora la claridad",
+      },
       mutationPatch: {
         suggestionId: "replace-patch-1",
         snapshotVersion: 1,
@@ -324,10 +351,16 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       textLocator
     ).execute();
 
-    expect(result).toMatchObject({ success: true, commandId: "replace-rerange-1" });
-    expect(isolatedInsertedRange.insertComment).toHaveBeenCalledWith(
-      "[Estilo]\nMejora la claridad"
-    );
+    expect(result).toMatchObject({
+      success: true,
+      commandId: "replace-rerange-1",
+      pendingComment: {
+        suggestionId: "replace-rerange-1",
+        tag: "stylistic:track-change:replace-rerange-1",
+        content: "[Estilo]\nMejora la claridad",
+      },
+    });
+    expect(isolatedInsertedRange.insertComment).not.toHaveBeenCalled();
     expect(isolatedInsertedRange.insertContentControl).toHaveBeenCalledOnce();
   });
 
@@ -359,12 +392,44 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       },
     });
     expect(env.anchorRange.insertText).toHaveBeenCalledWith("", "Replace");
-    expect(env.operationalWrapperRange.insertComment).toHaveBeenCalledWith(
-      "[Estilo]\nMejora la claridad"
-    );
+    expect(result.pendingComment).toEqual({
+      suggestionId: "delete-only-1",
+      tag: "stylistic:track-change:delete-only-1",
+      content: "[Estilo]\nMejora la claridad",
+    });
+    expect(env.operationalWrapperRange.insertComment).not.toHaveBeenCalled();
     expect(env.operationalWrapperRange.insertContentControl).toHaveBeenCalledOnce();
     expect(env.insertedRange.insertComment).not.toHaveBeenCalled();
     expect(env.insertedRange.insertContentControl).not.toHaveBeenCalled();
+  });
+
+  it("keeps the previous artifacts for a replace: same content-control tag, title and annotated range, no comment yet", async () => {
+    const env = installWordContext();
+    const suggestion = makeSuggestion({ id: "replace-keep-1", type: "track-change" });
+
+    const result = await new ApplySuggestionCommand(suggestion, textLocator).execute();
+
+    expect(result.pendingComment?.tag).toBe("stylistic:track-change:replace-keep-1");
+    expect(env.insertedRange.insertContentControl).toHaveBeenCalledOnce();
+    expect(env.cc.tag).toBe(result.pendingComment?.tag);
+    expect(env.cc.title).toBe("texto original");
+    expect(env.cc.appearance).toBe("Hidden");
+    expect(env.cc.cannotDelete).toBe(false);
+    expect(env.insertedRange.insertComment).not.toHaveBeenCalled();
+    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
+    expect(env.operationalWrapperRange.insertComment).not.toHaveBeenCalled();
+  });
+
+  it("returns no pending comment when the anchor is not found", async () => {
+    installWordContext({ contextSearchSequence: [[]], anchorSearchSequence: [[]] });
+
+    const result = await new ApplySuggestionCommand(
+      makeSuggestion({ id: "missing-1" }),
+      textLocator
+    ).execute();
+
+    expect(result.success).toBe(false);
+    expect(result.pendingComment).toBeUndefined();
   });
 
   it("applies markdown typography as native formatting without inserting literal asterisks", async () => {
@@ -381,11 +446,19 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       textLocator
     ).execute();
 
-    expect(result).toEqual({ success: true, commandId: "format-italic-1" });
+    expect(result).toEqual({
+      success: true,
+      commandId: "format-italic-1",
+      pendingComment: {
+        suggestionId: "format-italic-1",
+        tag: "stylistic:track-change:format-italic-1",
+        content: "[Estilo]\nMejora la claridad",
+      },
+    });
     expect(env.anchorRange.font.italic).toBe(true);
     expect(env.anchorRange.font.bold).toBe(false);
     expect(env.anchorRange.insertText).not.toHaveBeenCalled();
-    expect(env.anchorRange.insertComment).toHaveBeenCalledWith("[Estilo]\nMejora la claridad");
+    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
     expect(env.anchorRange.insertContentControl).toHaveBeenCalledTimes(2);
   });
 
@@ -431,7 +504,7 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       textLocator
     ).execute();
 
-    expect(result).toEqual({ success: true, commandId: "comment-1" });
+    expect(result).toMatchObject({ success: true, commandId: "comment-1" });
     expect(env.cc.title).toBe("texto original");
   });
 });

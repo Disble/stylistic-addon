@@ -32,6 +32,97 @@ describe("BatchApplyOrchestrator", () => {
     });
   });
 
+  it("inserts all pending comments once, after the loop and before the final review-state read", async () => {
+    const events: string[] = [];
+    const insertAll = vi.fn(async (comments: Array<{ suggestionId: string }>) => {
+      events.push(`insert:${comments.map((comment) => comment.suggestionId).join(",")}`);
+    });
+    const getDocumentReviewState = vi.fn(async () => {
+      events.push("review-state");
+      return {
+        pendingStylisticArtifacts: 0,
+        hasPendingStylisticArtifacts: false,
+        trackChangesActive: true,
+      };
+    });
+    hoistedCommandMocks.execute.mockImplementation(async (suggestion) => {
+      events.push(`apply:${suggestion.id}`);
+      return {
+        success: true,
+        commandId: suggestion.id,
+        pendingComment: { suggestionId: suggestion.id, tag: `t:${suggestion.id}`, content: "c" },
+      } as CommandResult;
+    });
+    const orchestrator = makeOrchestrator({
+      getDocumentReviewState,
+      pendingCommentInserter: { insertAll },
+    });
+
+    const result = await orchestrator.run([
+      makeSuggestion("s-early", 20, 30),
+      makeSuggestion("s-late", 120, 130),
+    ]);
+
+    expect(insertAll).toHaveBeenCalledOnce();
+    expect(events).toEqual([
+      "apply:s-late",
+      "apply:s-early",
+      "insert:s-late,s-early",
+      "review-state",
+    ]);
+    expect(result.successCount).toBe(2);
+  });
+
+  it("collects no pending comment for failed or not-found suggestions", async () => {
+    const insertAll = vi.fn().mockResolvedValue(undefined);
+    hoistedCommandMocks.execute
+      .mockResolvedValueOnce({
+        success: false,
+        commandId: "s-late",
+        error: "Texto original no encontrado",
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        commandId: "s-early",
+        pendingComment: { suggestionId: "s-early", tag: "t", content: "c" },
+      } as CommandResult);
+    const orchestrator = makeOrchestrator({ pendingCommentInserter: { insertAll } });
+
+    const result = await orchestrator.run([
+      makeSuggestion("s-early", 20, 30),
+      makeSuggestion("s-late", 120, 130),
+    ]);
+
+    expect(insertAll).toHaveBeenCalledWith([{ suggestionId: "s-early", tag: "t", content: "c" }]);
+    expect(result.failedSuggestions).toHaveLength(1);
+  });
+
+  it("skips comment insertion when nothing was applied", async () => {
+    const insertAll = vi.fn().mockResolvedValue(undefined);
+    hoistedCommandMocks.execute.mockResolvedValue({ success: false, commandId: "x", error: "no" });
+    const orchestrator = makeOrchestrator({ pendingCommentInserter: { insertAll } });
+
+    await orchestrator.run([makeSuggestion("s-1", 20, 30)]);
+
+    expect(insertAll).not.toHaveBeenCalled();
+  });
+
+  it("never turns a successful apply into a failure when comment insertion throws", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const insertAll = vi.fn().mockRejectedValue(new Error("layout exploded"));
+    hoistedCommandMocks.execute.mockResolvedValue({
+      success: true,
+      commandId: "s-1",
+      pendingComment: { suggestionId: "s-1", tag: "t", content: "c" },
+    } as CommandResult);
+    const orchestrator = makeOrchestrator({ pendingCommentInserter: { insertAll } });
+
+    const result = await orchestrator.run([makeSuggestion("s-1", 20, 30)]);
+
+    expect(result.successCount).toBe(1);
+    expect(result.failedSuggestions).toEqual([]);
+  });
+
   it("orders snapshot-comparable suggestions from later to earlier positions", async () => {
     const orchestrator = makeOrchestrator();
     const early = makeSuggestion("s-early", 20, 30);
@@ -339,6 +430,7 @@ function makeOrchestrator(
       patch: NonNullable<CommandResult["mutationPatch"]>
     ) => Promise<Suggestion["positionHint"] | undefined>;
     readDocumentText: () => Promise<string>;
+    pendingCommentInserter: { insertAll: (comments: never[]) => Promise<void> };
   }> = {}
 ): BatchApplyOrchestrator {
   return new BatchApplyOrchestrator({
@@ -349,7 +441,8 @@ function makeOrchestrator(
       trackChangesActive: true,
     }),
     deriveDocumentState: vi.fn().mockReturnValue("idle"),
-    ...overrides,
+    pendingCommentInserter: { insertAll: vi.fn().mockResolvedValue(undefined) },
+    ...(overrides as object),
   });
 }
 
