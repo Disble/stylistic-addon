@@ -137,3 +137,4 @@ Route evidence: T1 (resolve path) and T3 (apply path) are independent units with
     - the copy then held 20 Stylistic comments and 40 CCs in the selection, so every comment was inserted and the accepted one's was removed.
     - The analysis-to-cards time was 119 s, mostly backend. There was no A/B against main in this run, so the saving on the ~10 s comment tail is not measured here.
   - Cleanup: Quit(0), dev hub stopped, installed hub restarted, original hash unchanged (00c01ac07fe219bc), scratch deleted.
+  - RDD assess for 82ce29c..5d4d038: risk medium, review_due false (under_budget). Its Risk line names item 4 (the queue), and escalating that needs the user's consent for START, so native review of T5 is pending the user. The independent verifier already ran (L25).
