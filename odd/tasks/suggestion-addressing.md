@@ -135,18 +135,55 @@ What M1 decides:
 
 Not measured by M1 (needs Word, M2): which search attempt resolves a locate in Word (rows 1, 2, 4), how often the locator widens to the paragraph (row 5), wrapper reuse and older-artifact branches (rows 9, 11), which replace-range candidate wins (row 10), the guard (row 12), navigation fallback (row 17), and H1 to H6.
 
-### M2. Replay in Word (prepared, not run)
+### M2. Replay in Word (2026-12-10)
 
-Question: in Word, which branch places each suggestion (rows 1, 2, 4, 5, 8, 9, 10, 11), and does replaying the corpus reproduce the 17 reported failures?
+Question: in Word, which branch places each suggestion, and does replaying the corpus reproduce the reported failures?
 
 Method:
 
-- The lab probe `replay` (`reject-word-testing/src/taskpane/replayProbe.ts`) takes the same corpus as M1 (`addressingCorpus.mjs <dir> --export`). For each analysis it replaces the body of a scratch document with the text that was sent and applies the suggestions through `WordAdapter.applySuggestions`, the add-in's real path. No copy of the manuscript is opened, and no model is called.
-- Nothing in the add-in changes for it. The probe wraps the default text locator at runtime to record every Word search (exact or relaxed, query length, match count, scan) and reads the branches the apply path already logs to the console.
-- One line per suggestion: applied or failed with its reason, the searches behind it, the branches taken, and the time.
-- Limits: the scratch document has the analysed text only, with no formatting, fields, earlier tracked changes or comments, and it is small, so times say nothing about the real manuscript. Comments are not inserted. The guard (row 12) and navigation (row 17) are other flows and stay unmeasured.
+- The lab probe `replay` (`reject-word-testing/src/taskpane/replayProbe.ts`) takes the same corpus as M1 (`addressingCorpus.mjs <dir> --export`). For each analysis it replaces the body of a scratch document with the text that was sent and applies the suggestions through `WordAdapter.applySuggestions`, the add-in's real path. No copy of the manuscript is opened and no model is called. The probe refuses to run in any document that is not the lab's sideload file or empty.
+- Nothing in the add-in changes for it. The probe wraps the default text locator at runtime to record every Word search and reads the branches the apply path already logs to the console.
+- Limits: the scratch document has the analysed text only, with no formatting, fields, earlier tracked changes, comments or earlier Stylistic artifacts, and it is small. So times say nothing about the real manuscript, and branches that depend on earlier artifacts (rows 9 reuse, 11) cannot fire. Comments are not inserted. The guard (row 12) and navigation (row 17) are other flows.
 
-The same replay is the differential test for later stages: run it before and after a change, and every suggestion must land as before or be reclassified on purpose.
+Run: 384 suggestions in 82 s, 1,197 Word searches (3.1 per suggestion). 367 applied, 17 failed.
+
+Does the replay match reality? 15 of the 17 reported failures fail again, with the same message. The 2 that do not are the ones that depended on the document's state ("Anchor cubierto por un Content Control existente", `GeneralException`). 2 suggestions fail in the replay and applied in reality; both are drift shapes (one across the context's edge, one over the pending anchor). So the replay is a faithful stand-in for the drift failures and blind to state the scratch document does not have.
+
+How each context was found, against M1's prediction:
+
+| M1: earlier anchor in the context | Exact search | Context rebase | Scan | Not found |
+|---|---|---|---|---|
+| none (321) | 318 | | 3 (1 then failed) | |
+| fully inside (42) | 7 | 35 | | |
+| across the context's edge (13) | 3 | | | 10 |
+| over the pending anchor (5) | | | | 5 |
+| multi-paragraph context (1) | | | | 1 |
+| repeated anchor (2) | 2 | | | |
+
+Which branches ran:
+
+| Row | Mechanism | Result |
+|---|---|---|
+| 1 | Relaxed search (`ignorePunct`, `ignoreSpace`) | issued 61 times, found nothing 61 times |
+| 2 | Whitespace-insensitive scan | entered on every miss (it loads the whole body text each time); placed 5 searches in 5 suggestions: 3 whose context or anchor holds the paragraph break and tab the read boundary adds, 1 anchor that begins and ends with a space (Word's exact search found nothing; the scan placed a 1-character range for a 3-character anchor, and the apply reported success), and the 259-character one |
+| 3 | Prefix shortening | once, for the 259-character anchor, which then failed |
+| 4 | First-alphanumeric retry | never |
+| 5 | Paragraph expansion | once (the 259-character one); retry-in-paragraph never |
+| 8 | Context rebase | tried 36 times, placed 35 (9.1% of all suggestions) |
+| 9 | In-wrapper anchor re-search | ran for all 328 tracked changes, always in a wrapper just created; reuse never happened in a clean document |
+| 10 | Replace-range resolver | first candidate (`mutationRange`) 323 of 323; the wrapper and paragraph candidates never used |
+
+Word returned more than one match for an anchor 5 times, always taking the first: the 2 repeated anchors of M1 (applied) and 3 anchors searched after their context was lost (failed).
+
+What M2 decides:
+
+- **M1's classification predicts Word.** Every suggestion with an earlier change in a refused shape that altered its text fails; every suggestion in the rebase shape applies.
+- **Row 8 serves**: 35 suggestions placed. It stays until addressing makes it unnecessary.
+- **Rows 1 and 4 did nothing** in 384 suggestions. They are the first candidates for P1.
+- **Row 2 exists for the read boundary's own characters** (and Word's 256 limit). Its one other use produced a wrong extent reported as success, which is root cause 1 in a case that "works".
+- **Row 3 only delays a failure** and leaves a wrapper behind (F4).
+- **Row 10's second and third candidates never ran**, with the caveat that the scratch document has no formatting.
+- Not answered: rows 9 (reuse), 11, 12, 16, 17 and H1 to H6. Rows 1, 4 and 10 should be confirmed on text with real formatting before deletion: the same replay can run on one of the author's own old copies in `.ignore/docxs/`, limited to analyses whose contexts are still there.
 
 ## Target design
 
@@ -251,7 +288,7 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 
 | ID | Stage | Depends on | Outcome | Status |
 |---|---|---|---|---|
-| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline; M1 done (L6), M2 prepared and waiting for a Word session (L7) |
+| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline; M1 done (L6), M2 done (L8); rows 9, 11, 12, 16, 17 unmeasured |
 | P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); other rows not authorized |
 | P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question | not authorized |
 | P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss | not authorized |
@@ -266,3 +303,4 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 - L5 (2026-12-10): Row 7 deleted. Removed `Suggestion.positionHint` and its type, the hint ordering, hint rebase, hint reseed and the Word reread behind them, and the patch fields only they read (`ApplyMutationPatch` is now the paragraph before and after). `LedgerSuggestion` and `toLedgerSuggestion` went with it: the ledger stores the suggestion as it is, and the stored format does not change. Four tests that only exercised hints were deleted and the rest rewritten on plain suggestions; one test added for the rule kept from the old path (a single suggestion does not read the document text). Production input took none of the removed branches, so apply order is unchanged: context position, or reverse order when the text cannot be read. Suite 784/784, `bun run validate` clean. Risk: none.
 - L6 (2026-12-10): M1 measured. The hub's `workflows.db` keeps the text sent with each analysis and `stylistic.db` every suggestion, so past analyses can be measured exactly, with no Word and no model call. Result in `## Measurements`: contexts match the sent text exactly in 384 of 384; pure addressing would place 99.0%; 14 of 17 reported failures are batch drift in shapes the rebase refuses; the rebase shape itself applied 30 of 30. Review assessment of b8c23ac: medium, `under_budget`, no review started.
 - L7 (2026-12-10): M2 prepared. Lab probe `replay` added in `reject-word-testing` (`src/taskpane/replayProbe.ts`, wired in `taskpane6.ts`, corpus served by a new `GET /lab-corpus` in `webpack.config.js`); the lab compiles with 51 add-in modules bundled. Corpus exported with `--export` to the session scratch folder, next to the copy of the hub databases; both hold real text and are deleted after the run. Not run: it needs a Word process on the user's desktop, which waits for the user's word. Lab changes are uncommitted in the lab repository.
+- L8 (2026-12-10): The user allowed Word processes ("Sí, dale, todos los que quieras"). Word was not running, so the lab ran in its own process: dev server with `LAB_DIR` in the session scratch folder, `office-addin-debugging start manifest.xml --no-debug`, autorun `replay` pinned to the sideload file. M2 ran in under two minutes; results in `## Measurements`. `addressingCorpus.mjs --facts` writes the per-suggestion classification (no text) to join with a replay log.

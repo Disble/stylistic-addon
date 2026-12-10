@@ -11,10 +11,12 @@
  * Usage:
  *   bun scripts/measure/addressingCorpus.mjs <dir> [addin-apply-failures.log]
  *   bun scripts/measure/addressingCorpus.mjs <dir> --export <corpus.json>
+ *   bun scripts/measure/addressingCorpus.mjs <dir> --facts <facts.json>
  *
  * `--export` writes the corpus (analysed text and suggestions) for the lab's
  * replay probe instead of measuring. That file holds real document text: keep
- * it out of the repository.
+ * it out of the repository. `--facts` writes, per suggestion id, how the corpus
+ * classifies it (no text), to join with a replay log.
  *
  * `<dir>` holds copies of the hub's `stylistic.db` and `workflows.db` (with
  * their `-wal` and `-shm` files). Copy them first; do not point it at the live
@@ -327,7 +329,7 @@ async function main() {
     return;
   }
 
-  const failures = loadFailures(logPath);
+  const failures = loadFailures(logPath === "--facts" ? undefined : logPath);
   const all = [];
   let deduplicated = 0;
 
@@ -347,6 +349,18 @@ async function main() {
         failure: failures.get(facts.id),
       });
     }
+  }
+
+  if (logPath === "--facts") {
+    const facts = all.map(({ id, drift, outcome, anchorOverlap }) => ({
+      id,
+      drift,
+      outcome,
+      anchorOverlap,
+    }));
+    writeFileSync(process.argv[4], JSON.stringify(facts), "utf8");
+    console.log(`Wrote the facts of ${facts.length} suggestions to ${process.argv[4]}`);
+    return;
   }
 
   const limit = DEFAULT_WORD_SEARCH_MAX_LENGTH;
