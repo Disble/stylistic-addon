@@ -7,6 +7,7 @@ import { DisableTrackChangesSection } from "../DisableTrackChangesSection";
 import { HeroEmptyState } from "../HeroEmptyState";
 import { ProgressPanel } from "../ProgressPanel";
 import { ResultsPanel } from "../ResultsPanel";
+import { ReviewRestoringSkeleton } from "../ReviewRestoringSkeleton";
 import { SelectionPreview, useSelectionPreview } from "../SelectionPreview";
 import { SettingsToolbar } from "../SettingsToolbar";
 import { SettingsView } from "../SettingsView";
@@ -17,7 +18,8 @@ import { useApp, useAppClasses } from "./App.hooks";
 /**
  * React shell for the taskpane.
  *
- * Picks one of four workflow surfaces based on shell state:
+ * Picks one of five workflow surfaces based on shell state:
+ * - `isRestoringReview` → `ReviewRestoringSkeleton` while the saved review is read on open
  * - `isIdle` → `HeroEmptyState` with the analyze CTA
  * - `isHeroProgress` → `AnalysisProgressHero` while analyzing and no cards exist
  * - `isHeroError` → `AnalysisErrorState` when an analysis attempt failed
@@ -43,6 +45,7 @@ export function App({
     shellState,
     viewState,
     isIdle,
+    isRestoringReview,
     isHeroError,
     isHeroProgress,
     handleOpenSettings,
@@ -77,7 +80,8 @@ export function App({
   return (
     <main id="app-body">
       <div className={classes.workflow}>
-        {isIdle && (
+        {isRestoringReview && <ReviewRestoringSkeleton />}
+        {isIdle && !isRestoringReview && (
           <HeroEmptyState>
             {analyzeSection}
             {selectionPreviewSection}

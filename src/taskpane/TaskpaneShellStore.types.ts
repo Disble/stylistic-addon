@@ -38,6 +38,8 @@ export type TaskpaneShellState = Readonly<{
   isCleanupLoading: boolean;
   isDisableTrackChangesLoading: boolean;
   isAnalyzeLoading: boolean;
+  /** Whether the review saved in the document is still being read after the pane opened. */
+  isRestoringReview: boolean;
   selectedGenero: AnalysisProfileId;
   /** Whether apply failures are reported to the hub; mirrors the stored choice. */
   reportApplyFailures: boolean;

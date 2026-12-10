@@ -133,7 +133,11 @@ surfaces are mutually exclusive at the App level:
   `AnalyzeSection` → `SelectionPreview` → `ProgressPanel` → `ResultsPanel`
   layout) once the user has triggered analysis or there are results on
   screen. The branch is owned by the `App` shell via an `isIdle` selector
-  composed from `TaskpaneShellStore` and `ResultsPanelStore`.
+  composed from `TaskpaneShellStore` and `ResultsPanelStore`. While the pane
+  opens, an idle workflow shows `ReviewRestoringSkeleton` instead of the hero
+  until the bootstrap has read the review saved in the document
+  (`isRestoringReview`, cleared after the restored cards are in place or the
+  read fails). Without it the hero flashes before the restored cards replace it.
 - **`view === "settings"`** → `SettingsView` page (back arrow, "Settings"
   title, the analysis-profile preference selector and the correction
   instructions, plus an immediate, confirmed action that clears the review

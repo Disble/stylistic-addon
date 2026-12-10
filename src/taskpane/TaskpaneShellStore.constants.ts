@@ -20,6 +20,8 @@ export const INITIAL_TASKPANE_SHELL_STATE: TaskpaneShellState = {
   isCleanupLoading: false,
   isDisableTrackChangesLoading: false,
   isAnalyzeLoading: false,
+  // The pane opens while the saved review is unread; the bootstrap clears this.
+  isRestoringReview: true,
   selectedGenero: "narrativa-literaria",
   reportApplyFailures: isApplyFailureReportingEnabled(undefined),
   progress: {

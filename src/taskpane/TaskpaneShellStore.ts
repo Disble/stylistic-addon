@@ -64,6 +64,11 @@ export function setTaskpaneReportApplyFailures(reportApplyFailures: boolean): vo
   useTaskpaneShellStore.setState({ reportApplyFailures });
 }
 
+/** Sets whether the review saved in the document is still being read. */
+export function setTaskpaneRestoringReview(isRestoringReview: boolean): void {
+  useTaskpaneShellStore.setState({ isRestoringReview });
+}
+
 /** Sets the cleanup CTA visibility. */
 export function setTaskpaneCleanupVisible(cleanupVisible: boolean): void {
   useTaskpaneShellStore.setState({ cleanupVisible });

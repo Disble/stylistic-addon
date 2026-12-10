@@ -44,6 +44,9 @@ export function useApp() {
     !shellState.analysisError.visible &&
     !resultsVisible;
 
+  // The saved review is still unread: the empty home screen would flash before its cards.
+  const isRestoringReview = isIdle && shellState.isRestoringReview;
+
   const handleOpenSettings = React.useCallback(() => {
     setTaskpaneView("settings");
   }, []);
@@ -56,6 +59,7 @@ export function useApp() {
     shellState,
     viewState,
     isIdle,
+    isRestoringReview,
     isHeroError,
     isHeroProgress,
     handleOpenSettings,

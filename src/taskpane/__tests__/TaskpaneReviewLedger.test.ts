@@ -5,6 +5,7 @@ import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger.type
 import {
   createOffice,
   createTaskpaneDocument,
+  deferred,
   getTaskpaneMocks,
   getTaskpaneReactMocks,
   makeSuggestion,
@@ -351,10 +352,37 @@ describe("taskpane review ledger wiring", () => {
   });
 
   it("keeps the panel hidden when there is no ledger to restore", async () => {
-    const { getResultsPanelState } = await openTaskpane();
+    const { getResultsPanelState, getTaskpaneShellState } = await openTaskpane();
 
     expect(getResultsPanelState().visible).toBe(false);
+    expect(getTaskpaneShellState().isRestoringReview).toBe(false);
     expect(mocks.ledgerSave).not.toHaveBeenCalled();
+  });
+
+  it("reports the review as restoring until the stored ledger has been read", async () => {
+    const load = deferred<unknown>();
+    mocks.ledgerLoad.mockReturnValue(load.promise);
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["kept"]));
+
+    const { getResultsPanelState, getTaskpaneShellState } = await openTaskpane();
+
+    expect(getTaskpaneShellState().isRestoringReview).toBe(true);
+    expect(getResultsPanelState().visible).toBe(false);
+
+    load.resolve({ status: "loaded", snapshot: storedSnapshot("a1", ["kept"]) });
+    await flushTaskpaneWork(40);
+
+    expect(getTaskpaneShellState().isRestoringReview).toBe(false);
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["kept"]);
+  });
+
+  it("stops reporting the review as restoring when the stored ledger cannot be read", async () => {
+    mocks.ledgerLoad.mockRejectedValue(new Error("custom XML unavailable"));
+
+    const { getResultsPanelState, getTaskpaneShellState } = await openTaskpane();
+
+    expect(getTaskpaneShellState().isRestoringReview).toBe(false);
+    expect(getResultsPanelState().visible).toBe(false);
   });
 
   it("keeps the panel hidden when the stored ledger is unsupported, without overwriting it", async () => {

@@ -7,6 +7,7 @@ import {
   setTaskpaneCleanupVisible,
   setTaskpaneDisableTrackChangesCtaVisible,
   setTaskpaneDisableTrackChangesLoading,
+  setTaskpaneRestoringReview,
   showTaskpaneStatus,
 } from "./TaskpaneShellStore";
 import { restoreResultsPanel, whenResultsPanelResolutionsIdle } from "./ResultsPanelStore";
@@ -84,6 +85,9 @@ async function restoreReviewLedger(runtime: TaskpaneBootstrapRuntime): Promise<v
     restoreResultsPanel(restored.ledger.entries, runtime.cardRendererDeps);
   } catch (error) {
     console.warn("⚠️ [Taskpane] No se pudo restaurar la revisión guardada en el documento:", error);
+  } finally {
+    // After the restored cards are in place, so the pane never shows the empty home screen between.
+    setTaskpaneRestoringReview(false);
   }
 }
 
