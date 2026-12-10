@@ -5,7 +5,8 @@ export const useSettingsViewStyles = makeStyles({
   root: {
     display: "flex",
     flexDirection: "column",
-    height: "100%",
+    flex: 1,
+    minHeight: 0,
   },
   header: {
     display: "grid",
@@ -32,6 +33,10 @@ export const useSettingsViewStyles = makeStyles({
     flexDirection: "column",
     rowGap: tokens.spacingVerticalM,
     paddingTop: tokens.spacingVerticalM,
+    paddingBottom: tokens.spacingVerticalM,
     flex: 1,
+    minHeight: 0,
+    overflowX: "hidden",
+    overflowY: "auto",
   },
 });

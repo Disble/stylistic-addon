@@ -65,6 +65,23 @@ describe("taskpane preferences", () => {
     expect(getTaskpaneShellState().insertWordComments).toBe(false);
   });
 
+  it("keeps Word comments on when the user never chose", async () => {
+    const officeHarness = createOffice();
+    installOfficeRuntime({
+      getItem: vi.fn().mockResolvedValue(null),
+      setItem: vi.fn().mockResolvedValue(undefined),
+      removeItem: vi.fn().mockResolvedValue(undefined),
+    });
+    (globalThis as any).document = createTaskpaneDocument();
+    (globalThis as any).Office = officeHarness.office;
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    expect(getTaskpaneShellState().insertWordComments).toBe(true);
+  });
+
   it("hydrates the persisted analysis profile only when the stored id is known", async () => {
     const doc = createTaskpaneDocument();
     const officeHarness = createOffice();
