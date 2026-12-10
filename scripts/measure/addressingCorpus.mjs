@@ -10,6 +10,11 @@
  *
  * Usage:
  *   bun scripts/measure/addressingCorpus.mjs <dir> [addin-apply-failures.log]
+ *   bun scripts/measure/addressingCorpus.mjs <dir> --export <corpus.json>
+ *
+ * `--export` writes the corpus (analysed text and suggestions) for the lab's
+ * replay probe instead of measuring. That file holds real document text: keep
+ * it out of the repository.
  *
  * `<dir>` holds copies of the hub's `stylistic.db` and `workflows.db` (with
  * their `-wal` and `-shm` files). Copy them first; do not point it at the live
@@ -17,7 +22,7 @@
  */
 
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   findUniqueLocatorSubstring,
@@ -316,6 +321,12 @@ async function main() {
   }
 
   const corpus = loadCorpus(directory);
+  if (logPath === "--export") {
+    writeFileSync(process.argv[4], JSON.stringify(corpus), "utf8");
+    console.log(`Exported ${corpus.length} analysed chunks to ${process.argv[4]}`);
+    return;
+  }
+
   const failures = loadFailures(logPath);
   const all = [];
   let deduplicated = 0;

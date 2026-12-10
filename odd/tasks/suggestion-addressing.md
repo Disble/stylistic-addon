@@ -135,6 +135,19 @@ What M1 decides:
 
 Not measured by M1 (needs Word, M2): which search attempt resolves a locate in Word (rows 1, 2, 4), how often the locator widens to the paragraph (row 5), wrapper reuse and older-artifact branches (rows 9, 11), which replace-range candidate wins (row 10), the guard (row 12), navigation fallback (row 17), and H1 to H6.
 
+### M2. Replay in Word (prepared, not run)
+
+Question: in Word, which branch places each suggestion (rows 1, 2, 4, 5, 8, 9, 10, 11), and does replaying the corpus reproduce the 17 reported failures?
+
+Method:
+
+- The lab probe `replay` (`reject-word-testing/src/taskpane/replayProbe.ts`) takes the same corpus as M1 (`addressingCorpus.mjs <dir> --export`). For each analysis it replaces the body of a scratch document with the text that was sent and applies the suggestions through `WordAdapter.applySuggestions`, the add-in's real path. No copy of the manuscript is opened, and no model is called.
+- Nothing in the add-in changes for it. The probe wraps the default text locator at runtime to record every Word search (exact or relaxed, query length, match count, scan) and reads the branches the apply path already logs to the console.
+- One line per suggestion: applied or failed with its reason, the searches behind it, the branches taken, and the time.
+- Limits: the scratch document has the analysed text only, with no formatting, fields, earlier tracked changes or comments, and it is small, so times say nothing about the real manuscript. Comments are not inserted. The guard (row 12) and navigation (row 17) are other flows and stay unmeasured.
+
+The same replay is the differential test for later stages: run it before and after a change, and every suggestion must land as before or be reclassified on purpose.
+
 ## Target design
 
 One principle: **the location is fixed once, against text that does not change; Word is then asked only for exact things.** Matching model text to document text is still text matching. The difference is that it happens once, in pure code, against an immutable snapshot, where a second match is visible.
@@ -238,7 +251,7 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 
 | ID | Stage | Depends on | Outcome | Status |
 |---|---|---|---|---|
-| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline, in progress |
+| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline; M1 done (L6), M2 prepared and waiting for a Word session (L7) |
 | P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); other rows not authorized |
 | P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question | not authorized |
 | P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss | not authorized |
@@ -252,3 +265,4 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 - L4 (2026-12-10): The user answered "Yes" to "¿Empiezo por P0 (medir) junto con el borrado de las pistas de posición?". Authorized: P0 and inventory row 7. Branch `refactor/suggestion-addressing`, on top of the three unpushed commits of `feat/optimistic-resolution`.
 - L5 (2026-12-10): Row 7 deleted. Removed `Suggestion.positionHint` and its type, the hint ordering, hint rebase, hint reseed and the Word reread behind them, and the patch fields only they read (`ApplyMutationPatch` is now the paragraph before and after). `LedgerSuggestion` and `toLedgerSuggestion` went with it: the ledger stores the suggestion as it is, and the stored format does not change. Four tests that only exercised hints were deleted and the rest rewritten on plain suggestions; one test added for the rule kept from the old path (a single suggestion does not read the document text). Production input took none of the removed branches, so apply order is unchanged: context position, or reverse order when the text cannot be read. Suite 784/784, `bun run validate` clean. Risk: none.
 - L6 (2026-12-10): M1 measured. The hub's `workflows.db` keeps the text sent with each analysis and `stylistic.db` every suggestion, so past analyses can be measured exactly, with no Word and no model call. Result in `## Measurements`: contexts match the sent text exactly in 384 of 384; pure addressing would place 99.0%; 14 of 17 reported failures are batch drift in shapes the rebase refuses; the rebase shape itself applied 30 of 30. Review assessment of b8c23ac: medium, `under_budget`, no review started.
+- L7 (2026-12-10): M2 prepared. Lab probe `replay` added in `reject-word-testing` (`src/taskpane/replayProbe.ts`, wired in `taskpane6.ts`, corpus served by a new `GET /lab-corpus` in `webpack.config.js`); the lab compiles with 51 add-in modules bundled. Corpus exported with `--export` to the session scratch folder, next to the copy of the hub databases; both hold real text and are deleted after the run. Not run: it needs a Word process on the user's desktop, which waits for the user's word. Lab changes are uncommitted in the lab repository.
