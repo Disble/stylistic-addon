@@ -1,0 +1,204 @@
+# Suggestion addressing (architecture analysis)
+
+Objective: find the architectural causes behind the "No encontrada" family and the 259-character apply failure, and replace the accumulated compensations with one simple, validated design.
+Status: analysis only, revision 2. No implementation is authorized; `## Tasks` lists proposed stages, none started. Revision 1 (sha256 `7b6505a3…`) was judged (see `## Judgment Day`); revision 2 folds in the confirmed findings and S4, and has not been re-judged. Test runner for any later work: `bun run test` (Vitest), `bun run validate`.
+
+## Specs
+
+- S1. The user's request, verbatim: "Te voy a pedir que hagas una investigación a nivel de arquitectura de software, un nivel por encima de código del bug para que para no quedarnos con parches que solo solucionan el síntoma pero no la enfermedad."
+- S2. The user's request, verbatim: "Quiero que subas una capa más incluso y hagas un análisis todavía más amplio de la arquitectura. Porque incluso la arquitectura misma debe ser coherente a todos los niveles. No solo se trata de hacer parches en arquitectura uno tras otro y luego tenemos un Frankenstein arquitectónico que luego nadie sabe cómo funciona. Luego quiero que hagas un judment day de lo que concluyes."
+- S3. Standing constraint from `odd/tasks/same-sentence-context-drift.md` S2, verbatim: "el problema principal no es que no se pueda corregir sino que se rompe todo lo demás, efecto domingo o efecto teoria del caos [...] proteger los recursos originales y poder asegurarte que no rompes nada retroactivamente".
+- S4. The user's method, verbatim: "Estos problemas de arquitectura hay que resolverlos no poniendo más tiritas encima de las que ya tenemos, sino que lo primero que tenemos que hacer es limpieza. Es decir, nosotros tenemos 15 tiritas sobre la herida. Hay que quitarlas todas, limpiar la herida, desinfectar y luego sí poner una gasa como corresponde. [...] Hay que quitar todo lo que no sirva. Obviamente hay que medir para saber qué es lo que sirve y qué es lo que no sirve. Si no, vamos a quitar cosas que sí servían y las vamos a tirar de gana. Y de pronto la app no va a funcionar. Pero no significa eso que por el miedo a romper la app no vamos a quitar cosas. Tenemos que limpiar bien, preparar una arquitectura correcta y validada y luego sí aplicarla. Sin legacies, sin código muerto, sin código por si acaso, sin funciones adicionales, ni bifurcaciones, ni 5 fallbacks de por si acaso sucede esto, entonces esto y esto y esto. No. Lo que funciona tiene que mantenerse. Simple es mejor que complejo."
+
+## Findings
+
+Each finding says how it was established: **verified** (read in the code or docs at the cited lines), **inferred** (follows from verified facts, not observed in Word), or **unverified** (needs a Word host check).
+
+### The shape of the system
+
+- F1 (verified). A suggestion is addressed in two different ways during its life.
+  - After apply, by identity: content-control tags `stylistic-operational-wrapper:{id}` and `stylistic:comment-only:{id}` (`docs/architecture.md:449-456`, `:819-831`). Accept/Reject, restore and cleanup use them and fail closed. Navigation uses them first and falls back to text search when the artifact is absent (`docs/architecture.md:458-462`).
+  - Before apply, by description: the strings `context` and `anchor` (`src/domain/suggestion/Suggestion.types.ts:39-49`).
+- F2 (verified). The location is known when the text is read, and discarded there.
+  - `WordTextSourceAdapter.getTextToAnalyze` loads the actual `Word.Paragraph` items (`src/adapters/word/WordTextSourceAdapter.ts:17-42`). For a selection it reads the whole paragraphs the selection touches (`:18-30`).
+  - `buildStructuredParagraphText` flattens them into one string and adds characters Word does not hold: a leading `\t` for indented paragraphs and `\n\n` between paragraphs (`src/adapters/word/WordTextSourceAdapter.helpers.ts:25-32`).
+  - `TextSource` carries only `text`, `isSelection` and `documentUuid` (`src/domain/TextSource.types.ts`).
+  - Suggestions are flattened into `ctx.rawSuggestions` without their chunk (`src/domain/pipeline/handlers/AnalyzeChunksHandler.ts:139`), and the hub's parts do not match the add-in's chunks: "The add-in finds suggestions by their text, so parts need not match its chunks." (`stylistic-hub/src/backend/analysis/parts.ts:6`).
+- F3 (verified). Apply rebuilds the location by fuzzy search in the live document.
+  - The context is searched in the whole body (`src/adapters/word/location/SuggestionTextRangeLocator.ts:99-103`), also when the analysis came from a selection.
+  - The first match always wins, at four places (`src/adapters/word/WordTextLocatorAdapter.ts:80`, `:104`, `:140`, `:157`). The only uniqueness check is on the shortened prefix (`src/core/text-search/TextSearchCore.ts:108-129`), not on the searched text.
+  - The search is three attempts: exact, `ignorePunct + ignoreSpace`, then a whitespace-insensitive scan with locator shortening (`WordTextLocatorAdapter.ts:111-162`).
+
+### Symptoms
+
+- F4 (verified). A located range may be a proxy, and callers treat it as exact.
+  - For text over 256 characters the scan returns the range of the shortest unique *prefix* (`TextSearchCore.ts:108-129`, `WordTextLocatorAdapter.ts:68-80`).
+  - This is the normal path for contexts, which are paragraph-sized and often longer than 256 characters. The locator then widens to the whole paragraph or retries there (`SuggestionTextRangeLocator.ts:120-131`, `:153-164`), and takes the first anchor match in it.
+  - Track-change apply wraps a proxy anchor range (`src/adapters/word/apply-suggestion/ApplySuggestionOperationalWrapperResolver.ts:49`), searches the whole anchor inside it (`:123-133`), misses, and returns an error without removing the wrapper (`src/adapters/word/ApplySuggestionCommand.ts:186-191`). This is the 259-character failure.
+  - Comment-only apply wraps the located range directly (`ApplySuggestionCommand.ts:312`). With a proxy it succeeds, and the control and its comment cover only the prefix. No error is raised.
+- F5 (verified by reading, not reproduced). An anchor that occurs more than once in its context, or in its paragraph when the locator widened (F4), resolves to the first occurrence (`SuggestionTextRangeLocator.ts:138-142`). The hub only checks `context.includes(anchor)` (`stylistic-hub/src/backend/analysis/parts.ts:40`). The pair (context, anchor) cannot say which occurrence the model meant.
+- F6 (verified). The batch's own mutations invalidate the descriptions still waiting. Two compensations exist: ordering by context position (`src/adapters/word/BatchApplyOrchestrator.helpers.ts:28-46`) and the context rebase (`:79-148`), which fails closed outside one narrow shape (`docs/architecture.md:408-416`). The two drift failures of 2026-12-10 are outside that shape (L1).
+- F7 (verified). A third compensation is dead. `Suggestion.positionHint` (snapshot version, paragraph id, offsets: `Suggestion.types.ts:14-32`) has no producer in `src/` outside tests; `odd/tasks/hub-analysis-adapter.md` L14 recorded the same on 2026-10-18 and answered it with context ordering instead of a producer. With production input the hint branch of `sortByDocumentPosition`, `rebasePendingSnapshotHints`, `reseedSuggestionHintFromLatestPatch` (`src/adapters/word/BatchApplyOrchestrator.ts:179-203`, `:324-417`) and `WordAdapter.rereadSuggestionPositionHint` (`src/adapters/word/WordAdapter.ts:108-155`) return early or are skipped. It is a half-built coordinate scheme: the consumer was written, the producer never was.
+- F8 (verified by reading, not reproduced). The re-analysis guard uses text as identity: it drops every new suggestion whose `anchor` equals the original text of any pending Stylistic artifact anywhere in the document (`src/domain/pipeline/handlers/GuardAppliedHandler.ts:38`, `src/adapters/word/WordAppliedSuggestionInspector.ts:27-47`). Its stated purpose is real: stop a second tracked change on text Word still exposes inside a deletion (`GuardAppliedHandler.ts:5-14`).
+- F9 (inferred). Re-analyzing text that holds pending tracked changes sends both sides to the model: the read uses `paragraph.text` with no revision handling (`WordTextSourceAdapter.helpers.ts:25`), and the docs state that Word's paragraph text then holds the inserted and the deleted side, "`fueronfue`" (`docs/architecture.md:391-392`). Not checked in Word for the read path.
+- F10 (verified). Failure reasons are inferred from Spanish message substrings (`BatchApplyOrchestrator.helpers.ts:61-67`). The 259-character failure matched none and was logged as `command-error`, stage `unknown`.
+- F11 (verified by counting, with existing measurements). One track-change apply is its own `Word.run` with about ten host round-trips and three to five searches (`ApplySuggestionCommand.ts:125-240`). Measured: four suggestions applied in 2,036 ms, a tracked text change costs about 90 ms and a content-control insert 90-110 ms (`odd/tasks/comment-layout-latency.md:52`, `:78`). So roughly 500 ms per suggestion, most of it not the mutation itself. The cost of the body-wide search on a large document has not been measured. Performance is a side benefit to measure, not the reason for this work.
+- F12 (verified text, unverified need). The stated reason for one `Word.run` per suggestion is "to avoid stale ranges after OOXML insertions" and for end-first order "to prevent Content Control boundary interference" (`BatchApplyOrchestrator.ts:11-15`), but the mutation is now `insertText(..., replace)` (`ApplySuggestionCommand.ts:397-400`). Whether either rule is still needed is unknown.
+- F13 (verified). Deduplication is a second text identity: lower-cased `context:anchor` (`src/domain/pipeline/handlers/DeduplicateHandler.ts:62-77`). Two real targets that share context and anchor text collapse into one before apply.
+- F14 (verified). There are two apply entry points. The pipeline applies through `ApplySuggestionsHandler`; a retried analysis applies straight through `documentPort.applySuggestions` with no read, guard or deduplication stage (`src/taskpane/TaskpaneAnalysisHandlers.ts:151-158`). Analysis is asynchronous and can be retried after the fact.
+- F15 (verified). The mutation itself is followed by more text search: the inserted side of a replace is re-found by searching `suggestedText` in the wrapper and then in the paragraph, because "Office.js only guarantees that `insertText(..., replace)` returns a `Range`" (`src/adapters/word/apply-suggestion/ApplySuggestionReplaceRangeResolver.ts:76-151`).
+- F16 (verified). Branches for older artifacts remain in the apply path: reuse of a parent operational wrapper, the `chunk\d+-\d+` tag check, and the comment-only "delete the covering control and locate again" (`ApplySuggestionOperationalWrapperResolver.ts:61-120`, `ApplySuggestionCommand.ts:279-308`). Whether any still fires on current documents is unknown.
+- F17 (verified, minor). The domain entity carries adapter concerns (`positionHint`, `WordArtifactRef`: `Suggestion.types.ts:71`, `:106`) although `docs/architecture.md:46-47` places content controls behind adapters; and `docs/architecture.md:375-387` still names apply the "robust path".
+
+### Root causes
+
+There are two, not one.
+
+1. **Locate has no contract.** `TextLocator.locate` returns a `Word.Range` that may be the exact text, a prefix of it, or one of several matches, and nothing says which. F4, F5 and F10 follow from this alone; a perfect address would not fix them.
+2. **The read boundary is a lossy projection with no way back.** The add-in knows which paragraph every character came from, discards that, and later rebuilds it by searching for text in a document that has changed since, partly by its own hand. F3, F6, F7, F8, F13 and the drift failures follow from this. It is the mirror image of the error already fixed after apply: "the system confuses a partial operational handle in Word with the full domain identity" (`docs/replace-suggestion-identity-proposal.md:38-39`).
+
+Every mechanism below was a reasonable local answer to one symptom of these two causes.
+
+## Inventory of compensations
+
+What S4 calls "tiritas". Each is kept, replaced or deleted by evidence, not by opinion. "Evidence" names what must be counted in real runs before deciding; where static analysis already proves the answer, it says so.
+
+| # | Mechanism | Where | Evidence to decide |
+|---|---|---|---|
+| 1 | Relaxed search (`ignorePunct`, `ignoreSpace`) | `WordTextLocatorAdapter.ts:144-158` | how many locates it resolves, and whether the range it returns is the exact text |
+| 2 | Whitespace-insensitive scan, quote and diacritic normalization | `TextSearchCore.ts:21-103` | how many locates need it; which normalization actually differed |
+| 3 | Locator shortening to a unique prefix | `TextSearchCore.ts:108-129` | how many contexts and anchors exceed 256 characters |
+| 4 | First-alphanumeric retry | `WordTextLocatorAdapter.ts:83-104` | whether it ever resolves a locate |
+| 5 | Paragraph expansion and retry-in-paragraph | `SuggestionTextRangeLocator.ts:120-164` | how often; how often the paragraph holds the anchor more than once |
+| 6 | Context ordering | `BatchApplyOrchestrator.helpers.ts:28-46` | needed while targets are searched in mutated text; gone when they are not |
+| 7 | Position hints | `BatchApplyOrchestrator.ts`, `WordAdapter.ts:108-155`, `Suggestion.types.ts:14-32` | proven dead statically (F7): deletable with no behavior change |
+| 8 | Context rebase and post-mutation re-read | `BatchApplyOrchestrator.helpers.ts:79-190`, `ApplySuggestionCommand.ts:353-368` | how many locates the rebased context rescues |
+| 9 | In-wrapper anchor re-search | `ApplySuggestionOperationalWrapperResolver.ts:123-133` | how often the wrapper is reused instead of created (the only case that needs it) |
+| 10 | Replace-range resolver, three candidates | `ApplySuggestionReplaceRangeResolver.ts:76-151` | which candidate is selected, per run |
+| 11 | Wrapper reuse, `chunkN-M` tags, comment-only delete-and-relocate | F16 | whether any fires on current documents |
+| 12 | Guard by anchor text | `GuardAppliedHandler.ts:38` | drops per analysis, and how many were true duplicates |
+| 13 | Deduplication by `context:anchor` | `DeduplicateHandler.ts:62-77` | duplicates per analysis, and how many were distinct targets |
+| 14 | Failure reason from message text | `BatchApplyOrchestrator.helpers.ts:51-70` | replaced by typed results; no measurement needed |
+| 15 | Diagnostic read by body-wide anchor search | `SuggestionTextRangeLocator.ts:177-205` | it reported unrelated paragraphs for both drift failures (L1) |
+| 16 | One `Word.run` per suggestion, end-first order | `BatchApplyOrchestrator.ts:11-15` | host check: do ranges survive sibling mutations (H2) |
+| 17 | Text fallback in navigation | `docs/architecture.md:458-462` | how often navigation reaches it |
+
+Measurement needs two things, both proposed and not built:
+
+- Counters. Each apply reports which path produced its range and which branches ran. The observability adapter already logs most of them to the console (`src/adapters/observability/ConsoleApplySuggestionObservabilityAdapter.ts`); they need to be counted per run.
+- A replay corpus. Past analyses with all their suggestions are already stored (the hub keeps each analysis; the review ledger keeps each suggestion: `src/domain/review/ReviewLedger.types.ts`). Replaying them against a pristine **copy** of the manuscript gives the same input before and after every change. This is also the differential test S3 asks for: a change is acceptable only if every suggestion that applied before still applies, on the same text, or is reclassified on purpose.
+
+## Target design
+
+One principle: **the location is fixed once, against text that does not change; Word is then asked only for exact things.** Matching model text to document text is still text matching. The difference is that it happens once, in pure code, against an immutable snapshot, where a second match is visible.
+
+- I1. Snapshot. Reading records the paragraphs: a key and the exact text of each. The analysis text is derived from that record. The snapshot lives in memory for the analysis; it is not persisted.
+- I2. Address before mutation. Pure code finds each suggestion in the snapshot and produces an address (paragraph key, offset, length), or rejects it with a typed reason. Ordering, overlap and ambiguity are decided from addresses.
+- I3. Exact binding. The Word adapter turns an address into a range that is exactly the target, verified by its text, or returns a typed failure. No artifact is created before that.
+- I4 (already in place). After apply, identity is the artifact tag.
+
+Under S4 the design replaces the locate path; it does not sit beside it. One apply entry point, one way to locate, no fallback chain. Whatever the measurements show is still needed is rebuilt inside this design as one explicit rule, not kept as a branch.
+
+### Open design questions
+
+The judges confirmed these gaps in revision 1. None has an answer yet; each needs evidence or a decision before the design is ready.
+
+- Q1. Paragraph key. `Paragraph.uniqueLocalId` with `Document.getParagraphByUniqueLocalId` (WordApi 1.6, already required: `manifest.xml:11`) is valid for the current session only and "requires an active Microsoft 365 subscription". Analysis is asynchronous and can be retried later (F14). The design must say what happens to an analysis whose snapshot is gone: the simple answer is that it cannot be applied and must be run again.
+- Q2. Staleness. Checking the whole paragraph against the snapshot rejects a suggestion when the author edited anywhere in that paragraph during the analysis. Today that suggestion applies. This is a behavior change to decide knowingly, with a count of how often it happens.
+- Q3. Occurrence. Picking the n-th match assumes Word's search returns the same occurrences, in the same order, as the snapshot text. Field-code characters and tracked deletions in the paragraph text may break that. If it cannot be made exact, a repeated anchor is `ambiguous`.
+- Q4. One `Word.run` per paragraph. Binding every target of a paragraph before mutating any needs them in one run. That changes failure isolation and progress reporting, and depends on H2.
+- Q5. The re-analysis guard. Pending artifacts live in the document; a new snapshot has to learn which spans they cover from the content controls themselves, not from text.
+- Q6. Deduplication by address instead of text.
+- Q7. After the mutation. The inserted side is found by text today (F15). Either the host gives an exact range or this stage needs its own exact rule.
+- Q8. Subtypes: formatting (markdown in `suggestedText`), delete-only (empty mutation range), comment-only, and insert-only (rejected today).
+- Q9. Selections: the analysis covers whole paragraphs, so the snapshot must record what was in scope.
+- Q10. Navigation: keep one text fallback for entries with no artifact, or report that the suggestion is no longer in the document.
+
+### Host assumptions
+
+None is verified. Each needs a lab check on a copy.
+
+- H1. `uniqueLocalId` is available in the author's Word, loads for every paragraph of a large body at acceptable cost, and stays stable through tracked changes inside the paragraph.
+- H2. Inside one `Word.run`, ranges obtained before a sibling mutation in the same paragraph stay valid, also after `insertContentControl` wraps one of them.
+- H3. `Range.expandTo` yields the exact span between a head and a tail piece, also across existing tracked changes.
+- H4. What `Paragraph.text` returns at read time for a paragraph with pending tracked changes (F9), and what `getReviewedText("Current")` returns.
+- H5. Whether body paragraphs include table, footnote and text-box paragraphs.
+- H6. Whether Word's search inside a paragraph returns occurrences that match the paragraph text one to one (Q3).
+
+### Alternatives considered
+
+- Exact-extent locate only. Fixes root cause 1 and nothing of root cause 2. It is the first step, not the answer.
+- Keep the locator and add a verification after it (exact extent, second-match check). Cheap, and it turns silent wrong targets into honest failures, but it adds a layer on top of the existing ones, which S4 rules out as an end state.
+- Tag every target with a content control before mutating. Removes drift but keeps body-wide fuzzy search for the tagging pass and adds one artifact per suggestion.
+- Character offsets into the document. The only API is `Document.getRange({ start, end })`, preview-only and absent from the installed types.
+- Extend the rebase. Another compensation.
+- Change the hub contract so the model returns a paragraph reference instead of retyping `context`. It would remove the fuzzy matching at its source and save output tokens, but needs prompt work and evaluation in the backend. Worth deciding after the measurements.
+- Stricter hub validation (context in the part, anchor once in the context). As an exact check it would drop suggestions the add-in rescues today through normalization, so it is only acceptable if it uses the same normalization and its drop rate is measured first.
+
+### Open product decisions
+
+- D1. Two suggestions whose anchors overlap: apply the first and mark the second as a conflict, or drop the second.
+- D2. Paragraphs with pending tracked changes at analysis time: send the current reading, skip them, or refuse suggestions that land there.
+- D3. An anchor that crosses a paragraph break (as in 656ac4d0): unsupported with an honest message, or supported.
+- D4. What the card says for a changed paragraph, an ambiguous target and a conflict, instead of "No encontrada".
+- D5. Q2: accept that an edit during analysis invalidates the suggestions of that paragraph.
+
+## Judgment Day
+
+Target: revision 1, sha256 `7b6505a3fcc55976fe11c640c153127ff2bc7ee5e314b16bcc8f0ff3ed02b9d0`. Two blind read-only judges, same scope and criteria. Round 1 only; no severe finding, so no fix round.
+
+```yaml
+target_identity: 7b6505a3fcc55976fe11c640c153127ff2bc7ee5e314b16bcc8f0ff3ed02b9d0
+round: 1
+confirmed: []            # CRITICAL reported by both judges: none
+suspect: []              # CRITICAL reported by one judge: none
+contradictions: []
+info:                    # WARNING / SUGGESTION
+  both_judges:
+    - address-level guard has no defined input (Q5)
+    - DeduplicateHandler missing from the inventory (F13, Q6)
+    - whole-paragraph staleness check is stricter than today's behavior (Q2, D5)
+    - hub hardening would drop suggestions the add-in rescues today (Alternatives)
+    - "no parallel mechanism" unsupported while the old locator stays for navigation (Q10)
+    - bind-before-mutate needs one Word.run and changes isolation; unlisted assumption (Q4, H2)
+    - occurrence-by-index is an unlisted host assumption (Q3, H6)
+    - wrapper reuse and legacy tag branches undefined after retiring the re-search (F16)
+    - selections are analyzed as whole paragraphs (F2, Q9)
+    - F11 was not measured and existing measurements were not cited (F11)
+  judge_a_only:
+    - the context range is a proxy too, the normal path for long contexts (F4)
+    - position hints were the same idea, half built; say why it stalled (F7)
+  judge_b_only:
+    - a second apply entry point bypasses the pipeline; snapshot lifetime undefined (F14, Q1)
+    - the single root cause was overstated: locate contract and read boundary are two causes (Root causes)
+    - "text never is the address" overstated: addressing is still text matching (Target design)
+    - text search after the mutation is untouched by the design (F15, Q7)
+    - subtypes and snapshot privacy not analyzed (Q8, I1)
+    - staging bundled too much and had no differential test (Tasks, replay corpus)
+fix_work_units: []
+scoped_rejudgment: not_run
+terminal_state: approved
+skill_resolution: paths-injected (architecture skill read by both; debugging skill not read by either)
+```
+
+Parent spot checks: the second apply entry point (`TaskpaneAnalysisHandlers.ts:151-158`), the L14 record in `hub-analysis-adapter.md`, the measurements in `comment-layout-latency.md:52` and `:78`, and the context widening in `SuggestionTextRangeLocator.ts:120-131` all read as the judges said.
+
+JUDGMENT: APPROVED ✅ — neither judge found a claim that is false or a direction that is wrong. Both found that the diagnosis holds and that the design of revision 1 was not ready to build: ten gaps confirmed by both. Revision 2 states them as open questions instead of answers.
+
+## Tasks
+
+Proposed, not authorized. Order follows S4: measure, clean, validate, then replace.
+
+| ID | Stage | Depends on | Outcome |
+|---|---|---|---|
+| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory |
+| P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay |
+| P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question |
+| P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss |
+| P4 | Docs: rewrite `docs/architecture.md` §4 and §7 around the result | P3 | one description of how locating works |
+
+## Log
+
+- L1 (2026-12-10): Origin. Beta 1.3.1-beta.5, selection of 3,555 characters, 3 "No encontradas" in `addin-apply-failures.log` (17:27:16Z): e838ba27 (259-character anchor, "No se pudo re-localizar el anchor dentro del wrapper operacional"), 656ac4d0 (context over two paragraphs, tail changed by an earlier suggestion), c58fcb5a (earlier anchor straddles the context end). For both drift failures the diagnostic read reported an unrelated paragraph. See `odd/tasks/comment-layout-latency.md` L38-L39.
+- L2 (2026-12-10): User asked for an analysis one level above the bug, then one level above that, then a Judgment Day on the conclusions (S1, S2). Revision 1 written from first-hand reading; Office.js facts checked against the API reference and `node_modules/@types/office-js/index.d.ts` (`uniqueLocalId` `:107017`, `getParagraphByUniqueLocalId` `:102294`, `expandTo` `:108454`, no `DocumentRangeOptions`).
+- L3 (2026-12-10): Judgment Day on revision 1: approved, no severe finding, ten gaps confirmed by both judges. While it ran, the user set the method (S4): clean first, measure before removing, one simple validated design, no legacy or fallback branches. Revision 2: two root causes instead of one, an inventory of 17 compensations with the evidence needed for each, the design gaps stated as open questions Q1-Q10, hub hardening demoted to an alternative, and the stages reordered to measure, clean, validate, replace. Revision 2 is not re-judged.
