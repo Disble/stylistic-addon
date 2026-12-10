@@ -185,6 +185,57 @@ What M2 decides:
 - **Row 10's second and third candidates never ran**, with the caveat that the scratch document has no formatting.
 - Not answered: rows 9 (reuse), 11, 12, 16, 17 and H1 to H6. Rows 1, 4 and 10 should be confirmed on text with real formatting before deletion: the same replay can run on one of the author's own old copies in `.ignore/docxs/`, limited to analyses whose contexts are still there.
 
+### M3. Replay on a copy of the manuscript (2026-12-10)
+
+Question: do M2's results hold in a real document, and are rows 1, 4 and 10 still unused there?
+
+Method:
+
+- One of the author's own old copies of the manuscript (30 April 2026; 1.28 million characters, 44 content controls left by earlier Stylistic use, fields, hyperlinks, 7,113 tab characters) was copied to the session's scratch folder and opened in a Word process of its own. The copy in `.ignore/docxs/` was only read (same hash before and after); the original manuscript was not involved. The scratch copy and every sideload file were deleted afterwards.
+- Probe mode `replay-in-place`: each analysis is applied where its text is, through `WordAdapter.applySuggestions`. Afterwards the probe deletes the content controls it created and rejects the tracked changes, then compares the body text with the text before. It runs only in the lab's sideload file, refuses a document that already has tracked changes, and skips an analysis when any of its contexts is missing (compared without whitespace), because a partial batch is not the same run.
+- Limits: 5 of the 20 analyses were skipped because their text is not in this copy. Comments are not inserted. No analysed passage crosses a change of character formatting: 237 of the 319 contexts span more than one run, none spans italic, bold or another character format (the copy has 178 italic runs, none in these passages). So this run says nothing about searches across a formatting change; the corpus holds no such case.
+
+Run: 15 analyses, 319 suggestions (285 tracked changes, 34 comment-only) in 310 s, 988 Word searches (3.1 per suggestion). 302 applied, 17 failed. The body text was equal to the text before after each of the 15 analyses.
+
+Does it match reality? 16 of the 17 reported failures belong to these analyses, and all 16 fail again in the same way. That includes the `GeneralException` that M2 could not reproduce: it is a tracked replace whose anchor crosses a paragraph break, so it depends on the document's real paragraphs, not on leftover state. The 17th ("Anchor cubierto por un Content Control existente") is in a skipped analysis. One suggestion fails here and applied in reality (an earlier change across its context's edge).
+
+How each context was found:
+
+| M1: earlier anchor in the context | Exact search | Context rebase | Scan | Not found |
+|---|---|---|---|---|
+| none (267) | 265 | | 2 (both then failed) | |
+| fully inside (34) | 7 | 27 | | |
+| across the context's edge (12) | 2 | | | 10 |
+| over the pending anchor (4) | | | | 4 |
+| multi-paragraph context (1) | | | | 1 |
+| repeated anchor (1) | 1 | | | |
+
+Which branches ran:
+
+| Row | Mechanism | Result |
+|---|---|---|
+| 1 | Relaxed search (`ignorePunct`, `ignoreSpace`) | issued 49 times, found nothing 49 times |
+| 2 | Whitespace-insensitive scan | entered on 49 misses; placed 6 searches in 4 suggestions, none of them correct: two cross-paragraph texts (one ends in `GeneralException`, one in "anchor no encontrado"), the 259-character anchor (failed) and the space-edged 3-character anchor (a 1-character range, reported as success) |
+| 3 | Prefix shortening | once, for the 259-character anchor: Word was asked for an 11-character and then a 1-character prefix; it failed |
+| 4 | First-alphanumeric retry | never |
+| 5 | Paragraph expansion | once |
+| 8 | Context rebase | tried 27 times, placed 27 |
+| 9 | In-wrapper anchor re-search | wrapper created 271 of 271 times; reuse never happened (the copy's existing controls are not under these anchors) |
+| 10 | Replace-range resolver | first candidate (`mutationRange`) 268 of 268 |
+
+After a context was lost, the anchor alone was searched in the whole body and matched 137 and 26 times in two cases; both were refused as ambiguous.
+
+Cost: 0.97 s per suggestion against 0.21 s in the scratch document. Every miss loads the text of the whole body.
+
+What M3 decides:
+
+- **The replay is faithful.** On a real copy, every reported failure in reach fails again for the same reason.
+- **Rows 1 and 4 did nothing** in a real document either. Their deletion is backed by two runs; the untested case is a search across a formatting change, for which the corpus has no example.
+- **Row 10's extra candidates never ran** in a real document.
+- **Rows 2 and 3 placed nothing correctly.** M2's two cross-paragraph successes came from the scratch body, which had no tab at the start of a paragraph; in the real copy both cross-paragraph suggestions fail, as they did for the author. Today a suggestion whose text crosses a paragraph does not work, with or without the scan.
+- **Row 8 serves** here too: 27 placed out of 27 tried.
+- Still not answered: rows 9 (reuse), 11, 12, 16, 17 and H1 to H6.
+
 ## Target design
 
 One principle: **the location is fixed once, against text that does not change; Word is then asked only for exact things.** Matching model text to document text is still text matching. The difference is that it happens once, in pure code, against an immutable snapshot, where a second match is visible.
@@ -288,7 +339,7 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 
 | ID | Stage | Depends on | Outcome | Status |
 |---|---|---|---|---|
-| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline; M1 done (L6), M2 done (L8); rows 9, 11, 12, 16, 17 unmeasured |
+| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline; M1 done (L6), M2 done (L8), M3 done (L9); rows 9, 11, 12, 16, 17 unmeasured |
 | P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); other rows not authorized |
 | P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question | not authorized |
 | P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss | not authorized |
@@ -304,3 +355,4 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 - L6 (2026-12-10): M1 measured. The hub's `workflows.db` keeps the text sent with each analysis and `stylistic.db` every suggestion, so past analyses can be measured exactly, with no Word and no model call. Result in `## Measurements`: contexts match the sent text exactly in 384 of 384; pure addressing would place 99.0%; 14 of 17 reported failures are batch drift in shapes the rebase refuses; the rebase shape itself applied 30 of 30. Review assessment of b8c23ac: medium, `under_budget`, no review started.
 - L7 (2026-12-10): M2 prepared. Lab probe `replay` added in `reject-word-testing` (`src/taskpane/replayProbe.ts`, wired in `taskpane6.ts`, corpus served by a new `GET /lab-corpus` in `webpack.config.js`); the lab compiles with 51 add-in modules bundled. Corpus exported with `--export` to the session scratch folder, next to the copy of the hub databases; both hold real text and are deleted after the run. Not run: it needs a Word process on the user's desktop, which waits for the user's word. Lab changes are uncommitted in the lab repository.
 - L8 (2026-12-10): The user allowed Word processes ("Sí, dale, todos los que quieras"). Word was not running, so the lab ran in its own process: dev server with `LAB_DIR` in the session scratch folder, `office-addin-debugging start manifest.xml --no-debug`, autorun `replay` pinned to the sideload file. M2 ran in under two minutes; results in `## Measurements`. `addressingCorpus.mjs --facts` writes the per-suggestion classification (no text) to join with a replay log.
+- L9 (2026-12-10): The user answered "Of course" to replaying on one of the old copies in `.ignore/docxs/` to confirm rows 1, 4 and 10 with real formatting. M3 measured (see `## Measurements`). The lab probe gained the mode `replay-in-place` (uncommitted in `reject-word-testing`). The sideload tooling copies a given document as it is, so the scratch copy needs the lab's own `webextension` part written into it before launch; the first try opened the copy with the Stylistic panel it already carried and the probe never ran. Result: 16 of 16 reported failures in reach reproduce, rows 1, 4 and 10's extra candidates did nothing, the scan placed nothing correctly. No formatting change was under any analysed passage, so that case stays untested. Next, not authorized: P1 deletions of rows 1, 4 and the unused candidates of row 10.
