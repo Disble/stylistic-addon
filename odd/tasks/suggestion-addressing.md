@@ -88,6 +88,53 @@ Measurement needs two things, both proposed and not built:
 - Counters. Each apply reports which path produced its range and which branches ran. The observability adapter already logs most of them to the console (`src/adapters/observability/ConsoleApplySuggestionObservabilityAdapter.ts`); they need to be counted per run.
 - A replay corpus. Past analyses with all their suggestions are already stored (the hub keeps each analysis; the review ledger keeps each suggestion: `src/domain/review/ReviewLedger.types.ts`). Replaying them against a pristine **copy** of the manuscript gives the same input before and after every change. This is also the differential test S3 asks for: a change is acceptable only if every suggestion that applied before still applies, on the same text, or is reclassified on purpose.
 
+## Measurements
+
+### M1. Stored analyses, measured without Word (2026-12-10)
+
+Instrument: `scripts/measure/addressingCorpus.mjs`, run on a copy of the hub's databases. The hub keeps the exact text each analysis sent and every suggestion it returned. The script matches them with the add-in's own code (`TextSearchCore`, `sortByContextPosition`, `DeduplicateHandler`) and joins the apply failures the add-in reported. It prints counts only.
+
+Corpus: 20 analyses of 3 documents (2026-10-18 to 2026-12-10), 86,403 characters sent, 384 suggestions (342 tracked changes, 42 comments). One author, one manuscript family, one model setup: the numbers describe this use, not every use.
+
+| Question | Result |
+|---|---|
+| Does the model return the context as it was sent? | 384 of 384 found by exact comparison. No whitespace, quote or diacritic difference in any. |
+| Is the context unique in the sent text? | 384 of 384 occur once. |
+| Is the anchor unique in its context? | 382 once; 2 repeat (twice, three times). Both were applied, to the first occurrence. |
+| Longer than Word's 256-character search limit? | 1 context, 1 anchor. |
+| Anchor equal to its whole context? | 18 (4.7%). |
+| Context over more than one paragraph? | 3; in 2 of them the anchor itself crosses the break. |
+| Would pure, exact addressing place it in one spot? | 380 (99.0%). The other 4: 2 repeated anchors, 2 anchors across a paragraph break. |
+| Does an anchor applied earlier in the batch sit in its context (today's order)? | 61 (15.9%): 42 fully inside a one-paragraph context, 13 across the context's edge, 5 over the pending anchor, 1 in a multi-paragraph context. |
+| Do two suggestions' anchors overlap? | 10 suggestions (2.6%). |
+| Dropped by deduplication? | 0. |
+| Dropped by the hub as unplaceable? | 0. |
+
+Apply failures, for the 282 suggestions analyzed since failures are reported (2026-12-07): 17 failed (6.0%).
+
+| Earlier anchor in the context | Applied | Failed |
+|---|---|---|
+| none | 230 | 3 |
+| fully inside (the shape the context rebase handles) | 30 | 0 |
+| across the context's edge | 3 | 9 |
+| over the pending anchor | 0 | 4 |
+| multi-paragraph context | 0 | 1 |
+| not addressable (repeated anchor) | 2 | 0 |
+
+The 3 failures with no earlier anchor: the 259-character anchor, one anchor across a paragraph break, and one with no cause visible in the text.
+
+What M1 decides:
+
+- **The model does not drift; the add-in does.** Every context is an exact substring of what was sent. The fuzzy matching (rows 1, 2, 4) therefore bridges the gap between the sent text and Word's text, a gap the read boundary creates. With a faithful snapshot, addressing can be exact comparison and nothing else. This answers Judge B's question on model drift for this corpus: 0 of 384.
+- **Row 8 (context rebase) serves.** 30 of 30 suggestions in its shape applied. That they needed it is inferred (an earlier change sat in their context), not observed; M2 must confirm which context matched. It stays until the path that makes it unnecessary replaces it.
+- **Drift is the failure.** 14 of 17 failures (82%) have an earlier-applied anchor in a shape the rebase refuses. They are the price of searching for a description in text the batch already changed (root cause 2).
+- **Row 13 (deduplication) did nothing** in 384 suggestions. Not yet proof it can go: the hub may guarantee it, which must be checked first.
+- **Rows 3 and 5** matter rarely by count (1 long context) and always fail when they do (root cause 1).
+- **D1 and D3 are small**: overlapping anchors 2.6%, anchors across paragraphs 0.5%.
+- **Expected effect of the target design, as an estimate from this corpus**: 99.0% addressed exactly; the batch order stops mattering because targets are fixed before any change; the conflicts left are overlapping anchors (2.6%, D1), repeated anchors (0.5%) and anchors across paragraphs (0.5%, D3), each with a stated reason.
+
+Not measured by M1 (needs Word, M2): which search attempt resolves a locate in Word (rows 1, 2, 4), how often the locator widens to the paragraph (row 5), wrapper reuse and older-artifact branches (rows 9, 11), which replace-range candidate wins (row 10), the guard (row 12), navigation fallback (row 17), and H1 to H6.
+
 ## Target design
 
 One principle: **the location is fixed once, against text that does not change; Word is then asked only for exact things.** Matching model text to document text is still text matching. The difference is that it happens once, in pure code, against an immutable snapshot, where a second match is visible.
@@ -204,3 +251,4 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 - L3 (2026-12-10): Judgment Day on revision 1: approved, no severe finding, ten gaps confirmed by both judges. While it ran, the user set the method (S4): clean first, measure before removing, one simple validated design, no legacy or fallback branches. Revision 2: two root causes instead of one, an inventory of 17 compensations with the evidence needed for each, the design gaps stated as open questions Q1-Q10, hub hardening demoted to an alternative, and the stages reordered to measure, clean, validate, replace. Revision 2 is not re-judged.
 - L4 (2026-12-10): The user answered "Yes" to "¿Empiezo por P0 (medir) junto con el borrado de las pistas de posición?". Authorized: P0 and inventory row 7. Branch `refactor/suggestion-addressing`, on top of the three unpushed commits of `feat/optimistic-resolution`.
 - L5 (2026-12-10): Row 7 deleted. Removed `Suggestion.positionHint` and its type, the hint ordering, hint rebase, hint reseed and the Word reread behind them, and the patch fields only they read (`ApplyMutationPatch` is now the paragraph before and after). `LedgerSuggestion` and `toLedgerSuggestion` went with it: the ledger stores the suggestion as it is, and the stored format does not change. Four tests that only exercised hints were deleted and the rest rewritten on plain suggestions; one test added for the rule kept from the old path (a single suggestion does not read the document text). Production input took none of the removed branches, so apply order is unchanged: context position, or reverse order when the text cannot be read. Suite 784/784, `bun run validate` clean. Risk: none.
+- L6 (2026-12-10): M1 measured. The hub's `workflows.db` keeps the text sent with each analysis and `stylistic.db` every suggestion, so past analyses can be measured exactly, with no Word and no model call. Result in `## Measurements`: contexts match the sent text exactly in 384 of 384; pure addressing would place 99.0%; 14 of 17 reported failures are batch drift in shapes the rebase refuses; the rebase shape itself applied 30 of 30. Review assessment of b8c23ac: medium, `under_budget`, no review started.
