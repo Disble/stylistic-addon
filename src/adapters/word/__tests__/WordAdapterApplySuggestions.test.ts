@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandResult } from "../../../domain/DocumentApplication.types";
-import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import { getCommandMocks, installWordWithContext, makeSuggestion } from "./WordAdapterTestHelper";
 import { WordAdapter } from "../WordAdapter";
 
@@ -120,65 +118,6 @@ describe("WordAdapter.applySuggestions", () => {
       documentState: "pending-review",
       trackChangesActivatedForBatch: false,
       pendingComments: [],
-    });
-  });
-
-  it("rebuilds a localized reread hint from Word when the batch requests it", async () => {
-    const paragraphRange = {
-      text: "prefijo overlap-anchor sufijo",
-      load: vi.fn(),
-    };
-    const localizedRange = {
-      text: "prefijo overlap-anchor sufijo",
-      load: vi.fn(),
-      paragraphs: {
-        getFirst: () => ({
-          getRange: () => paragraphRange,
-        }),
-      },
-      search: vi.fn().mockReturnValue({
-        items: [{ text: "overlap-anchor", load: vi.fn() }],
-        load: vi.fn(),
-      }),
-    };
-
-    installWordWithContext({
-      document: {
-        contentControls: { load: vi.fn(), items: [] },
-        load: vi.fn(),
-        changeTrackingMode: "trackAll",
-        body: {
-          search: vi
-            .fn()
-            .mockReturnValueOnce({ items: [localizedRange], load: vi.fn() })
-            .mockReturnValue({ items: [], load: vi.fn() }),
-        },
-      },
-      sync: vi.fn().mockResolvedValue(undefined),
-    });
-
-    const rereadHint = await (
-      adapter as unknown as {
-        rereadSuggestionPositionHint: (
-          suggestion: Suggestion,
-          patch: NonNullable<CommandResult["mutationPatch"]>
-        ) => Promise<Suggestion["positionHint"] | undefined>;
-      }
-    ).rereadSuggestionPositionHint(makeSuggestion({ id: "s-overlap", anchor: "overlap-anchor" }), {
-      suggestionId: "s-legacy",
-      snapshotVersion: 1,
-      originalText: "texto viejo",
-      updatedText: "prefijo overlap-anchor sufijo",
-      deltaLength: -7,
-      affectedStart: 20,
-      affectedEnd: 30,
-    });
-
-    expect(rereadHint).toEqual({
-      start: 8,
-      end: 22,
-      snapshotVersion: 1,
-      source: "localized-reread",
     });
   });
 });

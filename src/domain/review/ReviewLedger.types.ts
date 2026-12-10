@@ -41,9 +41,6 @@ export type LedgerReviewRecord =
   | { kind: "resolved"; action: LedgerResolutionAction }
   | { kind: "closed"; status: LedgerClosedStatus };
 
-/** The persisted part of a suggestion: everything except transient apply hints. */
-export type LedgerSuggestion = Omit<Suggestion, "positionHint">;
-
 /** One suggestion of one analysis, with its review state. */
 export interface LedgerEntry {
   /** Hub analysis that produced the suggestion. */
@@ -52,7 +49,7 @@ export interface LedgerEntry {
   recordedAt: string;
   /** Whether the analysis covered a selection instead of the whole document. */
   isSelection: boolean;
-  suggestion: LedgerSuggestion;
+  suggestion: Suggestion;
   review: LedgerReviewRecord;
 }
 

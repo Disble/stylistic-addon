@@ -231,7 +231,6 @@ export class ApplySuggestionCommand {
         }
 
         const mutationPatch = this.mutationPatchBuilder.buildApplyMutationPatch(
-          this.suggestion,
           containingParagraphText,
           await this.readParagraphAfterMutation(context, containingParagraph)
         );

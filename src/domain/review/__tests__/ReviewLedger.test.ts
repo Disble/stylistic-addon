@@ -44,10 +44,8 @@ function record(
 }
 
 describe("ReviewLedger.recordAnalysis", () => {
-  it("records applied suggestions as pending and failed ones as apply-failed, without positionHint", () => {
-    const applied = suggestion("a1", {
-      positionHint: { start: 1, end: 3, snapshotVersion: 1, source: "snapshot" },
-    });
+  it("records applied suggestions as pending and failed ones as apply-failed", () => {
+    const applied = suggestion("a1");
     const failed = suggestion("a2");
 
     const snapshot = record(
@@ -63,7 +61,7 @@ describe("ReviewLedger.recordAnalysis", () => {
         analysisId: "analysis-1",
         recordedAt: "2026-12-09T10:00:00.000Z",
         isSelection: false,
-        suggestion: { ...applied, positionHint: undefined },
+        suggestion: applied,
         review: { kind: "pending" },
       },
       {
@@ -79,7 +77,6 @@ describe("ReviewLedger.recordAnalysis", () => {
         },
       },
     ]);
-    expect("positionHint" in snapshot.entries[0].suggestion).toBe(false);
   });
 
   it("keeps pending entries of earlier analyses and drops their processed and failed entries", () => {

@@ -16,7 +16,6 @@ import {
   isOpenReview,
   reconcileReviewRecord,
   toAppliedReviewRecord,
-  toLedgerSuggestion,
   toResolutionReviewRecord,
 } from "./ReviewLedger.helpers";
 import type {
@@ -72,7 +71,7 @@ export class ReviewLedger {
         analysisId: analysis.analysisId,
         recordedAt: analysis.recordedAt,
         isSelection: analysis.isSelection,
-        suggestion: toLedgerSuggestion(suggestion),
+        suggestion,
         review: toAppliedReviewRecord(failures.get(suggestion.id)),
       })
     );

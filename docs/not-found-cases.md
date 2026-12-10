@@ -62,12 +62,11 @@ them, so a new not-found must be logged here or captured by the hub log.
 `SuggestionTextRangeLocator.locateAnchorInContext`: it first searches the
 backend's `context` in the whole `body`, then searches `anchor` only inside that
 match (or its paragraph). If the `context` is not found, the result is
-`not-found` even when the anchor itself is in the document. Position hints only
-affect ordering, not location.
+`not-found` even when the anchor itself is in the document.
 
 **Prior evidence:** context drift is a known, lab-confirmed cause (H4,
 Experiment D in `reject-word-testing/BITACORA_APPLY_SUGGESTION_ISOLATION.md`,
-bug `1000-not-found`). Commit `7c00432` then ordered hintless batches by where
+bug `1000-not-found`). Commit `7c00432` then ordered batches by where
 each context sits in the document. That ordering does not cover overlapping
 contexts: when two suggestions share a sentence, the one whose context starts
 later is applied first and can still change text inside the other's context.

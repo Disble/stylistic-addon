@@ -1,7 +1,7 @@
 # Suggestion addressing (architecture analysis)
 
 Objective: find the architectural causes behind the "No encontrada" family and the 259-character apply failure, and replace the accumulated compensations with one simple, validated design.
-Status: analysis only, revision 2. No implementation is authorized; `## Tasks` lists proposed stages, none started. Revision 1 (sha256 `7b6505a3…`) was judged (see `## Judgment Day`); revision 2 folds in the confirmed findings and S4, and has not been re-judged. Test runner for any later work: `bun run test` (Vitest), `bun run validate`.
+Status: revision 2 of the analysis. Authorized so far: P0 (measure) and the position-hint part of P1 (L4). Branch `refactor/suggestion-addressing`. Nothing else is authorized. Revision 1 (sha256 `7b6505a3…`) was judged (see `## Judgment Day`); revision 2 folds in the confirmed findings and S4, and has not been re-judged. Test runner for any later work: `bun run test` (Vitest), `bun run validate`.
 
 ## Specs
 
@@ -187,18 +187,20 @@ JUDGMENT: APPROVED ✅ — neither judge found a claim that is false or a direct
 
 ## Tasks
 
-Proposed, not authorized. Order follows S4: measure, clean, validate, then replace.
+Order follows S4: measure, clean, validate, then replace. Only the rows marked authorized may be worked on.
 
-| ID | Stage | Depends on | Outcome |
-|---|---|---|---|
-| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory |
-| P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay |
-| P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question |
-| P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss |
-| P4 | Docs: rewrite `docs/architecture.md` §4 and §7 around the result | P3 | one description of how locating works |
+| ID | Stage | Depends on | Outcome | Status |
+|---|---|---|---|---|
+| P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline, in progress |
+| P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); other rows not authorized |
+| P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question | not authorized |
+| P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss | not authorized |
+| P4 | Docs: rewrite `docs/architecture.md` §4 and §7 around the result | P3 | one description of how locating works | not authorized |
 
 ## Log
 
 - L1 (2026-12-10): Origin. Beta 1.3.1-beta.5, selection of 3,555 characters, 3 "No encontradas" in `addin-apply-failures.log` (17:27:16Z): e838ba27 (259-character anchor, "No se pudo re-localizar el anchor dentro del wrapper operacional"), 656ac4d0 (context over two paragraphs, tail changed by an earlier suggestion), c58fcb5a (earlier anchor straddles the context end). For both drift failures the diagnostic read reported an unrelated paragraph. See `odd/tasks/comment-layout-latency.md` L38-L39.
 - L2 (2026-12-10): User asked for an analysis one level above the bug, then one level above that, then a Judgment Day on the conclusions (S1, S2). Revision 1 written from first-hand reading; Office.js facts checked against the API reference and `node_modules/@types/office-js/index.d.ts` (`uniqueLocalId` `:107017`, `getParagraphByUniqueLocalId` `:102294`, `expandTo` `:108454`, no `DocumentRangeOptions`).
 - L3 (2026-12-10): Judgment Day on revision 1: approved, no severe finding, ten gaps confirmed by both judges. While it ran, the user set the method (S4): clean first, measure before removing, one simple validated design, no legacy or fallback branches. Revision 2: two root causes instead of one, an inventory of 17 compensations with the evidence needed for each, the design gaps stated as open questions Q1-Q10, hub hardening demoted to an alternative, and the stages reordered to measure, clean, validate, replace. Revision 2 is not re-judged.
+- L4 (2026-12-10): The user answered "Yes" to "¿Empiezo por P0 (medir) junto con el borrado de las pistas de posición?". Authorized: P0 and inventory row 7. Branch `refactor/suggestion-addressing`, on top of the three unpushed commits of `feat/optimistic-resolution`.
+- L5 (2026-12-10): Row 7 deleted. Removed `Suggestion.positionHint` and its type, the hint ordering, hint rebase, hint reseed and the Word reread behind them, and the patch fields only they read (`ApplyMutationPatch` is now the paragraph before and after). `LedgerSuggestion` and `toLedgerSuggestion` went with it: the ledger stores the suggestion as it is, and the stored format does not change. Four tests that only exercised hints were deleted and the rest rewritten on plain suggestions; one test added for the rule kept from the old path (a single suggestion does not read the document text). Production input took none of the removed branches, so apply order is unchanged: context position, or reverse order when the text cannot be read. Suite 784/784, `bun run validate` clean. Risk: none.

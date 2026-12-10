@@ -228,13 +228,7 @@ function applyReturnsParagraph(suggestionId: string, before: string, after: stri
       success: true,
       commandId: suggestion.id,
       mutationPatch: {
-        suggestionId: suggestion.id,
-        snapshotVersion: 1,
         originalText: before,
-        updatedText: before,
-        deltaLength: 0,
-        affectedStart: 0,
-        affectedEnd: 0,
         observedText: after,
       },
     };

@@ -52,10 +52,7 @@ describe("BatchApplyOrchestrator", () => {
     });
     const orchestrator = makeOrchestrator({ getDocumentReviewState });
 
-    const result = await orchestrator.run([
-      makeSuggestion("s-early", 20, 30),
-      makeSuggestion("s-late", 120, 130),
-    ]);
+    const result = await orchestrator.run([makeSuggestion("s-early"), makeSuggestion("s-late")]);
 
     expect(events).toEqual(["apply:s-late", "apply:s-early", "review-state"]);
     expect(result.pendingComments).toEqual([
@@ -80,10 +77,7 @@ describe("BatchApplyOrchestrator", () => {
       } as CommandResult);
     const orchestrator = makeOrchestrator();
 
-    const result = await orchestrator.run([
-      makeSuggestion("s-early", 20, 30),
-      makeSuggestion("s-late", 120, 130),
-    ]);
+    const result = await orchestrator.run([makeSuggestion("s-early"), makeSuggestion("s-late")]);
 
     expect(result.pendingComments).toEqual([{ suggestionId: "s-early", tag: "t", content: "c" }]);
     expect(result.failedSuggestions).toHaveLength(1);
@@ -93,38 +87,25 @@ describe("BatchApplyOrchestrator", () => {
     hoistedCommandMocks.execute.mockResolvedValue({ success: false, commandId: "x", error: "no" });
     const orchestrator = makeOrchestrator();
 
-    const result = await orchestrator.run([makeSuggestion("s-1", 20, 30)]);
+    const result = await orchestrator.run([makeSuggestion("s-1")]);
 
     expect(result.pendingComments).toEqual([]);
   });
 
-  it("orders snapshot-comparable suggestions from later to earlier positions", async () => {
-    const orchestrator = makeOrchestrator();
-    const early = makeSuggestion("s-early", 20, 30);
-    const middle = makeSuggestion("s-middle", 80, 90);
-    const late = makeSuggestion("s-late", 120, 130);
-
-    await orchestrator.run([middle, late, early]);
-
-    expect(hoistedCommandMocks.constructor).toHaveBeenNthCalledWith(1, late);
-    expect(hoistedCommandMocks.constructor).toHaveBeenNthCalledWith(2, middle);
-    expect(hoistedCommandMocks.constructor).toHaveBeenNthCalledWith(3, early);
-  });
-
-  it("applies hintless suggestions from the document's last context to its first", async () => {
+  it("applies suggestions from the document's last context to its first", async () => {
     const documentText =
       "Tardó mucho en darse cuenta de que el café, y el sabor amargo, no le gustaban.\rFin.";
     const orchestrator = makeOrchestrator({
       readDocumentText: vi.fn().mockResolvedValue(documentText),
     });
-    const spanning = makeHintlessSuggestion(
+    const spanning = makeSuggestionAt(
       "s-spanning",
       "en darse cuenta",
       "Tardó mucho en darse cuenta de que el café, y el sabor amargo, no le gustaban."
     );
-    const inner = makeHintlessSuggestion("s-inner", ", y el sabor", "el café, y el sabor amargo");
-    const last = makeHintlessSuggestion("s-last", "Fin", "Fin.");
-    const missing = makeHintlessSuggestion("s-missing", "nada", "no está en el documento");
+    const inner = makeSuggestionAt("s-inner", ", y el sabor", "el café, y el sabor amargo");
+    const last = makeSuggestionAt("s-last", "Fin", "Fin.");
+    const missing = makeSuggestionAt("s-missing", "nada", "no está en el documento");
 
     await orchestrator.run([spanning, last, inner, missing]);
 
@@ -133,12 +114,22 @@ describe("BatchApplyOrchestrator", () => {
     );
   });
 
-  it("applies hintless suggestions in reverse order when the document text is unavailable", async () => {
+  it("does not read the document text to order a single suggestion", async () => {
+    const readDocumentText = vi.fn().mockResolvedValue("context-s-1");
+    const orchestrator = makeOrchestrator({ readDocumentText });
+
+    await orchestrator.run([makeSuggestion("s-1")]);
+
+    expect(readDocumentText).not.toHaveBeenCalled();
+    expect(hoistedCommandMocks.constructor).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies suggestions in reverse order when the document text is unavailable", async () => {
     const orchestrator = makeOrchestrator({
       readDocumentText: vi.fn().mockRejectedValue(new Error("Word unavailable")),
     });
-    const first = makeHintlessSuggestion("s-first", "a", "a b");
-    const second = makeHintlessSuggestion("s-second", "c", "c d");
+    const first = makeSuggestionAt("s-first", "a", "a b");
+    const second = makeSuggestionAt("s-second", "c", "c d");
 
     await orchestrator.run([first, second]);
 
@@ -147,117 +138,12 @@ describe("BatchApplyOrchestrator", () => {
     );
   });
 
-  it("marks overlapping comparable hints for local reread and rebases safe later hints", async () => {
-    const orchestrator = makeOrchestrator();
-    const applied = makeLegacySuggestion("s-applied");
-    const overlapping = makeSuggestion("s-overlap", 45, 55);
-    const safeLater = makeSuggestion("s-safe", 100, 110);
-
-    hoistedCommandMocks.execute
-      .mockResolvedValueOnce({
-        success: true,
-        commandId: "s-applied",
-        mutationPatch: {
-          suggestionId: "s-applied",
-          snapshotVersion: 1,
-          originalText: "abcdefghij",
-          updatedText: "abc",
-          deltaLength: -7,
-          affectedStart: 40,
-          affectedEnd: 50,
-        },
-      })
-      .mockResolvedValueOnce({ success: true, commandId: "s-safe" })
-      .mockResolvedValueOnce({ success: true, commandId: "s-overlap" });
-
-    await orchestrator.run([overlapping, safeLater, applied]);
-
-    expect(hoistedCommandMocks.constructor).toHaveBeenNthCalledWith(1, applied);
-    expect(hoistedCommandMocks.constructor).toHaveBeenNthCalledWith(2, {
-      ...safeLater,
-      positionHint: {
-        start: 100,
-        end: 110,
-        snapshotVersion: 0,
-        source: "snapshot",
-      },
-    });
-    expect(hoistedCommandMocks.constructor).toHaveBeenNthCalledWith(3, {
-      ...overlapping,
-      positionHint: {
-        start: 45,
-        end: 55,
-        snapshotVersion: 0,
-        source: "snapshot",
-      },
-    });
-  });
-
-  it("uses localized reread when a reread-required hint cannot be reseeded from the latest patch", async () => {
-    const rereadSuggestionPositionHint = vi.fn().mockResolvedValue({
-      start: 210,
-      end: 224,
-      snapshotVersion: 1,
-      source: "localized-reread",
-    });
-    const orchestrator = makeOrchestrator({ rereadSuggestionPositionHint });
-
-    const overlapping: Suggestion = {
-      ...makeSuggestion("s-overlap", 24, 49),
-      anchor: "anchor-missing-from-patch",
-      positionHint: {
-        start: 24,
-        end: 49,
-        snapshotVersion: 0,
-        source: "snapshot",
-        requiresLocalReread: true,
-      },
-    };
-    const safeLater = makeSuggestion("s-safe", 100, 110);
-    const applied = makeLegacySuggestion("s-legacy");
-    const latestPatch = {
-      suggestionId: "s-legacy",
-      snapshotVersion: 1,
-      originalText: "012345678901234567890123unchanged tail",
-      updatedText: "01234567890123456unchanged tail",
-      deltaLength: -7,
-      affectedStart: 20,
-      affectedEnd: 30,
-    };
-
-    hoistedCommandMocks.execute
-      .mockResolvedValueOnce({
-        success: true,
-        commandId: "s-legacy",
-        mutationPatch: latestPatch,
-      })
-      .mockResolvedValueOnce({ success: true, commandId: "s-safe" })
-      .mockResolvedValueOnce({ success: true, commandId: "s-overlap" });
-
-    await orchestrator.run([overlapping, safeLater, applied]);
-
-    expect(rereadSuggestionPositionHint).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "s-overlap" }),
-      latestPatch
-    );
-    expect(hoistedCommandMocks.constructor).toHaveBeenNthCalledWith(3, {
-      ...overlapping,
-      positionHint: {
-        start: 210,
-        end: 224,
-        snapshotVersion: 1,
-        source: "localized-reread",
-        requiresLocalReread: false,
-      },
-    });
-  });
-
   it("activates Track Changes only once for the first track-change suggestion", async () => {
     const ensureTrackChangesActive = vi.fn().mockResolvedValue(true);
     const orchestrator = makeOrchestrator({ ensureTrackChangesActive });
-    const commentOnly = makeSuggestion("s-comment", 10, 20, "comment-only");
-    const trackA = makeSuggestion("s-track-a", 40, 50);
-    const trackB = makeSuggestion("s-track-b", 80, 90);
+    const commentOnly = makeSuggestion("s-comment", "comment-only");
+    const trackA = makeSuggestion("s-track-a");
+    const trackB = makeSuggestion("s-track-b");
 
     const result = await orchestrator.run([commentOnly, trackA, trackB]);
 
@@ -267,7 +153,7 @@ describe("BatchApplyOrchestrator", () => {
 
   it("carries the locate diagnosis of a command into its not-found failure", async () => {
     const orchestrator = makeOrchestrator();
-    const suggestion = makeLegacySuggestion("s-stale");
+    const suggestion = makeSuggestion("s-stale");
     const locateFailure = { stage: "context" as const, observedText: "El reloj y audífonos." };
     hoistedCommandMocks.execute.mockResolvedValueOnce({
       success: false,
@@ -290,10 +176,10 @@ describe("BatchApplyOrchestrator", () => {
 
   it("lists, on each failure, the suggestions this batch applied before it, oldest first", async () => {
     const orchestrator = makeOrchestrator();
-    const first = makeLegacySuggestion("s-first");
-    const second = makeLegacySuggestion("s-second");
-    const failedEarly = makeLegacySuggestion("s-failed-early");
-    const failedLate = makeLegacySuggestion("s-failed-late");
+    const first = makeSuggestion("s-first");
+    const second = makeSuggestion("s-second");
+    const failedEarly = makeSuggestion("s-failed-early");
+    const failedLate = makeSuggestion("s-failed-late");
     hoistedCommandMocks.execute.mockImplementation(async (suggestion) =>
       suggestion.id.startsWith("s-failed")
         ? {
@@ -339,9 +225,9 @@ describe("BatchApplyOrchestrator", () => {
         }),
       deriveDocumentState: vi.fn().mockReturnValue("pending-review"),
     });
-    const notFound = makeLegacySuggestion("s-not-found");
-    const covered = makeLegacySuggestion("s-covered");
-    const success = makeLegacySuggestion("s-success");
+    const notFound = makeSuggestion("s-not-found");
+    const covered = makeSuggestion("s-covered");
+    const success = makeSuggestion("s-success");
 
     hoistedCommandMocks.execute
       .mockResolvedValueOnce({
@@ -400,10 +286,6 @@ function makeOrchestrator(
       trackChangesActive: boolean;
     }>;
     deriveDocumentState: () => "idle" | "pending-review" | "ready-to-disable-track-changes";
-    rereadSuggestionPositionHint: (
-      suggestion: Suggestion,
-      patch: NonNullable<CommandResult["mutationPatch"]>
-    ) => Promise<Suggestion["positionHint"] | undefined>;
     readDocumentText: () => Promise<string>;
   }> = {}
 ): BatchApplyOrchestrator {
@@ -419,12 +301,7 @@ function makeOrchestrator(
   });
 }
 
-function makeSuggestion(
-  id: string,
-  start: number,
-  end: number,
-  type: Suggestion["type"] = "track-change"
-): Suggestion {
+function makeSuggestion(id: string, type: Suggestion["type"] = "track-change"): Suggestion {
   return {
     id,
     anchor: `anchor-${id}`,
@@ -434,28 +311,9 @@ function makeSuggestion(
     category: "category",
     severity: "medium",
     type,
-    positionHint: {
-      start,
-      end,
-      snapshotVersion: 0,
-      source: "snapshot",
-    },
   };
 }
 
-function makeLegacySuggestion(id: string): Suggestion {
-  return {
-    id,
-    anchor: `anchor-${id}`,
-    context: `context-${id}`,
-    suggestedText: `replacement-${id}`,
-    justification: "justification",
-    category: "category",
-    severity: "medium",
-    type: "track-change",
-  };
-}
-
-function makeHintlessSuggestion(id: string, anchor: string, context: string): Suggestion {
-  return { ...makeLegacySuggestion(id), anchor, context };
+function makeSuggestionAt(id: string, anchor: string, context: string): Suggestion {
+  return { ...makeSuggestion(id), anchor, context };
 }

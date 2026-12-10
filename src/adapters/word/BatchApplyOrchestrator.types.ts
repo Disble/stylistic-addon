@@ -1,9 +1,7 @@
-import type { CommandResult } from "../../domain/DocumentApplication.types";
 import type {
   DocumentReviewState,
   DocumentReviewUiState,
 } from "../../domain/review/DocumentReviewStateMachine.types";
-import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 
 /** Injected capabilities required by the orchestrator. */
 export type BatchApplyDependencies = {
@@ -13,13 +11,8 @@ export type BatchApplyDependencies = {
   getDocumentReviewState: () => Promise<DocumentReviewState>;
   /** Derives the explicit UI state from a review snapshot. */
   deriveDocumentState: (state: DocumentReviewState) => DocumentReviewUiState;
-  /** Reads the document body text, used to apply hintless suggestions last context first. */
+  /** Reads the document body text, used to apply suggestions last context first. */
   readDocumentText?: () => Promise<string>;
-  /** Optionally refreshes one snapshot hint when local patch reseed is insufficient. */
-  rereadSuggestionPositionHint?: (
-    suggestion: Suggestion,
-    patch: NonNullable<CommandResult["mutationPatch"]>
-  ) => Promise<Suggestion["positionHint"] | undefined>;
 };
 
 /** Where one applied change sits in a paragraph, before and after it. */

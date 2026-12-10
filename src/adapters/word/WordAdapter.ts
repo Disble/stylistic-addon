@@ -11,7 +11,6 @@
 
 import type {
   ApplySuggestionsResult,
-  CommandResult,
   PendingSuggestionComment,
 } from "../../domain/DocumentApplication.types";
 import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents.types";
@@ -33,7 +32,7 @@ import { WordAppliedSuggestionInspector } from "./WordAppliedSuggestionInspector
 import { WordSelectionMonitorAdapter } from "./WordSelectionMonitorAdapter";
 import { WordSuggestionNavigationAdapter } from "./WordSuggestionNavigationAdapter";
 import { WordDocumentIdentityAdapter } from "./WordDocumentIdentityAdapter";
-import type { TextLocator, WordSearchContainer } from "./WordTextLocatorContext.types";
+import type { TextLocator } from "./WordTextLocatorContext.types";
 import { getDefaultTextLocator } from "./WordTextLocatorContext";
 import { WordTextSourceAdapter } from "./WordTextSourceAdapter";
 import { WordTrackChangesAdapter } from "./WordTrackChangesAdapter";
@@ -93,8 +92,6 @@ export class WordAdapter implements IDocumentPort {
           await context.sync();
           return body.text;
         }),
-      rereadSuggestionPositionHint: (suggestion, patch) =>
-        this.rereadSuggestionPositionHint(suggestion, patch),
     });
     return orchestrator.run(suggestions, onProgress);
   }
@@ -102,60 +99,6 @@ export class WordAdapter implements IDocumentPort {
   /** Inserts the comments an apply batch left pending, in one `Word.run`. */
   async insertPendingComments(comments: readonly PendingSuggestionComment[]): Promise<void> {
     return this.pendingCommentExecutor.insertAll(comments);
-  }
-
-  /** Rebuilds one localized hint from real Word after local patch reseed stops being trustworthy. */
-  private async rereadSuggestionPositionHint(
-    suggestion: Suggestion,
-    patch: NonNullable<CommandResult["mutationPatch"]>
-  ): Promise<Suggestion["positionHint"] | undefined> {
-    return Word.run(async (context) => {
-      const body: WordSearchContainer = context.document.body;
-      const localizedRange = await this.suggestionNavigationAdapter.searchWithFallback(
-        context,
-        body,
-        patch.updatedText
-      );
-      if (!localizedRange) {
-        return undefined;
-      }
-
-      localizedRange.load("text");
-      const containingParagraph = localizedRange.paragraphs.getFirst().getRange("Whole");
-      containingParagraph.load("text");
-      await context.sync();
-
-      const anchorRange =
-        (await this.suggestionNavigationAdapter.searchWithFallback(
-          context,
-          localizedRange,
-          suggestion.anchor
-        )) ??
-        (await this.suggestionNavigationAdapter.searchWithFallback(
-          context,
-          containingParagraph,
-          suggestion.anchor
-        ));
-
-      if (!anchorRange) {
-        return undefined;
-      }
-
-      const localizedStart = localizedRange.text.indexOf(suggestion.anchor);
-      const paragraphStart = containingParagraph.text.indexOf(suggestion.anchor);
-      const start = localizedStart >= 0 ? localizedStart : paragraphStart;
-      if (start < 0) {
-        return undefined;
-      }
-
-      return {
-        start,
-        end: start + suggestion.anchor.length,
-        snapshotVersion: patch.snapshotVersion,
-        ...(patch.paragraphId ? { paragraphId: patch.paragraphId } : {}),
-        source: "localized-reread",
-      };
-    });
   }
 
   /** Returns the current document-derived Stylistic review state. */

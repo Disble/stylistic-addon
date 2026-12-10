@@ -1,18 +1,6 @@
 import type { SuggestionApplicationFailure } from "../DocumentApplication.types";
-import type { Suggestion } from "../suggestion/Suggestion.types";
 import { PRE_MUTATION_RESOLUTION_PHASES } from "./ReviewLedger.constants";
-import type {
-  LedgerEntry,
-  LedgerReviewRecord,
-  LedgerSuggestion,
-  RecordedResolution,
-} from "./ReviewLedger.types";
-
-/** Drops transient apply hints so only the suggestion's own content is persisted. */
-export function toLedgerSuggestion(suggestion: Suggestion): LedgerSuggestion {
-  const { positionHint: _positionHint, ...persisted } = suggestion;
-  return persisted;
-}
+import type { LedgerEntry, LedgerReviewRecord, RecordedResolution } from "./ReviewLedger.types";
 
 /** Review record of a freshly applied suggestion, from its apply failure if any. */
 export function toAppliedReviewRecord(

@@ -109,31 +109,10 @@ export interface ApplySuggestionsResult extends InsertionResult {
   pendingComments: PendingSuggestionComment[];
 }
 
-/** Localized mutation patch captured after a successful real-Word apply. */
+/** Paragraph of a successful real-Word apply, before and after the change. */
 export interface ApplyMutationPatch {
-  /** Suggestion whose successful apply produced this patch. */
-  suggestionId: string;
-
-  /** Snapshot version after this successful mutation has been applied. */
-  snapshotVersion: number;
-
-  /** Optional paragraph/local-container identity for localized recovery. */
-  paragraphId?: string;
-
-  /** Paragraph or local container text before the mutation. */
+  /** Paragraph text before the mutation. */
   originalText: string;
-
-  /** Paragraph or local container text after the mutation. */
-  updatedText: string;
-
-  /** Length delta produced by the replacement in the local text. */
-  deltaLength: number;
-
-  /** Snapshot-local start offset of the affected anchor. */
-  affectedStart: number;
-
-  /** Snapshot-local end offset of the original affected anchor. */
-  affectedEnd: number;
 
   /**
    * Paragraph text Word exposes after the mutation, tracked changes included.

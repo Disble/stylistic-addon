@@ -15,34 +15,20 @@ describe("ApplySuggestionMutationPatchBuilder", () => {
     expect(builder.classifyChange(makeSuggestion())).toBe("replace");
   });
 
-  it("builds a localized mutation patch from the container text", () => {
+  it("records the paragraph before the change, and after it only when Word shows a difference", () => {
     const builder = new ApplySuggestionMutationPatchBuilder();
 
+    expect(builder.buildApplyMutationPatch("Antes texto original.")).toEqual({
+      originalText: "Antes texto original.",
+    });
     expect(
-      builder.buildApplyMutationPatch(
-        makeSuggestion({
-          id: "patch-1",
-          anchor: "texto original",
-          suggestedText: "texto sugerido",
-          positionHint: {
-            start: 10,
-            end: 24,
-            snapshotVersion: 4,
-            paragraphId: "p-1",
-            source: "snapshot",
-          },
-        }),
-        "Antes texto original y después."
-      )
+      builder.buildApplyMutationPatch("Antes texto original.", "Antes texto original.")
+    ).toEqual({ originalText: "Antes texto original." });
+    expect(
+      builder.buildApplyMutationPatch("Antes texto original.", "Antes texto sugeridooriginal.")
     ).toEqual({
-      suggestionId: "patch-1",
-      snapshotVersion: 5,
-      paragraphId: "p-1",
-      originalText: "Antes texto original y después.",
-      updatedText: "Antes texto sugerido y después.",
-      deltaLength: 0,
-      affectedStart: 6,
-      affectedEnd: 20,
+      originalText: "Antes texto original.",
+      observedText: "Antes texto sugeridooriginal.",
     });
   });
 

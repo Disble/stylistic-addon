@@ -301,15 +301,7 @@ describe("ApplySuggestionCommand content-control recovery", () => {
         tag: "stylistic:track-change:replace-patch-1",
         content: "[Estilo]\nMejora la claridad",
       },
-      mutationPatch: {
-        suggestionId: "replace-patch-1",
-        snapshotVersion: 1,
-        originalText: paragraphText,
-        updatedText: "Antes texto sugerido y después.",
-        deltaLength: 0,
-        affectedStart: 6,
-        affectedEnd: 20,
-      },
+      mutationPatch: { originalText: paragraphText },
     });
   });
 
@@ -381,15 +373,7 @@ describe("ApplySuggestionCommand content-control recovery", () => {
     expect(result).toMatchObject({
       success: true,
       commandId: "delete-only-1",
-      mutationPatch: {
-        suggestionId: "delete-only-1",
-        snapshotVersion: 1,
-        originalText: "Contexto con texto original.",
-        updatedText: "Contexto con .",
-        deltaLength: -14,
-        affectedStart: 13,
-        affectedEnd: 27,
-      },
+      mutationPatch: { originalText: "Contexto con texto original." },
     });
     expect(env.anchorRange.insertText).toHaveBeenCalledWith("", "Replace");
     expect(result.pendingComment).toEqual({

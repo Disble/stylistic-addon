@@ -6,19 +6,6 @@ import type {
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
 import type { ChangeSite } from "./BatchApplyOrchestrator.types";
 
-/** Returns true when two hints belong to the same comparable snapshot scope. */
-export function areComparableSnapshotHints(
-  left: Suggestion["positionHint"],
-  right: Suggestion["positionHint"]
-): left is NonNullable<Suggestion["positionHint"]> {
-  return (
-    left?.source === "snapshot" &&
-    right?.source === "snapshot" &&
-    left.snapshotVersion === right.snapshotVersion &&
-    left.paragraphId === right.paragraphId
-  );
-}
-
 /**
  * Orders suggestions from the last context in the document to the first, so
  * applying one never edits text inside a context still waiting to be found.

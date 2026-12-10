@@ -9,16 +9,12 @@ import type {
 /** Best-effort console diagnostics for apply-suggestion Word mutations. */
 export class ConsoleApplySuggestionObservabilityAdapter {
   /** Emits the prepared application order for a batch. */
-  logPreparedApplicationOrder(
-    suggestions: Array<Pick<Suggestion, "id" | "type" | "positionHint">>
-  ): void {
+  logPreparedApplicationOrder(suggestions: Array<Pick<Suggestion, "id" | "type">>): void {
     console.log(
       "📝 [BatchApplyOrchestrator] Orden de aplicación preparado",
       suggestions.map((suggestion) => ({
         id: suggestion.id,
         type: suggestion.type,
-        hasPositionHint: suggestion.positionHint !== undefined,
-        positionHint: suggestion.positionHint,
       }))
     );
   }

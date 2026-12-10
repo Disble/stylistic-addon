@@ -32,7 +32,6 @@ import { applySuggestionObservability } from "../observability/ConsoleApplySugge
 import { ApplySuggestionCommand } from "./ApplySuggestionCommand";
 import type { ApplySuggestionCommandResult } from "./ApplySuggestionCommand.types";
 import {
-  areComparableSnapshotHints,
   inferApplicationFailureReason,
   rebasePendingContexts,
   sortByContextPosition,
@@ -75,40 +74,18 @@ export class BatchApplyOrchestrator {
       };
     }
 
-    let pendingSuggestions = await this.sortByDocumentPosition([...suggestions]);
+    const pendingSuggestions = await this.sortByContextPosition(suggestions);
     applySuggestionObservability.logPreparedApplicationOrder(pendingSuggestions);
 
     const failedSuggestions: SuggestionApplicationFailure[] = [];
     let successCount = 0;
     let trackChangesPrepared = false;
     let trackChangesActivatedForBatch = false;
-    let latestMutationPatch: CommandResult["mutationPatch"];
     const rebasedContexts = new Map<string, string>();
     const appliedIds: string[] = [];
     const pendingComments: PendingSuggestionComment[] = [];
 
-    while (pendingSuggestions.length > 0) {
-      for (const suggestion of pendingSuggestions) {
-        await this.reseedSuggestionHintFromLatestPatch(suggestion, latestMutationPatch);
-      }
-
-      if (
-        pendingSuggestions.every(
-          (pendingSuggestion) =>
-            pendingSuggestion.positionHint?.source === "snapshot" &&
-            pendingSuggestion.positionHint.snapshotVersion ===
-              pendingSuggestions[0]?.positionHint?.snapshotVersion &&
-            pendingSuggestion.positionHint.paragraphId ===
-              pendingSuggestions[0]?.positionHint?.paragraphId
-        )
-      ) {
-        pendingSuggestions = await this.sortByDocumentPosition(pendingSuggestions);
-      }
-      const suggestion = pendingSuggestions.shift();
-      if (!suggestion) {
-        break;
-      }
-
+    for (const [index, suggestion] of pendingSuggestions.entries()) {
       const trackChangesState = await this.prepareTrackChangesForSuggestion(
         suggestion,
         trackChangesPrepared
@@ -132,12 +109,9 @@ export class BatchApplyOrchestrator {
 
       this.collectPendingComment(commandResult, pendingComments);
 
-      this.rebasePendingSnapshotHints(pendingSuggestions, suggestion, commandResult);
-
       if (commandResult.success && commandResult.mutationPatch) {
-        latestMutationPatch = commandResult.mutationPatch;
         rebasePendingContexts(
-          pendingSuggestions,
+          pendingSuggestions.slice(index + 1),
           suggestion,
           commandResult.mutationPatch,
           rebasedContexts
@@ -172,42 +146,11 @@ export class BatchApplyOrchestrator {
   // -------------------------------------------------------------------------
 
   /**
-   * Sorts suggestions by snapshot-derived document position when available,
-   * otherwise by where each context sits in the document text, falling back to
-   * reverse array order only when that text cannot be read.
+   * Orders suggestions by where each context sits in the current document text,
+   * falling back to reverse array order only when that text cannot be read.
    */
-  private async sortByDocumentPosition(suggestions: Suggestion[]): Promise<Suggestion[]> {
-    if (suggestions.length <= 1) return suggestions;
-
-    const firstHint = suggestions[0]?.positionHint;
-    const allHaveComparableSnapshotHints = suggestions.every((suggestion) =>
-      areComparableSnapshotHints(firstHint, suggestion.positionHint)
-    );
-
-    if (allHaveComparableSnapshotHints) {
-      return [...suggestions].sort((left, right) => {
-        const leftRequiresReread = left.positionHint?.requiresLocalReread === true;
-        const rightRequiresReread = right.positionHint?.requiresLocalReread === true;
-
-        if (leftRequiresReread !== rightRequiresReread) {
-          return leftRequiresReread ? 1 : -1;
-        }
-
-        const endDifference = (right.positionHint?.end ?? 0) - (left.positionHint?.end ?? 0);
-
-        if (endDifference !== 0) {
-          return endDifference;
-        }
-
-        return (right.positionHint?.start ?? 0) - (left.positionHint?.start ?? 0);
-      });
-    }
-
-    return this.sortByContextPosition(suggestions);
-  }
-
-  /** Orders hintless suggestions by context position in the current document text. */
   private async sortByContextPosition(suggestions: Suggestion[]): Promise<Suggestion[]> {
+    if (suggestions.length <= 1) return suggestions;
     if (!this.deps.readDocumentText) return [...suggestions].reverse();
 
     try {
@@ -318,101 +261,5 @@ export class BatchApplyOrchestrator {
       total,
       `Aplicando sugerencia ${completedCount} de ${total}...`
     );
-  }
-
-  /** Applies a minimal delta rebase to later snapshot hints after a successful patch. */
-  private rebasePendingSnapshotHints(
-    suggestions: Suggestion[],
-    appliedSuggestion: Suggestion,
-    commandResult: CommandResult
-  ): void {
-    const patch = commandResult.mutationPatch;
-    if (!commandResult.success || !patch || patch.deltaLength === 0) {
-      return;
-    }
-
-    const appliedHint = appliedSuggestion.positionHint;
-    if (appliedHint?.source !== "snapshot") {
-      return;
-    }
-
-    for (const suggestion of suggestions) {
-      if (suggestion.id === appliedSuggestion.id) {
-        continue;
-      }
-
-      const hint = suggestion.positionHint;
-      if (hint?.source !== "snapshot") {
-        continue;
-      }
-
-      if (!areComparableSnapshotHints(appliedHint, hint)) {
-        suggestion.positionHint = {
-          ...hint,
-          requiresLocalReread: true,
-        };
-        continue;
-      }
-
-      if (hint.end > appliedHint.start && hint.start < appliedHint.end) {
-        suggestion.positionHint = {
-          ...hint,
-          requiresLocalReread: true,
-        };
-        continue;
-      }
-
-      if (hint.start >= appliedHint.end) {
-        suggestion.positionHint = {
-          ...hint,
-          start: hint.start + patch.deltaLength,
-          end: hint.end + patch.deltaLength,
-        };
-      }
-    }
-  }
-
-  /** Reseeds one reread-required snapshot hint from the latest localized patch when possible. */
-  private async reseedSuggestionHintFromLatestPatch(
-    suggestion: Suggestion,
-    patch: CommandResult["mutationPatch"]
-  ): Promise<void> {
-    const hint = suggestion.positionHint;
-    if (hint?.source !== "snapshot" || hint.requiresLocalReread !== true) {
-      return;
-    }
-
-    if (!patch) {
-      return;
-    }
-
-    const reseededStart = patch.updatedText.indexOf(suggestion.anchor);
-    if (reseededStart < 0) {
-      if (!this.deps.rereadSuggestionPositionHint) {
-        return;
-      }
-
-      const refreshedHint = await this.deps.rereadSuggestionPositionHint(suggestion, patch);
-      if (!refreshedHint) {
-        return;
-      }
-
-      suggestion.positionHint = {
-        ...refreshedHint,
-        snapshotVersion: refreshedHint.snapshotVersion,
-        paragraphId: refreshedHint.paragraphId,
-        requiresLocalReread: false,
-      };
-      return;
-    }
-
-    suggestion.positionHint = {
-      ...hint,
-      start: reseededStart,
-      end: reseededStart + suggestion.anchor.length,
-      snapshotVersion: patch.snapshotVersion,
-      paragraphId: patch.paragraphId,
-      requiresLocalReread: false,
-    };
   }
 }

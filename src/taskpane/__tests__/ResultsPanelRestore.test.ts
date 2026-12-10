@@ -17,7 +17,7 @@ function entry(
   review: LedgerReviewRecord,
   overrides: Partial<LedgerEntry> = {}
 ): LedgerEntry {
-  const { positionHint: _positionHint, ...suggestion } = makeSuggestion({ id });
+  const suggestion = makeSuggestion({ id });
   return {
     analysisId: "analysis-1",
     recordedAt: "2026-12-09T10:00:00.000Z",

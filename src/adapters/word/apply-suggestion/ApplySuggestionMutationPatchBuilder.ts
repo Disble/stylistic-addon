@@ -2,7 +2,7 @@ import type { ApplyMutationPatch, ChangeType } from "../../../domain/DocumentApp
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 
 /**
- * Encapsulates change classification and localized patch generation.
+ * Encapsulates change classification and the paragraph record of an apply.
  */
 export class ApplySuggestionMutationPatchBuilder {
   /**
@@ -20,31 +20,10 @@ export class ApplySuggestionMutationPatchBuilder {
     return "replace";
   }
 
-  /** Builds a localized mutation patch from one successful anchor replacement. */
-  buildApplyMutationPatch(
-    suggestion: Suggestion,
-    containerText: string,
-    observedText?: string
-  ): ApplyMutationPatch | undefined {
-    const replacement = suggestion.suggestedText ?? "";
-    const affectedStart = containerText.indexOf(suggestion.anchor);
-
-    if (affectedStart < 0) {
-      return undefined;
-    }
-
-    const affectedEnd = affectedStart + suggestion.anchor.length;
-
+  /** Records the paragraph of one successful replacement, before and after it. */
+  buildApplyMutationPatch(containerText: string, observedText?: string): ApplyMutationPatch {
     return {
-      suggestionId: suggestion.id,
-      snapshotVersion: (suggestion.positionHint?.snapshotVersion ?? 0) + 1,
-      paragraphId: suggestion.positionHint?.paragraphId,
       originalText: containerText,
-      updatedText:
-        containerText.slice(0, affectedStart) + replacement + containerText.slice(affectedEnd),
-      deltaLength: replacement.length - suggestion.anchor.length,
-      affectedStart,
-      affectedEnd,
       ...(observedText !== undefined && observedText !== containerText ? { observedText } : {}),
     };
   }
