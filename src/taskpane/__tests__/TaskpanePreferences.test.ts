@@ -47,7 +47,7 @@ describe("taskpane preferences", () => {
     expect(getTaskpaneShellState().reportApplyFailures).toBe(false);
   });
 
-  it("hydrates the Word comments choice, on unless the user turned it off", async () => {
+  it("hydrates a stored off for Word comments", async () => {
     const officeHarness = createOffice();
     installOfficeRuntime({
       getItem: vi.fn(async (key: string) => (key === WORD_COMMENTS_KEY ? "off" : null)),
