@@ -3,21 +3,19 @@
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import { applySuggestionObservability } from "../../observability/ConsoleApplySuggestionObservabilityAdapter";
 import type { ApplySuggestionRangeCandidateDiagnostics } from "../../observability/ConsoleApplySuggestionObservabilityAdapter.types";
-import type { TextLocator } from "../WordTextLocatorContext.types";
 import type { ApplySuggestionReviewedText } from "./ApplySuggestionReplaceRangeResolver.types";
 
 /**
- * Re-locates the inserted/current side for replace suggestion annotation.
+ * Verifies the inserted/current side of a replace before it is annotated.
  */
 export class ApplySuggestionReplaceRangeResolver {
   constructor(
     private readonly suggestion: Suggestion,
-    private readonly textLocator: TextLocator,
     private readonly commandId: string
   ) {}
 
   /** Reads current/original reviewed text for one Word range. */
-  async readReviewedText(
+  private async readReviewedText(
     context: Word.RequestContext,
     range: Word.Range
   ): Promise<ApplySuggestionReviewedText> {
@@ -31,127 +29,53 @@ export class ApplySuggestionReplaceRangeResolver {
     };
   }
 
-  /**
-   * Verifies whether a candidate range represents only the current inserted side.
-   */
-  async isCurrentOnlyReviewedRange(
+  /** Reads and logs the shape Word exposes for the range the replace returned. */
+  private async inspectMutationRange(
     context: Word.RequestContext,
-    candidate: Word.Range,
-    expectedCurrentText: string
-  ): Promise<boolean> {
-    const reviewedText = await this.readReviewedText(context, candidate);
-
-    return reviewedText.current === expectedCurrentText && reviewedText.original.length === 0;
-  }
-
-  /**
-   * Captures the exact range shape Word exposes for one resolver candidate.
-   *
-   * These diagnostics are intentionally read-only. They exist to distinguish
-   * whether production failures come from the mutation range itself, wrapper
-   * fallback, or paragraph fallback selecting a non-current-only range.
-   */
-  private async inspectCandidate(
-    context: Word.RequestContext,
-    label: string,
-    candidate: Word.Range,
+    mutationRange: Word.Range,
     expectedCurrentText: string
   ): Promise<ApplySuggestionRangeCandidateDiagnostics> {
-    candidate.load("text");
-    const reviewedText = await this.readReviewedText(context, candidate);
+    mutationRange.load("text");
+    const reviewedText = await this.readReviewedText(context, mutationRange);
     await context.sync();
 
     const diagnostics = {
-      text: candidate.text,
+      text: mutationRange.text,
       current: reviewedText.current,
       original: reviewedText.original,
       passes: reviewedText.current === expectedCurrentText && reviewedText.original.length === 0,
     };
 
-    applySuggestionObservability.logResolverCandidate(this.commandId, label, diagnostics);
+    applySuggestionObservability.logResolverCandidate(this.commandId, "mutationRange", diagnostics);
 
     return diagnostics;
   }
 
   /**
-   * Re-locates the current inserted side for replace suggestions.
+   * Returns the range to annotate for a replace: the range Word returned for
+   * the inserted text, when it holds exactly that text and nothing of the
+   * original side. Otherwise there is nothing safe to annotate.
    *
    * Office.js only guarantees that `insertText(..., replace)` returns a `Range`;
-   * it does NOT guarantee that the returned range is already isolated to the
-   * inserted/current side while Track Changes is on.
+   * it does NOT guarantee that the range is isolated to the inserted side while
+   * Track Changes is on, so the range is verified before it is used.
    */
   async resolveReplaceAnnotationRange(
     context: Word.RequestContext,
-    mutationRange: Word.Range,
-    wrapperRange: Word.Range
+    mutationRange: Word.Range
   ): Promise<Word.Range | null> {
-    const expectedCurrentText = this.suggestion.suggestedText ?? "";
-    const mutationDiagnostics = await this.inspectCandidate(
+    const diagnostics = await this.inspectMutationRange(
       context,
-      "mutationRange",
       mutationRange,
-      expectedCurrentText
+      this.suggestion.suggestedText ?? ""
     );
 
-    if (mutationDiagnostics.passes) {
-      applySuggestionObservability.logResolverSelected(this.commandId, "mutationRange");
+    if (diagnostics.passes) {
       return mutationRange;
     }
 
-    const directCandidate = await this.textLocator.locate({
-      context,
-      container: wrapperRange,
-      searchText: expectedCurrentText,
-    });
-
-    if (!directCandidate) {
-      applySuggestionObservability.logResolverCandidateNotFound(this.commandId, "wrapperRange");
-    }
-
-    if (directCandidate) {
-      const directDiagnostics = await this.inspectCandidate(
-        context,
-        "wrapperRange candidate",
-        directCandidate,
-        expectedCurrentText
-      );
-
-      if (directDiagnostics.passes) {
-        applySuggestionObservability.logResolverSelected(this.commandId, "wrapperRange candidate");
-        return directCandidate;
-      }
-    }
-
-    const paragraphRange = mutationRange.paragraphs.getFirst().getRange("Whole");
-    const paragraphCandidate = await this.textLocator.locate({
-      context,
-      container: paragraphRange,
-      searchText: expectedCurrentText,
-    });
-
-    if (!paragraphCandidate) {
-      applySuggestionObservability.logResolverCandidateNotFound(this.commandId, "paragraphRange");
-    }
-
-    if (paragraphCandidate) {
-      const paragraphDiagnostics = await this.inspectCandidate(
-        context,
-        "paragraphRange candidate",
-        paragraphCandidate,
-        expectedCurrentText
-      );
-
-      if (paragraphDiagnostics.passes) {
-        applySuggestionObservability.logResolverSelected(
-          this.commandId,
-          "paragraphRange candidate"
-        );
-        return paragraphCandidate;
-      }
-    }
-
     console.warn(
-      `⚠️ [ApplySuggestionCommand] "${this.commandId}": no se pudo aislar el rango insertado actual (current="${mutationDiagnostics.current}", original="${mutationDiagnostics.original}")`
+      `⚠️ [ApplySuggestionCommand] "${this.commandId}": no se pudo aislar el rango insertado actual (current="${diagnostics.current}", original="${diagnostics.original}")`
     );
 
     return null;

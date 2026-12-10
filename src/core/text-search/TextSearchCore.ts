@@ -129,16 +129,3 @@ export function findUniqueLocatorSubstring(
 
   return null;
 }
-
-/**
- * Returns the first alphanumeric offset in `text`, or `-1` when none exists.
- */
-export function findFirstAlphanumericOffset(text: string): number {
-  for (let index = 0; index < text.length; index += 1) {
-    if (/[a-zA-Z0-9\u00C0-\u024F]/.test(text[index])) {
-      return index;
-    }
-  }
-
-  return -1;
-}

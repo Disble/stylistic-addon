@@ -491,11 +491,9 @@ flowchart TB
     A1["ApplySuggestionCommand"] --> A0["SuggestionTextRangeLocator"]
     A0 --> A2["WordTextLocatorAdapter"]
     A2 --> A3["exact search"]
-    A2 --> A4["ignorePunct + ignoreSpace"]
-    A2 --> A5["TextSearchCore fallback"]
+    A2 --> A5["TextSearchCore scan"]
     A5 --> A6["whitespace-insensitive slice"]
     A5 --> A7["unique locator <= 256"]
-    A5 --> A8["fallback to first alphanumeric"]
   end
 
   subgraph NAV["Navigation path"]
@@ -789,8 +787,8 @@ This module is the only place that should know how Word executes search.
 
 Current implementation status:
 
-- `WordTextLocatorAdapter.ts` already exists and owns the approved three-step
-  location strategy.
+- `WordTextLocatorAdapter.ts` owns the location strategy: Word's exact search,
+  then the scan of the container's own text.
 - `ApplySuggestionCommand.ts` now consumes the narrow `TextLocator` contract by
   injection instead of owning its own fallback search implementation.
 - `BatchApplyOrchestrator.ts` currently composes the default locator for apply
@@ -1095,8 +1093,7 @@ The architecture is only real if the tests match it.
 - diacritic-insensitive matching,
 - field-code skipping,
 - whitespace-insensitive matching,
-- locator shortening,
-- first-alphanumeric fallback derivation.
+- locator shortening.
 
 These tests must not require Office.js mocks because the module is intentionally
 pure.

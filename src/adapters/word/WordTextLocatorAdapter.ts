@@ -9,8 +9,8 @@
  * @module WordTextLocatorAdapter
  */
 
+import { DEFAULT_WORD_SEARCH_MAX_LENGTH } from "../../core/text-search/TextSearchCore.constants";
 import {
-  findFirstAlphanumericOffset,
   findUniqueLocatorSubstring,
   findWhitespaceInsensitiveSlice,
 } from "../../core/text-search/TextSearchCore";
@@ -50,7 +50,10 @@ export class WordTextLocatorAdapter implements TextLocator {
     }
   }
 
-  /** Resolves a range through the pure fallback scan strategy. */
+  /**
+   * Finds the text in the container's own text ignoring whitespace, then asks
+   * Word for a locator of that slice that is unique in the container.
+   */
   private async resolveByWhitespaceScan(
     requestContext: Word.RequestContext,
     container: WordSearchContainer,
@@ -76,37 +79,13 @@ export class WordTextLocatorAdapter implements TextLocator {
       fallbackSearchText,
       searchOptions
     );
-    if (!fallbackAttempt.invalid) {
-      return fallbackAttempt.results?.items[0] ?? null;
-    }
-
-    const alphanumericOffset = findFirstAlphanumericOffset(rawSlice);
-    if (alphanumericOffset <= 0) {
-      return null;
-    }
-
-    const alphanumericSlice = rawSlice.slice(alphanumericOffset);
-    const alphanumericCandidate = findUniqueLocatorSubstring(alphanumericSlice, container.text);
-    if (!alphanumericCandidate) {
-      return null;
-    }
-
-    const retryAttempt = await this.runSearchAttempt(
-      requestContext,
-      container,
-      alphanumericCandidate,
-      searchOptions
-    );
-    if (retryAttempt.invalid) {
-      return null;
-    }
-
-    return retryAttempt.results?.items[0] ?? null;
+    return fallbackAttempt.results?.items[0] ?? null;
   }
 
   /**
-   * Locates text inside a Word search container using the approved three-step
-   * strategy: exact search, relaxed search, then pure-core fallback scanning.
+   * Locates text inside a Word search container: Word's exact search first,
+   * then the scan of the container's own text. Text longer than Word's limit
+   * goes straight to the scan.
    */
   async locate({
     context,
@@ -114,47 +93,17 @@ export class WordTextLocatorAdapter implements TextLocator {
     searchText,
   }: WordTextLocationRequest): Promise<WordTextLocationResult> {
     const searchOptions = { matchCase: true, matchWholeWord: false };
-    const relaxedOptions = {
-      matchCase: true,
-      matchWholeWord: false,
-      ignorePunct: true,
-      ignoreSpace: true,
-    };
 
-    const exactMatchAllowed = searchText.length <= 256;
-    let exactResults: Word.RangeCollection | undefined;
-
-    if (exactMatchAllowed) {
+    if (searchText.length <= DEFAULT_WORD_SEARCH_MAX_LENGTH) {
       const exactAttempt = await this.runSearchAttempt(
         context,
         container,
         searchText,
         searchOptions
       );
-      if (exactAttempt.invalid) {
-        return this.resolveByWhitespaceScan(context, container, searchText, searchOptions);
-      }
-
-      exactResults = exactAttempt.results;
-      if ((exactResults?.items.length ?? 0) > 0) {
-        return exactResults?.items[0] ?? null;
-      }
-    }
-
-    const shouldRunRelaxedSearch = !exactMatchAllowed || (exactResults?.items.length ?? 0) === 0;
-    if (shouldRunRelaxedSearch) {
-      const relaxedAttempt = await this.runSearchAttempt(
-        context,
-        container,
-        searchText,
-        relaxedOptions
-      );
-      if (relaxedAttempt.invalid) {
-        return this.resolveByWhitespaceScan(context, container, searchText, searchOptions);
-      }
-
-      if ((relaxedAttempt.results?.items.length ?? 0) > 0) {
-        return relaxedAttempt.results?.items[0] ?? null;
+      const exactRange = exactAttempt.results?.items[0];
+      if (exactRange) {
+        return exactRange;
       }
     }
 

@@ -305,26 +305,17 @@ describe("ApplySuggestionCommand content-control recovery", () => {
     });
   });
 
-  it("re-locates the current inserted side before annotating a replace suggestion", async () => {
-    const insertedHybridRange = createRange({
-      text: "texto sugerido texto original",
-      reviewedCurrentText: "texto sugerido",
-      reviewedOriginalText: "texto original",
-      paragraphText: "Antes texto sugerido texto original y después.",
-    });
+  it("fails when the range Word returns for a replace still holds the original side, without searching for another", async () => {
     const isolatedInsertedRange = createRange({
       text: "texto sugerido",
       reviewedCurrentText: "texto sugerido",
       reviewedOriginalText: "",
       paragraphText: "Antes texto sugerido texto original y después.",
     });
-    insertedHybridRange.search = vi
-      .fn()
-      .mockReturnValueOnce({ items: [isolatedInsertedRange], load: vi.fn() });
 
     installWordContext({
       insertedRange: {
-        text: insertedHybridRange.text,
+        text: "texto sugerido texto original",
         reviewedCurrentText: "texto sugerido",
         reviewedOriginalText: "texto original",
         searchSequence: [[isolatedInsertedRange]],
@@ -343,17 +334,12 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       textLocator
     ).execute();
 
-    expect(result).toMatchObject({
-      success: true,
+    expect(result).toEqual({
+      success: false,
       commandId: "replace-rerange-1",
-      pendingComment: {
-        suggestionId: "replace-rerange-1",
-        tag: "stylistic:track-change:replace-rerange-1",
-        content: "[Estilo]\nMejora la claridad",
-      },
+      error: "No se pudo aislar el texto insertado de la sugerencia",
     });
-    expect(isolatedInsertedRange.insertComment).not.toHaveBeenCalled();
-    expect(isolatedInsertedRange.insertContentControl).toHaveBeenCalledOnce();
+    expect(isolatedInsertedRange.insertContentControl).not.toHaveBeenCalled();
   });
 
   it("annotates delete-only suggestions on the operational wrapper instead of an inserted side", async () => {
@@ -444,35 +430,6 @@ describe("ApplySuggestionCommand content-control recovery", () => {
     expect(env.anchorRange.insertText).not.toHaveBeenCalled();
     expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
     expect(env.anchorRange.insertContentControl).toHaveBeenCalledTimes(2);
-  });
-
-  it("fails safely when it cannot isolate the current inserted side for a replace suggestion", async () => {
-    installWordContext({
-      insertedRange: {
-        text: "texto sugerido texto original",
-        reviewedCurrentText: "texto sugerido",
-        reviewedOriginalText: "texto original",
-        searchSequence: [[]],
-        paragraphText: "Antes texto sugerido texto original y después.",
-      },
-    });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
-        id: "replace-rerange-fail-1",
-        anchor: "texto original",
-        suggestedText: "texto sugerido",
-        context: "Contexto con texto original.",
-        type: "track-change",
-      }),
-      textLocator
-    ).execute();
-
-    expect(result).toEqual({
-      success: false,
-      commandId: "replace-rerange-fail-1",
-      error: "No se pudo aislar el texto insertado de la sugerencia",
-    });
   });
 
   it("keeps legacy anchor titles for comment-only suggestions", async () => {

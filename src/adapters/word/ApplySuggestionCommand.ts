@@ -81,11 +81,7 @@ export class ApplySuggestionCommand {
       this.id,
       options.rebasedContext
     );
-    this.replaceRangeResolver = new ApplySuggestionReplaceRangeResolver(
-      suggestion,
-      this.textLocator,
-      this.id
-    );
+    this.replaceRangeResolver = new ApplySuggestionReplaceRangeResolver(suggestion, this.id);
     this.operationalWrapperResolver = new ApplySuggestionOperationalWrapperResolver(
       suggestion,
       this.textLocator,
@@ -405,10 +401,6 @@ export class ApplySuggestionCommand {
       return wrapperRange;
     }
 
-    return this.replaceRangeResolver.resolveReplaceAnnotationRange(
-      context,
-      insertedRange,
-      wrapperRange
-    );
+    return this.replaceRangeResolver.resolveReplaceAnnotationRange(context, insertedRange);
   }
 }

@@ -111,25 +111,13 @@ export class ConsoleApplySuggestionObservabilityAdapter {
     );
   }
 
-  /** Emits the reviewed-text shape of one resolver candidate. */
+  /** Emits the reviewed-text shape of the range a replace returned. */
   logResolverCandidate(
     commandId: string,
     label: string,
     diagnostics: ApplySuggestionRangeCandidateDiagnostics
   ): void {
     console.log(`🔎 [ApplySuggestionCommand] "${commandId}": resolver ${label}`, diagnostics);
-  }
-
-  /** Emits that one resolver candidate could not be located. */
-  logResolverCandidateNotFound(commandId: string, label: string): void {
-    console.log(
-      `🔎 [ApplySuggestionCommand] "${commandId}": resolver ${label} candidate not found`
-    );
-  }
-
-  /** Emits which resolver candidate was selected. */
-  logResolverSelected(commandId: string, label: string): void {
-    console.log(`🔎 [ApplySuggestionCommand] "${commandId}": resolver selected ${label}`);
   }
 }
 

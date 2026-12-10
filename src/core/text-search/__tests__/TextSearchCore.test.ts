@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  findFirstAlphanumericOffset,
   findUniqueLocatorSubstring,
   findWhitespaceInsensitiveSlice,
   normalizeChar,
@@ -93,16 +92,6 @@ describe("TextSearchCore", () => {
       const containerText = slice + " separador " + slice;
 
       expect(findUniqueLocatorSubstring(slice, containerText)).toBeNull();
-    });
-  });
-
-  describe("findFirstAlphanumericOffset", () => {
-    it("returns the index of the first alphanumeric character", () => {
-      expect(findFirstAlphanumericOffset("---¿“hola”?")).toBe(5);
-    });
-
-    it("returns -1 when the text has no alphanumeric characters", () => {
-      expect(findFirstAlphanumericOffset("---¿“”?!")).toBe(-1);
     });
   });
 });

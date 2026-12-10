@@ -351,7 +351,9 @@ describe("WordAdapter.navigateToText", () => {
 
     expect(results.load).toHaveBeenCalledWith("items");
     expect(context.document.body.load).toHaveBeenCalledWith("text");
-    expect(context.sync).toHaveBeenCalledTimes(3);
+    expect(context.document.body.search.mock.calls).toEqual([
+      ["ausente", { matchCase: true, matchWholeWord: false }],
+    ]);
   });
 
   it("swallows Word host failures because navigation is best-effort", async () => {

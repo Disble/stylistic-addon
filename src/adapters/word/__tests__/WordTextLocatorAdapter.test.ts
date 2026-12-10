@@ -67,37 +67,12 @@ describe("WordTextLocatorAdapter", () => {
     });
   });
 
-  it("skips the exact search when the text exceeds Word's 256-char limit", async () => {
-    const longSearchText = `Prefijo ${"x".repeat(270)}`;
-    const relaxedRange: MockRange = { id: "relaxed" };
-    const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer(longSearchText, [
-      { kind: "results", items: [relaxedRange] },
-    ]);
-
-    const result = await adapter.locate({
-      context: createRequestContext(),
-      container,
-      searchText: longSearchText,
-    });
-
-    expect(result).toBe(relaxedRange);
-    expect(container.search).toHaveBeenCalledTimes(1);
-    expect(container.search).toHaveBeenCalledWith(longSearchText, {
-      matchCase: true,
-      matchWholeWord: false,
-      ignorePunct: true,
-      ignoreSpace: true,
-    });
-  });
-
-  it("falls back to a whitespace-insensitive slice when Word search returns no results", async () => {
-    const fallbackRange: MockRange = { id: "fallback" };
+  it("asks Word only for exact text: a miss goes straight to the scan of the container text", async () => {
+    const scannedRange: MockRange = { id: "scanned" };
     const adapter = new WordTextLocatorAdapter();
     const container = createSearchContainer("Contexto con texto\n\noriginal.", [
       { kind: "results", items: [] },
-      { kind: "results", items: [] },
-      { kind: "results", items: [fallbackRange] },
+      { kind: "results", items: [scannedRange] },
     ]);
 
     const result = await adapter.locate({
@@ -106,23 +81,42 @@ describe("WordTextLocatorAdapter", () => {
       searchText: "texto original",
     });
 
-    expect(result).toBe(fallbackRange);
+    expect(result).toBe(scannedRange);
     expect(container.load).toHaveBeenCalledWith("text");
-    expect(container.search).toHaveBeenNthCalledWith(3, "texto\n\noriginal", {
-      matchCase: true,
-      matchWholeWord: false,
-    });
+    expect(container.search.mock.calls).toEqual([
+      ["texto original", { matchCase: true, matchWholeWord: false }],
+      ["texto\n\noriginal", { matchCase: true, matchWholeWord: false }],
+    ]);
   });
 
-  it("retries from the first alphanumeric offset when the fallback candidate is invalid", async () => {
-    const retriedRange: MockRange = { id: "retried" };
+  it("scans without asking Word first when the text exceeds Word's 256-char limit", async () => {
+    const longSearchText = `Prefijo ${"x".repeat(270)}`;
+    const scannedRange: MockRange = { id: "scanned" };
+    const adapter = new WordTextLocatorAdapter();
+    const container = createSearchContainer(longSearchText, [
+      { kind: "results", items: [scannedRange] },
+    ]);
+
+    const result = await adapter.locate({
+      context: createRequestContext(),
+      container,
+      searchText: longSearchText,
+    });
+
+    expect(result).toBe(scannedRange);
+    expect(container.search).toHaveBeenCalledTimes(1);
+    const [locator, options] = container.search.mock.calls[0] ?? [];
+    expect(longSearchText.startsWith(locator)).toBe(true);
+    expect(locator.length).toBeLessThanOrEqual(256);
+    expect(options).toEqual({ matchCase: true, matchWholeWord: false });
+  });
+
+  it("finds nothing when Word rejects the locator the scan derived", async () => {
     const adapter = new WordTextLocatorAdapter();
     const searchText = "—¿Sabes quién es la tercera? " + "A".repeat(260);
-    const containerText = `${searchText} final`;
-    const container = createSearchContainer(containerText, [
+    const container = createSearchContainer(`${searchText} final`, [
       { kind: "invalid" },
-      { kind: "invalid" },
-      { kind: "results", items: [retriedRange] },
+      { kind: "results", items: [{ id: "never-asked" }] },
     ]);
 
     const result = await adapter.locate({
@@ -131,12 +125,7 @@ describe("WordTextLocatorAdapter", () => {
       searchText,
     });
 
-    expect(result).toBe(retriedRange);
-    expect(container.search).toHaveBeenCalledTimes(3);
-
-    const retriedCandidate = container.search.mock.calls[2]?.[0];
-    expect(typeof retriedCandidate).toBe("string");
-    expect(retriedCandidate.startsWith("—")).toBe(false);
-    expect(retriedCandidate.startsWith("¿")).toBe(false);
+    expect(result).toBeNull();
+    expect(container.search).toHaveBeenCalledTimes(1);
   });
 });
