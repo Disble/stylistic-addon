@@ -765,8 +765,8 @@ This module is the single allowed home for canonical search primitives.
 Current extraction status:
 
 - `src/core/text-search/TextSearchCore.ts` now owns `normalizeChar`,
-  `removeWhitespaceWithIndices`, `findWhitespaceInsensitiveSlice`,
-  `findUniqueLocatorSubstring`, and `findFirstAlphanumericOffset`.
+  `removeWhitespaceWithIndices`, `findWhitespaceInsensitiveSlice` and
+  `findUniqueLocatorSubstring`.
 - `src/core/text-search/TextSearchCore.ts` remains the only home of the
   canonical search primitives.
 - The transitional `src/adapters/word/WordSearchAdapter.ts` compatibility file
@@ -1045,9 +1045,8 @@ instead of hiding behind vague names.
 #### B. Canonical search primitives guard
 
 Goal: prevent duplication of canonical primitives such as
-`findWhitespaceInsensitiveSlice`, `findUniqueLocatorSubstring`,
-`findFirstAlphanumericOffset`, or equivalent named helpers outside the approved
-text-search core.
+`findWhitespaceInsensitiveSlice`, `findUniqueLocatorSubstring`, or equivalent
+named helpers outside the approved text-search core.
 
 Architectural intent:
 
