@@ -205,6 +205,50 @@ describe("taskpane review ledger wiring", () => {
     expect(mocks.insertPendingComments).toHaveBeenCalledOnce();
   });
 
+  it("inserts no Word comments when the user turned them off, and still shows and records the results", async () => {
+    const comments = [{ suggestionId: "s-1", tag: "stylistic-s-1", content: "c" }];
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.completedAnalysisId = "a1";
+      ctx.emitter.emitComplete(
+        [makeSuggestion({ id: "s-1" })],
+        { ...APPLIED, pendingComments: comments },
+        [],
+        false
+      );
+    });
+    const [{ appProps, getResultsPanelState }, { setTaskpaneInsertWordComments }] =
+      await Promise.all([openTaskpane(), import("../TaskpaneShellStore")]);
+    setTaskpaneInsertWordComments(false);
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["s-1"]);
+    expect(lastSavedIds(mocks)).toEqual(["a1/s-1:pending"]);
+    expect(mocks.insertPendingComments).not.toHaveBeenCalled();
+  });
+
+  it("inserts no Word comments when they are off and the pipeline fails after apply", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.run.mockImplementationOnce(async (ctx) => {
+      ctx.result = {
+        ...APPLIED,
+        pendingComments: [{ suggestionId: "s-1", tag: "stylistic-s-1", content: "c" }],
+      };
+      throw new Error("observer failed after apply");
+    });
+    const [{ appProps }, { setTaskpaneInsertWordComments }] = await Promise.all([
+      openTaskpane(),
+      import("../TaskpaneShellStore"),
+    ]);
+    setTaskpaneInsertWordComments(false);
+
+    await appProps.onAnalyze();
+    await flushTaskpaneWork(40);
+
+    expect(mocks.insertPendingComments).not.toHaveBeenCalled();
+  });
+
   it("logs a failed comment insertion without breaking later clicks", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     mocks.insertPendingComments.mockRejectedValueOnce(new Error("layout exploded"));

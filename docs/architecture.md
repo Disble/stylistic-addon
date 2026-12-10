@@ -139,8 +139,9 @@ surfaces are mutually exclusive at the App level:
   (`isRestoringReview`, cleared after the restored cards are in place or the
   read fails). Without it the hero flashes before the restored cards replace it.
 - **`view === "settings"`** → `SettingsView` page (back arrow, "Settings"
-  title, the analysis-profile preference selector and the correction
-  instructions, plus an immediate, confirmed action that clears the review
+  title, the analysis-profile preference selector, the correction
+  instructions and the apply-failure reporting and Word comments switches,
+  plus an immediate, confirmed action that clears the review
   memory outside the draft-and-save form). Designed to host additional setting
   groups (display language, defaults, etc.) over time without touching the
   shell.
@@ -591,6 +592,13 @@ queue `IDocumentPort.insertPendingComments` as the first job of the resolution
 queue, so a click on a card waits for the comments instead of racing them. If
 apply ran but the analysis fails before the results are shown, the analysis
 handler still queues those comments, so applied suggestions do not lose them.
+The per-user setting "Insertar comentarios en Word" (on by default, stored by
+`IUserPreferencesPort.getWordComments`) turns this insertion off: nothing is
+queued, while the cards, the review memory and the content controls stay the
+same. Nothing locates, guards or reconciles suggestions through comments, and
+resolution already tolerates a missing comment, so Accept and Reject still
+delete a comment left by an earlier analysis and skip the delete when there is
+none.
 
 ### 5.3 Document review state flow
 

@@ -64,6 +64,11 @@ export function setTaskpaneReportApplyFailures(reportApplyFailures: boolean): vo
   useTaskpaneShellStore.setState({ reportApplyFailures });
 }
 
+/** Sets whether applied suggestions add Word comments. */
+export function setTaskpaneInsertWordComments(insertWordComments: boolean): void {
+  useTaskpaneShellStore.setState({ insertWordComments });
+}
+
 /** Sets whether the review saved in the document is still being read. */
 export function setTaskpaneRestoringReview(isRestoringReview: boolean): void {
   useTaskpaneShellStore.setState({ isRestoringReview });

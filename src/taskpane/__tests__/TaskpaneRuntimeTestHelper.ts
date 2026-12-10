@@ -6,6 +6,7 @@ import { getTaskpaneReactMocks, importTaskpane } from "./TaskpaneTestHelper";
 
 /** Storage key of the apply-failure reporting choice in OfficeRuntime.storage. */
 export const APPLY_FAILURE_REPORTING_KEY = "stylistic.preferences.apply-failure-reporting.v1";
+export const WORD_COMMENTS_KEY = "stylistic.preferences.word-comments.v1";
 
 /** Returns the props of the App element the entrypoint rendered last. */
 export function getRenderedAppProps(

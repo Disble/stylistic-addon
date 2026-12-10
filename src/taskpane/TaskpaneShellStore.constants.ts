@@ -24,6 +24,8 @@ export const INITIAL_TASKPANE_SHELL_STATE: TaskpaneShellState = {
   isRestoringReview: true,
   selectedGenero: "narrativa-literaria",
   reportApplyFailures: isApplyFailureReportingEnabled(undefined),
+  // On until the user turns it off: today's documents keep their comments.
+  insertWordComments: true,
   progress: {
     current: 0,
     total: 1,

@@ -8,6 +8,7 @@ import {
 } from "./TaskpaneTestHelper";
 import {
   APPLY_FAILURE_REPORTING_KEY,
+  WORD_COMMENTS_KEY,
   flushTaskpaneWork,
   getRenderedAppProps,
   importTaskpaneRuntime,
@@ -44,6 +45,24 @@ describe("taskpane preferences", () => {
     await flushTaskpaneWork();
 
     expect(getTaskpaneShellState().reportApplyFailures).toBe(false);
+  });
+
+  it("hydrates the Word comments choice, on unless the user turned it off", async () => {
+    const officeHarness = createOffice();
+    installOfficeRuntime({
+      getItem: vi.fn(async (key: string) => (key === WORD_COMMENTS_KEY ? "off" : null)),
+      setItem: vi.fn().mockResolvedValue(undefined),
+      removeItem: vi.fn().mockResolvedValue(undefined),
+    });
+    (globalThis as any).document = createTaskpaneDocument();
+    (globalThis as any).Office = officeHarness.office;
+
+    const { getTaskpaneShellState } = await importTaskpaneRuntime();
+    expect(getTaskpaneShellState().insertWordComments).toBe(true);
+    officeHarness.triggerReady({ host: "Word" });
+    await flushTaskpaneWork();
+
+    expect(getTaskpaneShellState().insertWordComments).toBe(false);
   });
 
   it("hydrates the persisted analysis profile only when the stored id is known", async () => {
@@ -175,6 +194,7 @@ describe("taskpane preferences", () => {
       correctionInstructions: "Vigilá Y.",
       analysisProfile: "general",
       reportApplyFailures: false,
+      insertWordComments: false,
     });
 
     expect(result).toEqual(putResponseBody);
@@ -192,9 +212,11 @@ describe("taskpane preferences", () => {
     expect(getTaskpaneShellState().selectedGenero).toBe("general");
     expect(storage.setItem).toHaveBeenCalledWith(APPLY_FAILURE_REPORTING_KEY, "off");
     expect(getTaskpaneShellState().reportApplyFailures).toBe(false);
+    expect(storage.setItem).toHaveBeenCalledWith(WORD_COMMENTS_KEY, "off");
+    expect(getTaskpaneShellState().insertWordComments).toBe(false);
   });
 
-  it("does NOT persist the profile or the reporting choice when the backend save fails", async () => {
+  it("does NOT persist the profile or the switches when the backend save fails", async () => {
     const doc = createTaskpaneDocument();
     const officeHarness = createOffice();
     const storage = installOfficeRuntime({
@@ -225,6 +247,7 @@ describe("taskpane preferences", () => {
         correctionInstructions: "Vigilá Y.",
         analysisProfile: "general",
         reportApplyFailures: false,
+        insertWordComments: false,
       })
     ).rejects.toMatchObject({
       reason: "unauthenticated",
@@ -232,5 +255,6 @@ describe("taskpane preferences", () => {
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(getTaskpaneShellState().selectedGenero).toBe(initialProfile);
     expect(getTaskpaneShellState().reportApplyFailures).toBe(true);
+    expect(getTaskpaneShellState().insertWordComments).toBe(true);
   });
 });

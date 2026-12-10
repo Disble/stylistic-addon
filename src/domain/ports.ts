@@ -73,6 +73,15 @@ export interface IUserPreferencesPort {
 
   /** Persists whether apply failures are reported to the hub. */
   setApplyFailureReporting(enabled: boolean): Promise<void>;
+
+  /**
+   * Returns whether applied suggestions add Word comments, or `undefined` when
+   * the user never chose.
+   */
+  getWordComments(): Promise<boolean | undefined>;
+
+  /** Persists whether applied suggestions add Word comments. */
+  setWordComments(enabled: boolean): Promise<void>;
 }
 
 /**

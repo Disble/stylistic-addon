@@ -55,6 +55,7 @@ import type { ResultsPanelDeps } from "./SuggestionCardRenderer.types";
 import type { SettingsDraft } from "./components/SettingsView";
 import {
   getTaskpaneShellState,
+  setTaskpaneInsertWordComments,
   setTaskpaneReportApplyFailures,
   setTaskpaneSelectedGenero,
   showTaskpaneStatus,
@@ -161,6 +162,7 @@ const bootstrapRuntime: TaskpaneBootstrapRuntime = {
   reviewSessionMediator,
   setSelectedGenero: setTaskpaneSelectedGenero,
   setReportApplyFailures: setTaskpaneReportApplyFailures,
+  setInsertWordComments: setTaskpaneInsertWordComments,
   supportedAnalysisProfiles: DEFAULT_PROFILES.map((profile) => profile.id),
   userCorrectionPreferencesPort,
   userPreferencesPort,

@@ -26,6 +26,7 @@ import {
 import {
   clearTaskpaneAnalysisError,
   clearTaskpaneProgress,
+  getTaskpaneShellState,
   hideTaskpaneProgress,
   setTaskpaneAnalyzeLoading,
   showTaskpaneAnalysisError,
@@ -127,12 +128,14 @@ async function publishAnalysisResults(
  * Word lays comments out in the background and the next host read waits for
  * it. The insertion goes first in the resolution queue, so a click on a card
  * waits for it instead of resolving a suggestion whose comment is not there yet.
+ * Nothing is inserted while the user has Word comments turned off: the cards and
+ * the review memory carry the same text.
  */
 function queuePendingComments(
   runtime: TaskpaneAnalysisHandlersRuntime,
   comments: ApplySuggestionsResult["pendingComments"]
 ): void {
-  if (comments.length === 0) {
+  if (comments.length === 0 || !getTaskpaneShellState().insertWordComments) {
     return;
   }
   queueResultsPanelWordTask(() => runtime.documentPort.insertPendingComments(comments)).catch(

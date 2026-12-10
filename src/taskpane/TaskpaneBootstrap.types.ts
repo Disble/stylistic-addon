@@ -21,6 +21,7 @@ export type TaskpaneBootstrapRuntime = {
   onSelectionSnapshot: Parameters<IDocumentPort["subscribeSelectionChanges"]>[0];
   setSelectedGenero: (profile: AnalysisProfileId) => void;
   setReportApplyFailures: (enabled: boolean) => void;
+  setInsertWordComments: (enabled: boolean) => void;
   supportedAnalysisProfiles: readonly AnalysisProfileId[];
 };
 

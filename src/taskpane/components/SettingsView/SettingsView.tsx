@@ -3,6 +3,7 @@ import { Button } from "@fluentui/react-components";
 import { ArrowLeftRegular } from "@fluentui/react-icons";
 import { AnalysisProfileSection } from "../AnalysisProfileSection";
 import { ApplyFailureReportingSection } from "../ApplyFailureReportingSection";
+import { WordCommentsSection } from "../WordCommentsSection";
 import { CorrectionInstructionsSection } from "../CorrectionInstructionsSection";
 import { ReviewMemorySection } from "../ReviewMemorySection";
 import { SettingsSaveBar } from "../SettingsSaveBar";
@@ -40,6 +41,8 @@ export function SettingsView({
     onCorrectionInstructionsChange,
     reportApplyFailuresDraft,
     onReportApplyFailuresChange,
+    insertWordCommentsDraft,
+    onInsertWordCommentsChange,
     isDirty,
     isSaving,
     saveError,
@@ -79,6 +82,11 @@ export function SettingsView({
           checked={reportApplyFailuresDraft}
           isDisabled={isFormDisabled || isSaving}
           onChange={onReportApplyFailuresChange}
+        />
+        <WordCommentsSection
+          checked={insertWordCommentsDraft}
+          isDisabled={isFormDisabled || isSaving}
+          onChange={onInsertWordCommentsChange}
         />
         <ReviewMemorySection
           isDisabled={isFormDisabled}

@@ -47,6 +47,19 @@ async function bootstrapApplyFailureReporting(runtime: TaskpaneBootstrapRuntime)
   }
 }
 
+/** Hydrates the Word comments choice; on unless the user turned it off. */
+async function bootstrapWordComments(runtime: TaskpaneBootstrapRuntime): Promise<void> {
+  try {
+    const stored = await runtime.userPreferencesPort.getWordComments();
+    runtime.setInsertWordComments(stored ?? true);
+  } catch (error) {
+    console.warn(
+      "⚠️ [Taskpane] No se pudo restaurar la preferencia de comentarios de Word:",
+      error
+    );
+  }
+}
+
 /** Syncs cleanup CTA visibility with the authoritative document state. */
 export async function refreshCleanupVisibility(runtime: TaskpaneBootstrapRuntime): Promise<void> {
   try {
@@ -95,6 +108,7 @@ async function restoreReviewLedger(runtime: TaskpaneBootstrapRuntime): Promise<v
 export function bootstrapTaskpane(runtime: TaskpaneBootstrapRuntime): void {
   void bootstrapAnalysisProfile(runtime);
   void bootstrapApplyFailureReporting(runtime);
+  void bootstrapWordComments(runtime);
   void refreshCleanupVisibility(runtime);
   void refreshTrackChangesCtaVisibility(runtime);
   void restoreReviewLedger(runtime);
@@ -116,14 +130,21 @@ export async function handleLoadPreferences(
 export const handleSavePreferences = (
   runtime: TaskpaneBootstrapRuntime
 ): SaveTaskpanePreferencesHandler => {
-  return async ({ correctionInstructions, analysisProfile, reportApplyFailures }) => {
+  return async ({
+    correctionInstructions,
+    analysisProfile,
+    reportApplyFailures,
+    insertWordComments,
+  }) => {
     const result = await runtime.userCorrectionPreferencesPort.save(correctionInstructions);
     await Promise.all([
       runtime.userPreferencesPort.setAnalysisProfile(analysisProfile),
       runtime.userPreferencesPort.setApplyFailureReporting(reportApplyFailures),
+      runtime.userPreferencesPort.setWordComments(insertWordComments),
     ]);
     runtime.setSelectedGenero(analysisProfile);
     runtime.setReportApplyFailures(reportApplyFailures);
+    runtime.setInsertWordComments(insertWordComments);
     return result;
   };
 };

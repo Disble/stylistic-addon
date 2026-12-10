@@ -10,6 +10,7 @@ export type SettingsDraft = Readonly<{
   correctionInstructions: string | null;
   analysisProfile: AnalysisProfileId;
   reportApplyFailures: boolean;
+  insertWordComments: boolean;
 }>;
 
 /**
@@ -62,6 +63,8 @@ export type SettingsViewState = Readonly<{
   onCorrectionInstructionsChange: (value: string) => void;
   reportApplyFailuresDraft: boolean;
   onReportApplyFailuresChange: (checked: boolean) => void;
+  insertWordCommentsDraft: boolean;
+  onInsertWordCommentsChange: (checked: boolean) => void;
   isDirty: boolean;
   isSaving: boolean;
   saveError?: string;

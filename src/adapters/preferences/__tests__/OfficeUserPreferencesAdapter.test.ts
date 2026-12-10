@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ANALYSIS_PROFILE_STORAGE_KEY,
   APPLY_FAILURE_REPORTING_STORAGE_KEY,
+  WORD_COMMENTS_STORAGE_KEY,
 } from "../../../infrastructure/config";
 import { OfficeUserPreferencesAdapter } from "../OfficeUserPreferencesAdapter";
 
@@ -138,6 +139,49 @@ describe("OfficeUserPreferencesAdapter apply-failure reporting", () => {
 
     expect(storage.setItem).toHaveBeenNthCalledWith(1, APPLY_FAILURE_REPORTING_STORAGE_KEY, "off");
     expect(storage.setItem).toHaveBeenNthCalledWith(2, APPLY_FAILURE_REPORTING_STORAGE_KEY, "on");
+  });
+});
+
+describe("OfficeUserPreferencesAdapter Word comments", () => {
+  let storage: StorageMock;
+
+  beforeEach(() => {
+    storage = makeStorageMock();
+    installOfficeRuntime(storage);
+  });
+
+  afterEach(() => {
+    installOfficeRuntime(undefined);
+  });
+
+  it("returns undefined when the user never chose", async () => {
+    storage.getItem.mockResolvedValueOnce(null);
+
+    await expect(new OfficeUserPreferencesAdapter().getWordComments()).resolves.toBe(undefined);
+    expect(storage.getItem).toHaveBeenCalledWith(WORD_COMMENTS_STORAGE_KEY);
+  });
+
+  it("reads the stored on and off values, and ignores one it does not know", async () => {
+    storage.getItem
+      .mockResolvedValueOnce("on")
+      .mockResolvedValueOnce("off")
+      .mockResolvedValueOnce("yes");
+    const adapter = new OfficeUserPreferencesAdapter();
+
+    await expect(adapter.getWordComments()).resolves.toBe(true);
+    await expect(adapter.getWordComments()).resolves.toBe(false);
+    await expect(adapter.getWordComments()).resolves.toBe(undefined);
+  });
+
+  it("persists the choice as on or off under its own key", async () => {
+    storage.setItem.mockResolvedValue(undefined);
+    const adapter = new OfficeUserPreferencesAdapter();
+
+    await adapter.setWordComments(false);
+    await adapter.setWordComments(true);
+
+    expect(storage.setItem).toHaveBeenNthCalledWith(1, WORD_COMMENTS_STORAGE_KEY, "off");
+    expect(storage.setItem).toHaveBeenNthCalledWith(2, WORD_COMMENTS_STORAGE_KEY, "on");
   });
 });
 

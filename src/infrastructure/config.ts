@@ -21,6 +21,9 @@ export const ANALYSIS_PROFILE_STORAGE_KEY = "stylistic.preferences.analysis-prof
 export const APPLY_FAILURE_REPORTING_STORAGE_KEY =
   "stylistic.preferences.apply-failure-reporting.v1";
 
+/** Storage key for whether suggestions add Word comments (`on` / `off`). */
+export const WORD_COMMENTS_STORAGE_KEY = "stylistic.preferences.word-comments.v1";
+
 /** Document settings key used to persist the stable Word document UUID. */
 export const DOCUMENT_UUID_SETTINGS_KEY = "stylistic.document.uuid.v1";
 

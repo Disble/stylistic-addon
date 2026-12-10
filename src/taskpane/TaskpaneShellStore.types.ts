@@ -43,6 +43,8 @@ export type TaskpaneShellState = Readonly<{
   selectedGenero: AnalysisProfileId;
   /** Whether apply failures are reported to the hub; mirrors the stored choice. */
   reportApplyFailures: boolean;
+  /** Whether applied suggestions add Word comments; mirrors the stored choice. */
+  insertWordComments: boolean;
   progress: TaskpaneShellProgress;
   status: TaskpaneShellStatus;
 }>;
