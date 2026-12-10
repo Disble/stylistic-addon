@@ -15,6 +15,11 @@ import {
  * selection-snapshot stream. Subscribers receive an initial snapshot and one
  * per host change. The Office handler is registered lazily on the first
  * subscriber and kept while the adapter exists.
+ *
+ * Word fires a burst of changes while the user selects. Reads never overlap:
+ * changes that arrive during a read collapse into one more read after it, so
+ * the preview shows the final selection after at most two reads instead of
+ * one queued read per change.
  */
 export class WordSelectionMonitorAdapter {
   private readonly listeners = new Set<SelectionListener>();
@@ -23,7 +28,9 @@ export class WordSelectionMonitorAdapter {
 
   private isHandlerRegistered = false;
 
-  private latestSnapshot: SelectionSnapshot = EMPTY_SELECTION_SNAPSHOT;
+  private isReading = false;
+
+  private hasPendingRead = false;
 
   constructor(options: SelectionMonitorOptions = {}) {
     this.previewMaxChars = options.previewMaxChars ?? DEFAULT_PREVIEW_MAX_CHARS;
@@ -61,6 +68,22 @@ export class WordSelectionMonitorAdapter {
   }
 
   private async refreshSnapshot(): Promise<void> {
+    if (this.isReading) {
+      this.hasPendingRead = true;
+      return;
+    }
+    this.isReading = true;
+    try {
+      do {
+        this.hasPendingRead = false;
+        await this.readSnapshot();
+      } while (this.hasPendingRead);
+    } finally {
+      this.isReading = false;
+    }
+  }
+
+  private async readSnapshot(): Promise<void> {
     try {
       const selectionText = await Word.run(async (context) => {
         const selection = context.document.getSelection();
@@ -93,7 +116,6 @@ export class WordSelectionMonitorAdapter {
   }
 
   private emit(snapshot: SelectionSnapshot): void {
-    this.latestSnapshot = snapshot;
     for (const listener of this.listeners) {
       listener(snapshot);
     }

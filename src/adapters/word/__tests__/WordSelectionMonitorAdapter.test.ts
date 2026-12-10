@@ -7,7 +7,6 @@ type SelectionChangedHandler = (event: { type: string }) => void;
 interface OfficeHarness {
   trigger: () => void;
   addHandlerAsync: ReturnType<typeof vi.fn>;
-  removeHandlerAsync: ReturnType<typeof vi.fn>;
 }
 
 function setupOfficeHarness(): OfficeHarness {
@@ -22,20 +21,12 @@ function setupOfficeHarness(): OfficeHarness {
       callback?.({ status: "succeeded" });
     }
   );
-  const removeHandlerAsync = vi.fn(
-    (_eventType: string, _options?: unknown, callback?: (r: { status: string }) => void) => {
-      registeredHandler = undefined;
-      callback?.({ status: "succeeded" });
-    }
-  );
-
   (globalThis as any).Office = {
     EventType: { DocumentSelectionChanged: "documentSelectionChanged" },
     AsyncResultStatus: { Succeeded: "succeeded", Failed: "failed" },
     context: {
       document: {
         addHandlerAsync,
-        removeHandlerAsync,
       },
     },
   };
@@ -43,13 +34,20 @@ function setupOfficeHarness(): OfficeHarness {
   return {
     trigger: () => registeredHandler?.({ type: "documentSelectionChanged" }),
     addHandlerAsync,
-    removeHandlerAsync,
   };
 }
 
-function setupWordRunMock(selectionTexts: string[]) {
+/**
+ * Serves one queued selection text per `Word.run`. When `gated`, each read
+ * waits until the test calls `releaseNext`, so reads can be held in flight.
+ */
+function setupWordRunMock(selectionTexts: string[], { gated = false } = {}) {
   const queue = [...selectionTexts];
+  const gates: Array<() => void> = [];
   const wordRun = vi.fn(async (callback: (ctx: any) => Promise<unknown>) => {
+    if (gated) {
+      await new Promise<void>((resolve) => gates.push(resolve));
+    }
     const text = queue.shift() ?? "";
     const selection = {
       text,
@@ -62,7 +60,11 @@ function setupWordRunMock(selectionTexts: string[]) {
     return callback(ctx);
   });
   (globalThis as any).Word = { run: wordRun };
-  return wordRun;
+  return {
+    wordRun,
+    releaseNext: () => gates.shift()?.(),
+    heldReads: () => gates.length,
+  };
 }
 
 describe("WordSelectionMonitorAdapter", () => {
@@ -127,7 +129,7 @@ describe("WordSelectionMonitorAdapter", () => {
     expect(lastCall.preview).toBe("");
   });
 
-  it("registers the Office selection-changed handler exactly once for multiple subscribers", async () => {
+  it("registers the Office handler once and serves every subscriber the latest selection", async () => {
     const office = setupOfficeHarness();
     setupWordRunMock(["", "", "hola"]);
     const monitor = new WordSelectionMonitorAdapter();
@@ -140,14 +142,48 @@ describe("WordSelectionMonitorAdapter", () => {
     office.trigger();
     await vi.runAllTimersAsync();
 
+    const hola = { hasSelection: true, charCount: 4, preview: "hola" };
     expect(office.addHandlerAsync).toHaveBeenCalledTimes(1);
-    expect(listenerA).toHaveBeenCalled();
-    expect(listenerB).toHaveBeenCalled();
+    expect(listenerA).toHaveBeenLastCalledWith(hola);
+    expect(listenerB).toHaveBeenLastCalledWith(hola);
+  });
+
+  it("reads the selection once more after a burst of changes, not once per change", async () => {
+    const office = setupOfficeHarness();
+    const { wordRun, releaseNext, heldReads } = setupWordRunMock(["", "primera", "final"], {
+      gated: true,
+    });
+    const monitor = new WordSelectionMonitorAdapter();
+    const listener = vi.fn<(snapshot: SelectionSnapshot) => void>();
+
+    monitor.subscribe(listener);
+    await vi.runAllTimersAsync();
+    releaseNext();
+    await vi.runAllTimersAsync();
+
+    office.trigger();
+    await vi.runAllTimersAsync();
+    office.trigger();
+    office.trigger();
+    office.trigger();
+    await vi.runAllTimersAsync();
+    releaseNext();
+    await vi.runAllTimersAsync();
+    releaseNext();
+    await vi.runAllTimersAsync();
+
+    expect(wordRun).toHaveBeenCalledTimes(3);
+    expect(heldReads()).toBe(0);
+    expect(listener).toHaveBeenLastCalledWith({
+      hasSelection: true,
+      charCount: 5,
+      preview: "final",
+    });
   });
 
   it("stops notifying a listener after its unsubscribe is called", async () => {
     const office = setupOfficeHarness();
-    setupWordRunMock(["", "", "actualizado"]);
+    setupWordRunMock(["", "actualizado"]);
     const monitor = new WordSelectionMonitorAdapter();
     const listener = vi.fn<(snapshot: SelectionSnapshot) => void>();
 
