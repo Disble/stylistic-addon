@@ -4,8 +4,6 @@ import { WordTextLocatorAdapter } from "../WordTextLocatorAdapter";
 
 type MockRange = { id: string };
 
-type SearchOutcome = { kind: "results"; items: MockRange[] } | { kind: "invalid" };
-
 type MockSearchContainer = WordSearchContainer & {
   search: ReturnType<typeof vi.fn>;
   load: ReturnType<typeof vi.fn>;
@@ -19,23 +17,21 @@ function createRangeCollection(items: MockRange[]) {
   } as unknown as Word.RangeCollection;
 }
 
-/** Creates a minimal Word-like search container with sequenced outcomes. */
-function createSearchContainer(outcomes: SearchOutcome[]): MockSearchContainer {
+/** Creates a minimal Word-like search container whose search returns `items`. */
+function createSearchContainer(items: MockRange[]): MockSearchContainer {
   return {
     load: vi.fn(),
-    search: vi.fn((_searchText: string, _options: Record<string, boolean>) => {
-      const next = outcomes.shift();
-      if (!next) {
-        return createRangeCollection([]);
-      }
-
-      if (next.kind === "invalid") {
-        throw new Error("SearchStringInvalidOrTooLong");
-      }
-
-      return createRangeCollection(next.items);
-    }),
+    search: vi.fn(() => createRangeCollection(items)),
   };
+}
+
+/** Creates a request context whose sync fails with `message`. */
+function createFailingRequestContext(message: string) {
+  return {
+    sync: vi.fn(async () => {
+      throw new Error(message);
+    }),
+  } as unknown as Word.RequestContext;
 }
 
 /** Creates a minimal request context mock for locator tests. */
@@ -49,7 +45,7 @@ describe("WordTextLocatorAdapter", () => {
   it("returns the first exact-match result when Word finds it directly", async () => {
     const exactRange: MockRange = { id: "exact" };
     const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer([{ kind: "results", items: [exactRange] }]);
+    const container = createSearchContainer([exactRange]);
 
     const result = await adapter.locate({
       context: createRequestContext(),
@@ -67,10 +63,7 @@ describe("WordTextLocatorAdapter", () => {
 
   it("finds nothing when Word's exact search finds nothing, without reading the container text", async () => {
     const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer([
-      { kind: "results", items: [] },
-      { kind: "results", items: [{ id: "never-asked" }] },
-    ]);
+    const container = createSearchContainer([]);
 
     const result = await adapter.locate({
       context: createRequestContext(),
@@ -88,13 +81,10 @@ describe("WordTextLocatorAdapter", () => {
   it("finds nothing when Word rejects the text as invalid or too long", async () => {
     const longSearchText = `Prefijo ${"x".repeat(270)}`;
     const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer([
-      { kind: "invalid" },
-      { kind: "results", items: [{ id: "never-asked" }] },
-    ]);
+    const container = createSearchContainer([{ id: "never-loaded" }]);
 
     const result = await adapter.locate({
-      context: createRequestContext(),
+      context: createFailingRequestContext("SearchStringInvalidOrTooLong"),
       container,
       searchText: longSearchText,
     });
@@ -108,15 +98,14 @@ describe("WordTextLocatorAdapter", () => {
 
   it("rethrows a Word failure that is not a rejected search text", async () => {
     const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer([]);
-    const context = {
-      sync: vi.fn(async () => {
-        throw new Error("GeneralException");
-      }),
-    } as unknown as Word.RequestContext;
+    const container = createSearchContainer([{ id: "never-loaded" }]);
 
     await expect(
-      adapter.locate({ context, container, searchText: "texto original" })
+      adapter.locate({
+        context: createFailingRequestContext("GeneralException"),
+        container,
+        searchText: "texto original",
+      })
     ).rejects.toThrow("GeneralException");
   });
 });
