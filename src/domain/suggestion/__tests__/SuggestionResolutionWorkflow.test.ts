@@ -43,7 +43,6 @@ describe("SuggestionResolutionWorkflow", () => {
     documentPort = {
       getTextToAnalyze: vi.fn(),
       getDocumentUuid: vi.fn().mockResolvedValue(documentUuid),
-      getAppliedOriginalTexts: vi.fn(),
       applySuggestions: vi.fn(),
       getCleanupPreview: vi.fn(),
       cleanupResolvedComments: vi.fn(),
