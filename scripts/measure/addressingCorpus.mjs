@@ -26,15 +26,12 @@
 import { Database } from "bun:sqlite";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import {
-  findUniqueLocatorSubstring,
-  removeWhitespaceWithIndices,
-} from "../../src/core/text-search/TextSearchCore.ts";
-import { DEFAULT_WORD_SEARCH_MAX_LENGTH } from "../../src/core/text-search/TextSearchCore.constants.ts";
 import { sortByContextPosition } from "../../src/adapters/word/BatchApplyOrchestrator.helpers.ts";
 import { DeduplicateHandler } from "../../src/domain/pipeline/handlers/DeduplicateHandler.ts";
 
 const DIAGNOSTIC_MESSAGE_PREFIX = "[diag-sync]";
+/** Word rejects a search text longer than this. */
+const WORD_SEARCH_MAX_LENGTH = 256;
 
 // ---------------------------------------------------------------------------
 // Corpus
@@ -125,9 +122,8 @@ function withoutWhitespace(text) {
 }
 
 /**
- * Finds `needle` in `haystack` with the weakest comparison that matches:
- * exact, then ignoring whitespace, then the add-in's normalization (quotes,
- * diacritics, field codes). Returns every match as a span of `haystack`.
+ * Finds `needle` in `haystack` exactly, or else ignoring whitespace. Returns
+ * every match as a span of `haystack`.
  */
 function locate(needle, haystack) {
   const exact = occurrences(needle, haystack);
@@ -135,22 +131,17 @@ function locate(needle, haystack) {
     return { tier: "exact", spans: exact.map((start) => [start, start + needle.length]) };
   }
 
-  for (const [tier, strip] of [
-    ["whitespace", withoutWhitespace],
-    ["normalized", removeWhitespaceWithIndices],
-  ]) {
-    const strippedNeedle = strip(needle).text;
-    const strippedHaystack = strip(haystack);
-    const starts = occurrences(strippedNeedle, strippedHaystack.text);
-    if (starts.length > 0) {
-      return {
-        tier,
-        spans: starts.map((start) => [
-          strippedHaystack.indices[start],
-          strippedHaystack.indices[start + strippedNeedle.length - 1] + 1,
-        ]),
-      };
-    }
+  const strippedNeedle = withoutWhitespace(needle).text;
+  const strippedHaystack = withoutWhitespace(haystack);
+  const starts = occurrences(strippedNeedle, strippedHaystack.text);
+  if (starts.length > 0) {
+    return {
+      tier: "whitespace",
+      spans: starts.map((start) => [
+        strippedHaystack.indices[start],
+        strippedHaystack.indices[start + strippedNeedle.length - 1] + 1,
+      ]),
+    };
   }
 
   return { tier: "none", spans: [] };
@@ -186,8 +177,6 @@ function describeSuggestion(suggestion, text) {
     contextCrossesParagraph: false,
     anchorCrossesParagraph: false,
     anchorInParagraph: 0,
-    prefixLocator: "not-needed",
-    firstMatchInParagraphIsTarget: true,
     contextSpan: undefined,
     anchorSpan: undefined,
   };
@@ -209,19 +198,6 @@ function describeSuggestion(suggestion, text) {
   const paragraphText = text.slice(paragraph[0], paragraph[1]);
   const inParagraph = occurrences(suggestion.anchor, paragraphText);
   facts.anchorInParagraph = inParagraph.length;
-
-  if (slice.length > DEFAULT_WORD_SEARCH_MAX_LENGTH) {
-    const prefix = findUniqueLocatorSubstring(slice, text);
-    if (prefix === null) {
-      facts.prefixLocator = "none-unique";
-    } else if (prefix.includes(suggestion.anchor)) {
-      facts.prefixLocator = "holds-anchor";
-    } else {
-      facts.prefixLocator = "misses-anchor";
-      facts.firstMatchInParagraphIsTarget =
-        facts.anchorSpan !== undefined && paragraph[0] + inParagraph[0] === facts.anchorSpan[0];
-    }
-  }
 
   return facts;
 }
@@ -363,7 +339,7 @@ async function main() {
     return;
   }
 
-  const limit = DEFAULT_WORD_SEARCH_MAX_LENGTH;
+  const limit = WORD_SEARCH_MAX_LENGTH;
   console.log(`Corpus: ${corpus.length} analysed chunks, ${all.length} suggestions.`);
   console.log(
     `Sizes: ${corpus.map((analysis) => analysis.suggestions.length).join(", ")} suggestions per chunk.`
@@ -381,14 +357,6 @@ async function main() {
     "Times the anchor occurs in the context's paragraph",
     all.filter((s) => s.contextSpan && !s.contextCrossesParagraph),
     (s) => Math.min(s.anchorInParagraph, 3) + (s.anchorInParagraph >= 3 ? "+" : "")
-  );
-
-  const long = all.filter((s) => s.contextSpan && s.contextLength > limit);
-  printTally("Long contexts: what the unique prefix gives", long, (s) => s.prefixLocator);
-  printTally(
-    "Long contexts whose prefix misses the anchor: first match in the paragraph is the target",
-    long.filter((s) => s.prefixLocator === "misses-anchor"),
-    (s) => s.firstMatchInParagraphIsTarget
   );
 
   printTally("Pure addressing outcome", all, (s) => s.outcome);

@@ -114,12 +114,10 @@ serialized tag lists such as `deletedContentControlCount` and
 Text search bugs in this add-in have shown that Word may:
 
 - fail to find a stale backend context,
-- find only a partial context fragment,
 - return multiple anchor candidates across heading/body paragraphs.
 
 For search-heavy workflows, telemetry SHOULD capture:
 
-- whether the match came from the exact search or the scan,
 - whether search escalated from context to paragraph or full body,
 - whether multiple candidates existed,
 - how the final candidate was disambiguated.

@@ -5,13 +5,6 @@ const rootDirectory = process.cwd();
 const sourceDirectory = path.join(rootDirectory, "src");
 const sourceExtensions = [".ts", ".tsx"];
 const wordGlobalForbiddenRoots = ["src/domain/", "src/infrastructure/", "src/taskpane/"];
-const textSearchPrimitiveNames = new Set([
-  "findWhitespaceInsensitiveSlice",
-  "findUniqueLocatorSubstring",
-  "findFirstAlphanumericOffset",
-  "removeWhitespaceWithIndices",
-  "normalizeChar",
-]);
 
 /** Matches test files excluded from architecture rails to preserve test doubles and harness setup. */
 function isExcludedTestFile(relativeFilePath) {
@@ -281,22 +274,6 @@ function validateWordGlobal(relativeFilePath, executableContent, errors) {
   }
 }
 
-/** Adds diagnostics when canonical text-search primitives are redefined outside approved modules. */
-function validateSearchPrimitiveRedefinition(relativeFilePath, executableContent, errors) {
-  if (relativeFilePath.startsWith("src/domain/text-search/") || relativeFilePath.startsWith("src/core/text-search/")) {
-    return;
-  }
-
-  const functionPattern = /\bfunction\s+([A-Za-z_$][\w$]*)\s*\(/g;
-  for (const match of executableContent.matchAll(functionPattern)) {
-    if (textSearchPrimitiveNames.has(match[1])) {
-      errors.push(
-        `${relativeFilePath}: canonical text-search primitive ${match[1]} must live only in the approved text-search core module.`,
-      );
-    }
-  }
-}
-
 /** Validates one source file against architecture rails previously enforced by Biome GritQL. */
 async function validateFile(filePath, errors) {
   const relativeFilePath = relativePath(filePath);
@@ -309,7 +286,6 @@ async function validateFile(filePath, errors) {
 
   validateImports(relativeFilePath, content, errors);
   validateWordGlobal(relativeFilePath, executableContent, errors);
-  validateSearchPrimitiveRedefinition(relativeFilePath, executableContent, errors);
 }
 
 /** Runs deterministic architecture rails independent from formatter choice. */

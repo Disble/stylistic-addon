@@ -251,8 +251,7 @@ export class ApplySuggestionCommand {
    *
    * changeTrackingMode is NOT read or modified in this path.
    *
-   * The search + fallback logic mirrors the track-change path so both paths
-   * share the same whitespace-insensitive anchor resolution behaviour.
+   * The anchor is located the same way as in the track-change path.
    */
   private async executeCommentOnly(): Promise<ApplySuggestionCommandResult> {
     try {

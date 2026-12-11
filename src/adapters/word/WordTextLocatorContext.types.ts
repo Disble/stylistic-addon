@@ -1,8 +1,6 @@
 /** Minimal Word search surface shared by body and range containers. */
 export type WordSearchContainer = {
   search(text: string, options: Record<string, boolean>): Word.RangeCollection;
-  load(property: "text"): void;
-  text: string;
 };
 
 /** Input contract for one Word text-location request. */

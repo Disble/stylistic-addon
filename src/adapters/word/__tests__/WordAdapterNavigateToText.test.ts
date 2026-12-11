@@ -335,7 +335,6 @@ describe("WordAdapter.navigateToText", () => {
       document: {
         body: {
           load: vi.fn(),
-          text: "",
           search: vi.fn(() => results),
         },
       },
@@ -350,7 +349,7 @@ describe("WordAdapter.navigateToText", () => {
     });
 
     expect(results.load).toHaveBeenCalledWith("items");
-    expect(context.document.body.load).toHaveBeenCalledWith("text");
+    expect(context.document.body.load).not.toHaveBeenCalled();
     expect(context.document.body.search.mock.calls).toEqual([
       ["ausente", { matchCase: true, matchWholeWord: false }],
     ]);

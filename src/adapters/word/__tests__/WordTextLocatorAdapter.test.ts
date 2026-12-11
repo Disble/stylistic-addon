@@ -8,6 +8,7 @@ type SearchOutcome = { kind: "results"; items: MockRange[] } | { kind: "invalid"
 
 type MockSearchContainer = WordSearchContainer & {
   search: ReturnType<typeof vi.fn>;
+  load: ReturnType<typeof vi.fn>;
 };
 
 /** Creates a minimal fake RangeCollection for locator tests. */
@@ -19,9 +20,8 @@ function createRangeCollection(items: MockRange[]) {
 }
 
 /** Creates a minimal Word-like search container with sequenced outcomes. */
-function createSearchContainer(text: string, outcomes: SearchOutcome[]): MockSearchContainer {
+function createSearchContainer(outcomes: SearchOutcome[]): MockSearchContainer {
   return {
-    text,
     load: vi.fn(),
     search: vi.fn((_searchText: string, _options: Record<string, boolean>) => {
       const next = outcomes.shift();
@@ -49,9 +49,7 @@ describe("WordTextLocatorAdapter", () => {
   it("returns the first exact-match result when Word finds it directly", async () => {
     const exactRange: MockRange = { id: "exact" };
     const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer("Contexto con texto original.", [
-      { kind: "results", items: [exactRange] },
-    ]);
+    const container = createSearchContainer([{ kind: "results", items: [exactRange] }]);
 
     const result = await adapter.locate({
       context: createRequestContext(),
@@ -67,12 +65,11 @@ describe("WordTextLocatorAdapter", () => {
     });
   });
 
-  it("asks Word only for exact text: a miss goes straight to the scan of the container text", async () => {
-    const scannedRange: MockRange = { id: "scanned" };
+  it("finds nothing when Word's exact search finds nothing, without reading the container text", async () => {
     const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer("Contexto con texto\n\noriginal.", [
+    const container = createSearchContainer([
       { kind: "results", items: [] },
-      { kind: "results", items: [scannedRange] },
+      { kind: "results", items: [{ id: "never-asked" }] },
     ]);
 
     const result = await adapter.locate({
@@ -81,20 +78,19 @@ describe("WordTextLocatorAdapter", () => {
       searchText: "texto original",
     });
 
-    expect(result).toBe(scannedRange);
-    expect(container.load).toHaveBeenCalledWith("text");
+    expect(result).toBeNull();
+    expect(container.load).not.toHaveBeenCalled();
     expect(container.search.mock.calls).toEqual([
       ["texto original", { matchCase: true, matchWholeWord: false }],
-      ["texto\n\noriginal", { matchCase: true, matchWholeWord: false }],
     ]);
   });
 
-  it("scans without asking Word first when the text exceeds Word's 256-char limit", async () => {
+  it("finds nothing when Word rejects the text as invalid or too long", async () => {
     const longSearchText = `Prefijo ${"x".repeat(270)}`;
-    const scannedRange: MockRange = { id: "scanned" };
     const adapter = new WordTextLocatorAdapter();
-    const container = createSearchContainer(longSearchText, [
-      { kind: "results", items: [scannedRange] },
+    const container = createSearchContainer([
+      { kind: "invalid" },
+      { kind: "results", items: [{ id: "never-asked" }] },
     ]);
 
     const result = await adapter.locate({
@@ -103,29 +99,24 @@ describe("WordTextLocatorAdapter", () => {
       searchText: longSearchText,
     });
 
-    expect(result).toBe(scannedRange);
-    expect(container.search).toHaveBeenCalledTimes(1);
-    const [locator, options] = container.search.mock.calls[0] ?? [];
-    expect(longSearchText.startsWith(locator)).toBe(true);
-    expect(locator.length).toBeLessThanOrEqual(256);
-    expect(options).toEqual({ matchCase: true, matchWholeWord: false });
+    expect(result).toBeNull();
+    expect(container.load).not.toHaveBeenCalled();
+    expect(container.search.mock.calls).toEqual([
+      [longSearchText, { matchCase: true, matchWholeWord: false }],
+    ]);
   });
 
-  it("finds nothing when Word rejects the locator the scan derived", async () => {
+  it("rethrows a Word failure that is not a rejected search text", async () => {
     const adapter = new WordTextLocatorAdapter();
-    const searchText = "—¿Sabes quién es la tercera? " + "A".repeat(260);
-    const container = createSearchContainer(`${searchText} final`, [
-      { kind: "invalid" },
-      { kind: "results", items: [{ id: "never-asked" }] },
-    ]);
+    const container = createSearchContainer([]);
+    const context = {
+      sync: vi.fn(async () => {
+        throw new Error("GeneralException");
+      }),
+    } as unknown as Word.RequestContext;
 
-    const result = await adapter.locate({
-      context: createRequestContext(),
-      container,
-      searchText,
-    });
-
-    expect(result).toBeNull();
-    expect(container.search).toHaveBeenCalledTimes(1);
+    await expect(
+      adapter.locate({ context, container, searchText: "texto original" })
+    ).rejects.toThrow("GeneralException");
   });
 });

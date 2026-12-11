@@ -89,9 +89,7 @@ suggestions are still pending.
 The project needs a reusable text-location capability, but it should not be
 mis-modeled as pure editorial domain logic. The correct split is:
 
-- a **pure text-search core** containing normalization, matching, and locator
-  policies,
-- a **host adapter** that executes those policies through Office.js,
+- a **host adapter** that asks Word for the text through Office.js,
 - consuming workflows and commands that depend on the capability instead of
   reimplementing search details.
 
@@ -220,7 +218,6 @@ flowchart LR
     ASC["ApplySuggestionCommand"]
     RSC["ResolveSuggestionCommand\nCurrent hotspot"]
     WTLA["WordTextLocatorAdapter\nOffice.js search adapter"]
-    TSC["TextSearchCore\nPure text-search capability"]
     CLEAN["CommentCleanup"]
   end
 
@@ -264,7 +261,6 @@ flowchart LR
   WA --> BAO
   BAO --> ASC
   ASC --> WTLA
-  WTLA --> TSC
   WA --> RSC
   WA --> WTLA
   WA --> CLEAN
@@ -374,17 +370,13 @@ issue was unsafe localization boundaries:
 
 ### 4.1 Robust path: apply
 
-`ApplySuggestionCommand` applies suggestions with a stronger search strategy. It
-uses `WordTextLocatorAdapter`, backed by `TextSearchCore`, to tolerate:
-
-- smart quotes versus straight quotes,
-- diacritic differences,
-- field-code control characters,
-- whitespace drift between backend text and `Word.body.text`,
-- the `Word.search()` 256-character limit,
-- locator shortening when the exact slice is too long for Word.
-
-That is why apply was comparatively resilient in real documents.
+`ApplySuggestionCommand` locates its text through `WordTextLocatorAdapter`, which
+issues one exact, case-sensitive `Word.search()` per request. A text Word does
+not find, or rejects as invalid or too long (its limit is about 256
+characters), is not found: the adapter does not rewrite the text and does not
+try a weaker match. The earlier relaxed search, whitespace-insensitive scan and
+prefix shortening were deleted after replaying the stored analyses in Word
+(`odd/tasks/suggestion-addressing.md`, M4 and M5).
 
 #### Context drift inside one batch
 
@@ -491,9 +483,6 @@ flowchart TB
     A1["ApplySuggestionCommand"] --> A0["SuggestionTextRangeLocator"]
     A0 --> A2["WordTextLocatorAdapter"]
     A2 --> A3["exact search"]
-    A2 --> A5["TextSearchCore scan"]
-    A5 --> A6["whitespace-insensitive slice"]
-    A5 --> A7["unique locator <= 256"]
   end
 
   subgraph NAV["Navigation path"]
@@ -633,7 +622,6 @@ strengthen them instead of replacing them with ad-hoc glue.
 The refactor approved for the next cycle introduces additional intentional
 pattern usage:
 
-- **Strategy / policy objects** for text-search fallback behavior,
 - **Orchestrator + collaborators** for resolution,
 - **Result factory** for consistent `SuggestionActionResult` shaping,
 - **Dedicated locator and observer services** inside the Word adapter boundary.
@@ -671,7 +659,6 @@ flowchart LR
     STATE["DocumentReviewStateInspector"]
     TPORT["ITextLocatorPort"]
     WTLA["WordTextLocatorAdapter"]
-    CORE["TextSearchCore"]
     IDP["ReplaceIdentityParser"]
     RESULT["ResolveSuggestionResultFactory"]
   end
@@ -701,7 +688,6 @@ flowchart LR
   OBS --> IDP
   OBS --> TPORT
   WTLA --> TPORT
-  WTLA --> CORE
 
   OBS --> CCC
   OBS --> TC
@@ -717,11 +703,7 @@ flowchart LR
 src/
 ├── domain/
 │   ├── ports.ts
-│   ├── types.ts
-│   └── text-search/
-│       ├── types.ts
-│       ├── ports.ts
-│       └── TextSearchCore.ts
+│   └── types.ts
 ├── adapters/
 │   └── word/
 │       ├── WordAdapter.ts
@@ -742,36 +724,7 @@ src/
     └── taskpane.ts
 ```
 
-The exact folder name for the pure capability may be `domain/text-search/` or
-`core/text-search/`. The architectural decision is the important part: the pure
-matching policy must be isolated from Office.js execution. If the team prefers a
-`core/` directory to make the technical nature explicit, that is acceptable as
-long as the dependency direction remains inward and the module stays pure.
-
 ### 7.3 Target responsibility split
-
-#### `TextSearchCore`
-
-Owns pure, testable logic:
-
-- character normalization,
-- whitespace-insensitive matching,
-- locator substring shortening,
-- fallback candidate derivation,
-- search policy helpers that do not know Office.js.
-
-This module is the single allowed home for canonical search primitives.
-
-Current extraction status:
-
-- `src/core/text-search/TextSearchCore.ts` now owns `normalizeChar`,
-  `removeWhitespaceWithIndices`, `findWhitespaceInsensitiveSlice` and
-  `findUniqueLocatorSubstring`.
-- `src/core/text-search/TextSearchCore.ts` remains the only home of the
-  canonical search primitives.
-- The transitional `src/adapters/word/WordSearchAdapter.ts` compatibility file
-  has been removed. Word-facing consumers now depend directly on
-  `WordTextLocatorAdapter` or `TextSearchCore`, depending on responsibility.
 
 #### `WordTextLocatorAdapter`
 
@@ -780,15 +733,14 @@ Owns Office.js execution details:
 - `container.search(...)`,
 - `context.sync()`,
 - `SearchStringInvalidOrTooLong` handling,
-- Word-specific search options,
-- turning the pure core output into real `Word.Range` lookups.
+- Word-specific search options.
 
 This module is the only place that should know how Word executes search.
 
 Current implementation status:
 
-- `WordTextLocatorAdapter.ts` owns the location strategy: Word's exact search,
-  then the scan of the container's own text.
+- `WordTextLocatorAdapter.ts` owns the location strategy: one exact Word
+  search.
 - `ApplySuggestionCommand.ts` now consumes the narrow `TextLocator` contract by
   injection instead of owning its own fallback search implementation.
 - `BatchApplyOrchestrator.ts` currently composes the default locator for apply
@@ -1001,7 +953,7 @@ These guards remain valid and should stay active.
 
 ### 9.2 Additional guards approved for the next phase
 
-The next refactor cycle adds three more categories of protection.
+The next refactor cycle adds two more categories of protection.
 
 #### A. Concrete text-search implementation guard
 
@@ -1042,25 +994,7 @@ This is not a relaxation toward generic filenames. It is the opposite: a more
 explicit architectural vocabulary so future files describe their responsibility
 instead of hiding behind vague names.
 
-#### B. Canonical search primitives guard
-
-Goal: prevent duplication of canonical primitives such as
-`findWhitespaceInsensitiveSlice`, `findUniqueLocatorSubstring`, or equivalent
-named helpers outside the approved text-search core.
-
-Architectural intent:
-
-- there must be one canonical place for normalization and locator policies,
-- resolution code must reuse the shared capability instead of reimplementing a
-  weakened version,
-- future contributors should hit a validation failure before copying helper logic
-  into a command file.
-
-This guard cannot prove semantic equivalence of arbitrary code, but it can block
-structural duplication of the canonical API and helper names. That is a useful
-and realistic boundary.
-
-#### C. Taskpane and workflow consumption guard
+#### B. Taskpane and workflow consumption guard
 
 Goal: prevent the presentation layer from importing concrete search engines or
 Word-specific location helpers.
@@ -1084,26 +1018,12 @@ ratchet to force the system toward smaller, clearer modules over time.
 
 The architecture is only real if the tests match it.
 
-### 10.1 Pure capability tests
+### 10.1 Adapter contract tests
 
-`TextSearchCore` must be covered with pure tests that exercise:
+`WordTextLocatorAdapter` should have focused tests proving the search it sends
+to Word and what it returns when Word finds nothing or rejects the text.
 
-- smart quotes normalization,
-- diacritic-insensitive matching,
-- field-code skipping,
-- whitespace-insensitive matching,
-- locator shortening.
-
-These tests must not require Office.js mocks because the module is intentionally
-pure.
-
-### 10.2 Adapter contract tests
-
-`WordTextLocatorAdapter` should have focused tests proving how it translates the
-pure capability into Office.js search behavior, including the 256-character limit
-and retry/fallback behavior.
-
-### 10.3 Resolution collaborator tests
+### 10.2 Resolution collaborator tests
 
 The split resolution modules should be tested by responsibility:
 
@@ -1112,7 +1032,7 @@ The split resolution modules should be tested by responsibility:
 - `SuggestionResolutionCleanup` tests for reject-side cleanup tolerance,
 - `ResolveSuggestionResultFactory` tests for status/result shaping.
 
-### 10.4 Workflow tests remain essential
+### 10.3 Workflow tests remain essential
 
 Even after the split, `SuggestionResolutionWorkflow`, `ReviewSessionMediator`,
 and taskpane-facing tests remain necessary to prove that ambiguous states skip
@@ -1124,8 +1044,7 @@ feedback and render the correct UX.
 
 1. The Word search bug pattern was caused by architectural asymmetry, not by the
    overall hexagonal model.
-2. Text search becomes a first-class technical capability with a pure core and a
-   Word-specific adapter.
+2. Text search is a technical capability owned by one Word-specific adapter.
 3. `ResolveSuggestionCommand` stays as an entry point but must become a thin
    orchestrator with dedicated collaborators.
 4. New lint and structural validations are implemented before the main refactor.
