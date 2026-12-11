@@ -118,7 +118,7 @@ export class ApplySuggestionOperationalWrapperResolver {
     return { kind: "success", wrapper: parentCC };
   }
 
-  /** Re-finds the anchor inside the operational wrapper so mutation scope matches the wrapper. */
+  /** Finds the anchor inside the operational wrapper, or nothing when the wrapper does not hold all of it. */
   async resolveAnchorInsideWrapper(
     context: Word.RequestContext,
     wrapper: Word.ContentControl

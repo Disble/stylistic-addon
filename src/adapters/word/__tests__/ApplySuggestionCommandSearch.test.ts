@@ -235,6 +235,24 @@ describe("ApplySuggestionCommand search behavior", () => {
     expect(env.anchorRange.insertText).toHaveBeenCalledWith("texto sugerido", "Replace");
   });
 
+  it("changes nothing when the wrapper Word created does not hold the whole anchor", async () => {
+    const env = installWordContext();
+    env.operationalWrapperRange.search = createSearchMock([[]]);
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
+
+    expect(result).toEqual({
+      success: false,
+      commandId: "s1",
+      error: "No se pudo re-localizar el anchor dentro del wrapper operacional",
+    });
+    expect(env.operationalWrapperRange.search).toHaveBeenCalledWith("texto original", {
+      matchCase: true,
+      matchWholeWord: false,
+    });
+    expect(env.anchorRange.insertText).not.toHaveBeenCalled();
+  });
+
   it("aborts before mutation when the anchor is already covered by a content control", async () => {
     const env = installWordContext({
       anchorRangeParentCC: {

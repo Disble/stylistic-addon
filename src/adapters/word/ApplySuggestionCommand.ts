@@ -171,13 +171,14 @@ export class ApplySuggestionCommand {
           paragraphPreview: containingParagraphText.substring(0, 180),
         });
 
+        // Word can wrap less than the range it was given (an anchor that ends in
+        // spaces). The change must stay inside the wrapper, which is what accept
+        // and reject act on, so the anchor is taken from inside it.
         const operationalWrapper = operationalWrapperResult.wrapper;
-        const mutationRange = operationalWrapper
-          ? await this.operationalWrapperResolver.resolveAnchorInsideWrapper(
-              context,
-              operationalWrapper
-            )
-          : range;
+        const mutationRange = await this.operationalWrapperResolver.resolveAnchorInsideWrapper(
+          context,
+          operationalWrapper
+        );
 
         if (!mutationRange) {
           return {
@@ -186,11 +187,6 @@ export class ApplySuggestionCommand {
             error: "No se pudo re-localizar el anchor dentro del wrapper operacional",
           };
         }
-
-        applySuggestionObservability.logMutationTargetResolved(this.id, {
-          usesOperationalWrapper: operationalWrapper !== null,
-          insertLocation: "replace",
-        });
 
         const annotationRange = await this.applyNativeTrackChangeMutation(
           context,

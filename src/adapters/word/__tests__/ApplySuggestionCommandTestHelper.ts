@@ -126,7 +126,6 @@ export function installWordContext(
     anchorText?: string;
     contextSearchSequence?: MockRange[][];
     anchorSearchSequence?: MockRange[][];
-    paragraphSearchSequence?: MockRange[][];
     initialTrackingMode?: string;
     insertError?: Error;
     insertedRange?: {
@@ -139,13 +138,6 @@ export function installWordContext(
     contextRangeParentCC?: Partial<ParentCC>;
     anchorRangeParentCC?: Partial<ParentCC>;
     onSync?: (count: number) => void | Promise<void>;
-    setupParagraphSearch?: (
-      ctx: ApplyCommandTestContext,
-      contextRange: MockRange,
-      paragraphRangeRef: { current: MockRange | null },
-      anchorRangeRef: { current: MockRange | null }
-    ) => void;
-    anchorRangeRef?: { current: MockRange | null };
     useOperationalWrapper?: boolean;
   } = {}
 ): ApplyCommandTestContext {
@@ -199,21 +191,15 @@ export function installWordContext(
   });
 
   const anchorSearchSequence = options.anchorSearchSequence ?? [[anchorRange]];
-  const wrapperSearchSequence = [
+  operationalWrapperRange.search = createSearchMock([
     [anchorRange],
     ...(options.insertedRange?.searchSequence ?? [[insertedRange]]),
-  ];
-  operationalWrapperRange.search = createSearchMock(wrapperSearchSequence);
+  ]);
   const bodyRange = createRange({
     text: contextText,
     searchSequence: anchorSearchSequence,
     parentCC: options.contextRangeParentCC,
   });
-
-  const paragraphSearchSeq = options.paragraphSearchSequence ?? anchorSearchSequence;
-  const paragraphSearchMock = createSearchMock(paragraphSearchSeq);
-
-  (bodyRange.paragraphs as any).getFirst().getRange("Whole").search = paragraphSearchMock;
 
   const body = {
     ...createRange({
@@ -270,13 +256,6 @@ export function installWordContext(
     operationalWrapper,
     operationalWrapperRange,
   };
-
-  options.setupParagraphSearch?.(
-    testContext,
-    bodyRange,
-    { current: null },
-    options.anchorRangeRef ?? { current: null }
-  );
 
   return testContext;
 }

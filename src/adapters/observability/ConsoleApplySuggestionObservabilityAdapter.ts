@@ -27,17 +27,6 @@ export class ConsoleApplySuggestionObservabilityAdapter {
     console.log(`🔎 [ApplySuggestionCommand] "${commandId}": pre-mutation scope`, diagnostics);
   }
 
-  /** Emits the resolved mutation target shape for one suggestion. */
-  logMutationTargetResolved(
-    commandId: string,
-    diagnostics: { usesOperationalWrapper: boolean; insertLocation: string }
-  ): void {
-    console.log(
-      `🔎 [ApplySuggestionCommand] "${commandId}": mutation target resolved`,
-      diagnostics
-    );
-  }
-
   /** Emits that Word `insertText` was issued and resolver diagnostics follow. */
   logInsertTextIssued(commandId: string): void {
     console.log(
