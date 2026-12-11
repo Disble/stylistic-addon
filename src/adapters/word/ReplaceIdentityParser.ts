@@ -149,27 +149,3 @@ export function isStructurallyValidOperationalWrapperIdentity(
     identity.deletedSideRef.value.trim().length > 0
   );
 }
-
-/** Returns the persisted deleted-side locator when the operational-wrapper identity is valid. */
-export function getDeletedSideLocator(
-  identity: ReplaceSuggestionIdentity | null,
-  suggestion: Suggestion
-): string | null {
-  if (!isValidOperationalReplaceIdentity(identity, suggestion)) {
-    return null;
-  }
-
-  return identity.deletedSideRef.value.trim() || null;
-}
-
-/** Returns the persisted operational-anchor locator when the operational-wrapper identity is valid. */
-export function getOperationalAnchorLocator(
-  identity: ReplaceSuggestionIdentity | null,
-  suggestion: Suggestion
-): string | null {
-  if (!isValidOperationalReplaceIdentity(identity, suggestion)) {
-    return null;
-  }
-
-  return identity.anchorRef.value.trim() || null;
-}

@@ -4,8 +4,6 @@ import type { IResolutionObservabilityPort } from "../../../domain/ports";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import type { SuggestionActionResult } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
 import { NoopResolutionObservabilityAdapter } from "../../observability/NoopResolutionObservabilityAdapter";
-import { getDefaultTextLocator } from "../WordTextLocatorContext";
-import type { TextLocator } from "../WordTextLocatorContext.types";
 import { CommentOnlySuggestionResolver } from "./CommentOnlySuggestionResolver";
 import { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";
 import type { ResolveSuggestionOutcome } from "./ResolutionContext";
@@ -39,7 +37,6 @@ export class ResolveSuggestionCommand {
   constructor(
     private readonly suggestion: Suggestion,
     private readonly action: "accept" | "reject",
-    textLocator: TextLocator = getDefaultTextLocator(),
     observabilityPort: IResolutionObservabilityPort = new NoopResolutionObservabilityAdapter()
   ) {
     this.stateInspector = new DocumentReviewStateInspector();
@@ -52,7 +49,7 @@ export class ResolveSuggestionCommand {
       this.stateInspector,
       cleanup
     );
-    const observer = new SuggestionResolutionObserver(suggestion, locator, textLocator);
+    const observer = new SuggestionResolutionObserver(suggestion, locator);
     this.observabilityReporter = new ResolutionObservabilityReporter(
       suggestion.id,
       action,

@@ -1,10 +1,3 @@
-/** Parent content control shape used while reusing operational wrappers. */
-export type ParentOperationalContentControl = Word.ContentControl & {
-  tag?: string;
-  title?: string;
-  getRange?: () => Word.Range;
-};
-
 /** Result of resolving or creating an operational wrapper. */
 export type ApplySuggestionOperationalWrapperResolution =
   | {

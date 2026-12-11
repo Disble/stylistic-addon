@@ -5,13 +5,8 @@ import {
   makeOperationalWrapperTitle,
   makeResolveSuggestionContext,
 } from "../../__tests__/WordAdapterActionTestHelper";
-import type { TextLocator } from "../../WordTextLocatorContext.types";
 import { SuggestionLocator } from "../SuggestionLocator";
 import { SuggestionResolutionObserver } from "../SuggestionResolutionObserver";
-
-const NOOP_TEXT_LOCATOR: TextLocator = {
-  locate: vi.fn(async () => null),
-};
 
 function castToObservationArgs(
   context: ReturnType<typeof makeResolveSuggestionContext>,
@@ -56,7 +51,7 @@ describe("SuggestionResolutionObserver.observeResolutionCandidates", () => {
       comments: [],
     });
     const locator = new SuggestionLocator(suggestion);
-    const observer = new SuggestionResolutionObserver(suggestion, locator, NOOP_TEXT_LOCATOR);
+    const observer = new SuggestionResolutionObserver(suggestion, locator);
 
     const args = castToObservationArgs(context);
     const result = await observer.observeResolutionCandidates(
@@ -105,7 +100,7 @@ describe("SuggestionResolutionObserver.observeResolutionCandidates", () => {
       comments: [],
     });
     const locator = new SuggestionLocator(suggestion);
-    const observer = new SuggestionResolutionObserver(suggestion, locator, NOOP_TEXT_LOCATOR);
+    const observer = new SuggestionResolutionObserver(suggestion, locator);
 
     const selectedCc = context._ccItems[0];
     expect(selectedCc).toBeDefined();
@@ -149,7 +144,7 @@ describe("SuggestionResolutionObserver.observeResolutionCandidates", () => {
       comments: [],
     });
     const locator = new SuggestionLocator(suggestion);
-    const observer = new SuggestionResolutionObserver(suggestion, locator, NOOP_TEXT_LOCATOR);
+    const observer = new SuggestionResolutionObserver(suggestion, locator);
 
     const args = castToObservationArgs(context);
     const result = await observer.observeResolutionCandidates(
@@ -183,7 +178,7 @@ describe("SuggestionResolutionObserver.observeResolutionCandidates", () => {
       comments: [],
     });
     const locator = new SuggestionLocator(suggestion);
-    const observer = new SuggestionResolutionObserver(suggestion, locator, NOOP_TEXT_LOCATOR);
+    const observer = new SuggestionResolutionObserver(suggestion, locator);
 
     const args = castToObservationArgs(context);
     const result = await observer.observeResolutionCandidates(

@@ -68,7 +68,8 @@ describe("BatchApplyOrchestrator", () => {
       .mockResolvedValueOnce({
         success: false,
         commandId: "s-late",
-        error: "Texto original no encontrado",
+        error: "Anchor no encontrado en el contexto",
+        locateFailure: { stage: "context" },
       })
       .mockResolvedValueOnce({
         success: true,
@@ -233,12 +234,13 @@ describe("BatchApplyOrchestrator", () => {
       .mockResolvedValueOnce({
         success: false,
         commandId: "s-success",
-        error: "Texto original no encontrado",
+        error: "Anchor no encontrado en el contexto",
+        locateFailure: { stage: "context" },
       })
       .mockResolvedValueOnce({
         success: false,
         commandId: "s-covered",
-        error: "Anchor dentro de content control existente",
+        error: "Anchor cubierto por un Content Control existente",
       })
       .mockResolvedValueOnce({
         success: true,
@@ -252,12 +254,13 @@ describe("BatchApplyOrchestrator", () => {
       {
         suggestion: success,
         reason: "not-found",
-        message: "Texto original no encontrado",
+        message: "Anchor no encontrado en el contexto",
+        locateFailure: { stage: "context" },
       },
       {
         suggestion: covered,
         reason: "covered-by-existing-cc",
-        message: "Anchor dentro de content control existente",
+        message: "Anchor cubierto por un Content Control existente",
       },
     ]);
     expect(onProgress).toHaveBeenNthCalledWith(

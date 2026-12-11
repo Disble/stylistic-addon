@@ -226,7 +226,7 @@ export interface IDocumentPort {
    * Never throws. Returns a semantic result so the UI can inform the user when
    * no safe navigation target exists.
    */
-  navigateToText(target: Suggestion | string): Promise<SuggestionNavigationResult>;
+  navigateToText(target: Suggestion): Promise<SuggestionNavigationResult>;
 }
 
 // ---------------------------------------------------------------------------

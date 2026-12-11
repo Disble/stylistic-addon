@@ -50,11 +50,7 @@ export type SuggestionNavigationResult =
   | { status: "navigated" }
   | {
       status: "not-found";
-      reason:
-        | "artifact-not-found"
-        | "context-not-found"
-        | "anchor-not-found"
-        | "plain-text-not-found";
+      reason: "artifact-not-found" | "context-not-found" | "anchor-not-found";
     }
   | {
       status: "ambiguous";

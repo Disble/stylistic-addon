@@ -472,8 +472,8 @@ fallback. It mixed:
 - post-resolution state inspection,
 - final result shaping.
 
-That asymmetry is now removed. Resolution search goes through the same shared
-locator capability used by apply and navigation.
+That asymmetry is now removed. Resolution does not search text at all: it finds
+its target through the persisted artifact identity.
 
 ### 4.4 Diagnostic diagram: shared localization boundaries
 
@@ -684,9 +684,7 @@ flowchart LR
   RSC --> RESULT
 
   LOC --> IDP
-  LOC --> TPORT
   OBS --> IDP
-  OBS --> TPORT
   WTLA --> TPORT
 
   OBS --> CCC
@@ -747,9 +745,9 @@ Current implementation status:
   flows through `WordTextLocatorContext.ts`.
 - `WordAdapter.ts` now routes navigation fallback search through the same
   locator, leaving only higher-level fallback orchestration in the adapter.
-- `ResolveSuggestionCommand.ts` now also depends on the same locator capability
-  through `SuggestionResolutionObserver`, so apply, navigation, and resolution
-  share one Word-facing search path.
+- `ResolveSuggestionCommand.ts` does not use the locator: resolution works from
+  the persisted artifact identity. Apply and navigation share the one
+  Word-facing search path.
 - `WordTextLocatorContext.ts` is still a real boundary file, not a barrel: it
   owns the shared types plus the currently authorized default-locator wiring.
 

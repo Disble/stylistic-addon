@@ -7,7 +7,6 @@ import {
   isValidOperationalReplaceIdentity,
   parseReplaceIdentityTitle,
 } from "../ReplaceIdentityParser";
-import type { TextLocator } from "../WordTextLocatorContext.types";
 import { OperationalWrapperGroupResolver } from "./OperationalWrapperGroupResolver";
 import type {
   ColocatedCommentContext,
@@ -30,8 +29,7 @@ export class SuggestionResolutionObserver {
 
   constructor(
     private readonly suggestion: Suggestion,
-    private readonly locator: SuggestionLocator,
-    private readonly _textLocator: TextLocator
+    private readonly locator: SuggestionLocator
   ) {}
 
   /** Observes whether the selected wrapper exposes one executable operational scope. */

@@ -3,7 +3,7 @@ import type { SuggestionResolutionMediatorResult } from "../domain/suggestion/Su
 
 /** Business-layer capabilities needed to render and interact with cards. */
 export type ResultsPanelDeps = {
-  navigateToText: (target: Suggestion | string) => Promise<SuggestionNavigationResult>;
+  navigateToText: (target: Suggestion) => Promise<SuggestionNavigationResult>;
   acceptSuggestion: (
     suggestion: Suggestion,
     comment?: string

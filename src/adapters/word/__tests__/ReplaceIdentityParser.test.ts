@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  getDeletedSideLocator,
-  getOperationalAnchorLocator,
   isValidOperationalReplaceIdentity,
   parseReplaceIdentityTitle,
 } from "../ReplaceIdentityParser";
@@ -113,25 +111,6 @@ describe("ReplaceIdentityParser", () => {
     );
 
     expect(isValidOperationalReplaceIdentity(identity, suggestion)).toBe(false);
-  });
-
-  it("returns explicit deleted-side and operational-anchor locators for valid identities", () => {
-    const suggestion = makeSuggestion({
-      id: "s-42",
-      anchor: "texto original",
-      context: "Contexto con texto original.",
-    });
-    const identity = parseReplaceIdentityTitle(
-      makeOperationalWrapperTitle({
-        suggestionId: suggestion.id,
-        insertedTag: `stylistic:${suggestion.type}:${suggestion.id}`,
-        deletedValue: suggestion.anchor,
-        anchorValue: suggestion.context,
-      })
-    );
-
-    expect(getDeletedSideLocator(identity, suggestion)).toBe(suggestion.anchor);
-    expect(getOperationalAnchorLocator(identity, suggestion)).toBe(suggestion.context);
   });
 
   it("accepts delete-only operational identities without inserted-side metadata", () => {

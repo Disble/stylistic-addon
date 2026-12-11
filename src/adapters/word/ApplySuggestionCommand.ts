@@ -276,8 +276,7 @@ export class ApplySuggestionCommand {
         await context.sync();
 
         const existingTag = parentCC.isNullObject ? "" : (parentCC.tag ?? "");
-        const isAlreadyCovered =
-          existingTag.startsWith("stylistic:") || /^chunk\d+-\d+$/.test(existingTag);
+        const isAlreadyCovered = existingTag.startsWith("stylistic:");
 
         if (isAlreadyCovered) {
           console.log(

@@ -97,7 +97,8 @@ describe("WordAdapter.applySuggestions", () => {
       .mockResolvedValueOnce({
         success: false,
         commandId: "s-1",
-        error: "Texto original no encontrado",
+        error: "Anchor no encontrado en el contexto",
+        locateFailure: { stage: "context" },
       });
 
     await expect(adapter.applySuggestions([first, second])).resolves.toEqual({
@@ -106,7 +107,8 @@ describe("WordAdapter.applySuggestions", () => {
         {
           suggestion: first,
           reason: "not-found",
-          message: "Texto original no encontrado",
+          message: "Anchor no encontrado en el contexto",
+          locateFailure: { stage: "context" },
           appliedBefore: ["s-2"],
         },
       ],

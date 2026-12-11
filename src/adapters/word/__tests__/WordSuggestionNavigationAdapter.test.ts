@@ -7,11 +7,6 @@ describe("WordSuggestionNavigationAdapter", () => {
   let locate: ReturnType<typeof vi.fn<TextLocator["locate"]>>;
   let adapter: WordSuggestionNavigationAdapter;
 
-  /** Returns a minimal Word range accepted by the text locator contract in tests. */
-  function makeLocatedRange(): Word.Range {
-    return { select: vi.fn() } as unknown as Word.Range;
-  }
-
   beforeEach(() => {
     locate = vi.fn<TextLocator["locate"]>();
     const textLocator: TextLocator = { locate };
@@ -20,23 +15,6 @@ describe("WordSuggestionNavigationAdapter", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it("delegates plain-string navigation to the injected text locator", async () => {
-    const range = makeLocatedRange();
-    locate.mockResolvedValue(range);
-    const body = { search: vi.fn(), load: vi.fn(), text: "fragmento exacto" };
-    const context = {
-      document: { body },
-      sync: vi.fn().mockResolvedValue(undefined),
-    };
-
-    installWordWithContext(context);
-
-    await expect(adapter.navigateToText("fragmento exacto")).resolves.toEqual({
-      status: "navigated",
-    });
-    expect(locate).toHaveBeenCalledOnce();
   });
 
   it("does not globally search the anchor when contextual fallback cannot find context", async () => {

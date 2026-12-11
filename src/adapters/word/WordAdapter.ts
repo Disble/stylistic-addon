@@ -118,22 +118,12 @@ export class WordAdapter implements IDocumentPort {
 
   /** Accepts all Stylistic tracked changes associated with a suggestion. */
   async acceptSuggestion(suggestion: Suggestion): Promise<SuggestionActionResult> {
-    return new ResolveSuggestionCommand(
-      suggestion,
-      "accept",
-      this.textLocator,
-      this.observabilityPort
-    ).execute();
+    return new ResolveSuggestionCommand(suggestion, "accept", this.observabilityPort).execute();
   }
 
   /** Rejects all Stylistic tracked changes associated with a suggestion. */
   async rejectSuggestion(suggestion: Suggestion): Promise<SuggestionActionResult> {
-    return new ResolveSuggestionCommand(
-      suggestion,
-      "reject",
-      this.textLocator,
-      this.observabilityPort
-    ).execute();
+    return new ResolveSuggestionCommand(suggestion, "reject", this.observabilityPort).execute();
   }
 
   /** Disables Track Changes only when the user explicitly requests it. */
@@ -142,7 +132,7 @@ export class WordAdapter implements IDocumentPort {
   }
 
   /** Navigates to the real suggestion artifact when available. */
-  async navigateToText(target: Suggestion | string): Promise<SuggestionNavigationResult> {
+  async navigateToText(target: Suggestion): Promise<SuggestionNavigationResult> {
     return this.suggestionNavigationAdapter.navigateToText(target);
   }
 

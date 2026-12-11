@@ -201,68 +201,6 @@ describe("WordAdapter.navigateToText", () => {
     expect(context.document.body.search).not.toHaveBeenCalled();
   });
 
-  it("selects the first matching range when Word finds the text", async () => {
-    const select = vi.fn();
-    const results = {
-      items: [{ select }],
-      load: vi.fn(),
-    };
-    const context = {
-      document: {
-        body: {
-          search: vi.fn(() => results),
-        },
-      },
-      sync: vi.fn().mockResolvedValue(undefined),
-    };
-
-    installWordWithContext(context);
-
-    await expect(adapter.navigateToText("fragmento exacto")).resolves.toEqual({
-      status: "navigated",
-    });
-
-    expect(context.document.body.search).toHaveBeenCalledWith("fragmento exacto", {
-      matchCase: true,
-      matchWholeWord: false,
-    });
-    expect(results.load).toHaveBeenCalledWith("items");
-    expect(select).toHaveBeenCalledOnce();
-    expect(context.sync).toHaveBeenCalledTimes(2);
-  });
-
-  it("delegates plain-string navigation to the injected text locator", async () => {
-    const select = vi.fn();
-    const locatedRange = { select } as unknown as LocatedRange;
-    const locate = vi.fn(async () => locatedRange);
-    const textLocator: TextLocator = { locate };
-    const body = {
-      search: vi.fn(),
-      load: vi.fn(),
-      text: "fragmento exacto",
-    };
-    const context = {
-      document: { body },
-      sync: vi.fn().mockResolvedValue(undefined),
-    };
-
-    installWordWithContext(context);
-    adapter = new WordAdapter(textLocator);
-
-    await expect(adapter.navigateToText("fragmento exacto")).resolves.toEqual({
-      status: "navigated",
-    });
-
-    expect(locate).toHaveBeenCalledOnce();
-    expect(locate).toHaveBeenCalledWith({
-      context,
-      container: body,
-      searchText: "fragmento exacto",
-    });
-    expect(select).toHaveBeenCalledOnce();
-    expect(body.search).not.toHaveBeenCalled();
-  });
-
   it("delegates suggestion fallback navigation to the injected text locator", async () => {
     const anchorSelect = vi.fn();
     const anchorRange = { select: anchorSelect } as unknown as LocatedRange;
@@ -326,39 +264,10 @@ describe("WordAdapter.navigateToText", () => {
     expect(body.search).not.toHaveBeenCalled();
   });
 
-  it("does nothing when the search returns no matches", async () => {
-    const results = {
-      items: [],
-      load: vi.fn(),
-    };
-    const context = {
-      document: {
-        body: {
-          load: vi.fn(),
-          search: vi.fn(() => results),
-        },
-      },
-      sync: vi.fn().mockResolvedValue(undefined),
-    };
-
-    installWordWithContext(context);
-
-    await expect(adapter.navigateToText("ausente")).resolves.toEqual({
-      status: "not-found",
-      reason: "plain-text-not-found",
-    });
-
-    expect(results.load).toHaveBeenCalledWith("items");
-    expect(context.document.body.load).not.toHaveBeenCalled();
-    expect(context.document.body.search.mock.calls).toEqual([
-      ["ausente", { matchCase: true, matchWholeWord: false }],
-    ]);
-  });
-
   it("swallows Word host failures because navigation is best-effort", async () => {
     const run = installRejectingWord(new Error("Office host unavailable"));
 
-    await expect(adapter.navigateToText("fragmento exacto")).resolves.toEqual({
+    await expect(adapter.navigateToText(makeSuggestion())).resolves.toEqual({
       status: "failed",
       reason: "word-error",
     });

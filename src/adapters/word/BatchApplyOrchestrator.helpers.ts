@@ -44,14 +44,7 @@ export function inferApplicationFailureReason(
 
   const message = commandResult.error?.toLowerCase() ?? "";
 
-  if (
-    message.includes("anchor no encontrado") ||
-    message.includes("texto original no encontrado")
-  ) {
-    return "not-found";
-  }
-
-  if (message.includes("cc existente") || message.includes("content control")) {
+  if (message.includes("content control")) {
     return "covered-by-existing-cc";
   }
 

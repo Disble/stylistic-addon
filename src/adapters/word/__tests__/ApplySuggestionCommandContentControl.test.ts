@@ -105,38 +105,6 @@ describe("ApplySuggestionCommand content-control recovery", () => {
     expect(freshAnchor.insertText).not.toHaveBeenCalled();
   });
 
-  it("aborts before mutation when a chunk wrapper covers the anchor", async () => {
-    const coveredParentCC: ParentCC = {
-      tag: "chunk0-0",
-      isNullObject: false,
-      load: vi.fn(),
-      delete: vi.fn(),
-    };
-    const coveredAnchor = createRange({
-      text: "texto original",
-      parentCC: coveredParentCC,
-    });
-    const coveredContext = createRange({
-      text: "Contexto con texto original.",
-      searchSequence: [[coveredAnchor]],
-    });
-    const freshAnchor = createRange({ text: "texto original" });
-    const freshContext = createRange({
-      text: "Contexto con texto original.",
-      searchSequence: [[freshAnchor]],
-    });
-
-    installWordContext({
-      contextSearchSequence: [[coveredContext], [freshContext]],
-    });
-
-    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
-
-    expect(result).toMatchObject({ success: false, commandId: "s1" });
-    expect(coveredParentCC.delete).not.toHaveBeenCalled();
-    expect(freshAnchor.insertText).not.toHaveBeenCalled();
-  });
-
   it("persists operational-wrapper replace metadata for replace suggestions", async () => {
     const env = installWordContext();
 

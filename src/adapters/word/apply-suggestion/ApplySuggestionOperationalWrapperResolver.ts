@@ -81,8 +81,7 @@ export class ApplySuggestionOperationalWrapperResolver {
     }
 
     const existingTag = parentCC.tag ?? "";
-    const isStylisticArtifact =
-      existingTag.startsWith(STYLISTIC_TAG_PREFIX) || /^chunk\d+-\d+$/.test(existingTag);
+    const isStylisticArtifact = existingTag.startsWith(STYLISTIC_TAG_PREFIX);
 
     if (!existingTag.startsWith(STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX)) {
       if (isStylisticArtifact) {
