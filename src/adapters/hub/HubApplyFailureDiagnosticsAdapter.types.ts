@@ -1,7 +1,4 @@
-import type {
-  ObservedTextUnavailableReason,
-  SuggestionApplicationFailureReason,
-} from "../../domain/DocumentApplication.types";
+import type { ReportedApplyFailureReason } from "../../domain/DocumentApplication.types";
 
 /** Word host details sent with each report (`Office.context.diagnostics`). */
 export type ApplyFailureHostInfo = {
@@ -20,12 +17,9 @@ export type ApplyFailureRuntimeInfo = {
 export type ApplyFailureRequestBody = {
   suggestionId: string;
   documentId: string;
-  reason: SuggestionApplicationFailureReason;
+  reason: ReportedApplyFailureReason;
   stage: "context" | "anchor" | "unknown";
   message: string;
-  observedText?: string;
-  rebasedContext?: string;
-  observedTextUnavailable?: ObservedTextUnavailableReason;
   appliedBefore?: string[];
   addinVersion: string;
   host: ApplyFailureHostInfo;

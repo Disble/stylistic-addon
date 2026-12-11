@@ -1,6 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getCommandMocks, installWordWithContext, makeSuggestion } from "./WordAdapterTestHelper";
+import type { DocumentSnapshot } from "../../../domain/addressing/DocumentSnapshot.types";
+import {
+  createParagraphHost,
+  makeSnapshotParagraph,
+  makeTarget,
+} from "../location/__tests__/ParagraphTargetLocatorTestHelper";
+// The helper registers the command mock, so it is imported before the adapter.
+import { getCommandMocks, installWordWithContext } from "./WordAdapterTestHelper";
 import { WordAdapter } from "../WordAdapter";
+
+/**
+ * A Word context that holds the given paragraphs and, for the review state,
+ * one pending Stylistic content control per tag.
+ */
+function createContext(texts: Record<string, string>, tags: string[], trackingMode: string) {
+  const host = createParagraphHost(Object.entries(texts).map(([key, text]) => ({ key, text })));
+  const snapshot: DocumentSnapshot = {
+    paragraphs: Object.entries(texts).map(([key, text]) => makeSnapshotParagraph(key, text)),
+  };
+  const document = {
+    ...host.document,
+    contentControls: { load: vi.fn(), items: tags.map((tag) => ({ tag })) },
+    load: vi.fn(),
+    changeTrackingMode: trackingMode,
+  };
+  const context = { document, sync: host.sync };
+  return {
+    context,
+    host,
+    snapshot,
+    paragraph: (key: string) => snapshot.paragraphs[Number(key.slice(1)) - 1],
+  };
+}
 
 describe("WordAdapter.applySuggestions", () => {
   const commandMocks = getCommandMocks();
@@ -8,24 +39,25 @@ describe("WordAdapter.applySuggestions", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    commandMocks.applyAt.mockImplementation(async (target) => ({
+      success: true,
+      commandId: target.suggestion.id,
+    }));
     adapter = new WordAdapter();
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
   it("returns the empty aggregate result when there are no suggestions", async () => {
-    installWordWithContext({
-      document: {
-        contentControls: { load: vi.fn(), items: [] },
-        load: vi.fn(),
-        changeTrackingMode: "off",
-      },
-      sync: vi.fn().mockResolvedValue(undefined),
-    });
+    const { context, snapshot } = createContext({ p1: "uno" }, [], "off");
+    installWordWithContext(context);
 
-    await expect(adapter.applySuggestions([])).resolves.toEqual({
+    await expect(adapter.applySuggestions([], snapshot)).resolves.toEqual({
       successCount: 0,
       failedSuggestions: [],
       pendingAfter: {
@@ -42,74 +74,87 @@ describe("WordAdapter.applySuggestions", () => {
   });
 
   it("does not enable Track Changes for comment-only batches", async () => {
-    const context = {
-      document: {
-        contentControls: { load: vi.fn(), items: [{ tag: "stylistic:comment-only:s-1" }] },
-        load: vi.fn(),
-        changeTrackingMode: "off",
-      },
-      sync: vi.fn().mockResolvedValue(undefined),
-    };
+    const { context, snapshot, paragraph } = createContext(
+      { p1: "texto original" },
+      ["stylistic:comment-only:s-1"],
+      "off"
+    );
     installWordWithContext(context);
-    commandMocks.execute.mockResolvedValueOnce({ success: true, commandId: "s-1" });
+    const target = makeTarget("s-1", paragraph("p1"), "texto", {
+      suggestion: { type: "comment-only", suggestedText: undefined },
+    });
 
-    const result = await adapter.applySuggestions([
-      makeSuggestion({ id: "s-1", type: "comment-only", suggestedText: undefined }),
-    ]);
+    const result = await adapter.applySuggestions([target], snapshot);
 
+    expect(result.successCount).toBe(1);
     expect(result.trackChangesActivatedForBatch).toBe(false);
     expect(context.document.changeTrackingMode).toBe("off");
   });
 
   it("enables Track Changes lazily for the first track-change batch", async () => {
-    const context = {
-      document: {
-        contentControls: { load: vi.fn(), items: [{ tag: "stylistic:track-change:s-1" }] },
-        load: vi.fn(),
-        changeTrackingMode: "off",
-      },
-      sync: vi.fn().mockResolvedValue(undefined),
-    };
+    const { context, snapshot, paragraph } = createContext(
+      { p1: "texto original" },
+      ["stylistic:track-change:s-1"],
+      "off"
+    );
     installWordWithContext(context);
-    commandMocks.execute.mockResolvedValueOnce({ success: true, commandId: "s-1" });
 
-    const result = await adapter.applySuggestions([makeSuggestion({ id: "s-1" })]);
+    const result = await adapter.applySuggestions(
+      [makeTarget("s-1", paragraph("p1"), "texto")],
+      snapshot
+    );
 
     expect(result.trackChangesActivatedForBatch).toBe(true);
     expect(result.pendingAfter.trackChangesActive).toBe(true);
     expect(context.document.changeTrackingMode).toBe("trackAll");
   });
 
-  it("exposes the orchestrator aggregate result through the adapter facade", async () => {
-    installWordWithContext({
-      document: {
-        contentControls: { load: vi.fn(), items: [{ tag: "stylistic:track-change:s-1" }] },
-        load: vi.fn(),
-        changeTrackingMode: "trackAll",
-      },
-      sync: vi.fn().mockResolvedValue(undefined),
-    });
-    const first = makeSuggestion({ id: "s-1", anchor: "uno", context: "Contexto uno" });
-    const second = makeSuggestion({ id: "s-2", anchor: "dos", context: "Contexto dos" });
+  it("binds each target in its paragraph and hands the command that range", async () => {
+    const { context, host, snapshot, paragraph } = createContext(
+      { p1: "Contexto uno", p2: "Contexto dos" },
+      [],
+      "trackAll"
+    );
+    installWordWithContext(context);
+    const first = makeTarget("s-1", paragraph("p1"), "uno");
+    const second = makeTarget("s-2", paragraph("p2"), "dos");
 
-    commandMocks.execute
-      .mockResolvedValueOnce({ success: true, commandId: "s-2" })
-      .mockResolvedValueOnce({
-        success: false,
-        commandId: "s-1",
-        error: "Anchor no encontrado en el contexto",
-        locateFailure: { stage: "context" },
-      });
+    await adapter.applySuggestions([first, second], snapshot);
 
-    await expect(adapter.applySuggestions([first, second])).resolves.toEqual({
+    expect(commandMocks.applyAt).toHaveBeenCalledWith(first, host.hits("p1", "uno")[0]);
+    expect(commandMocks.applyAt).toHaveBeenCalledWith(second, host.hits("p2", "dos")[0]);
+  });
+
+  it("exposes the orchestrator aggregate result and progress through the adapter facade", async () => {
+    const { context, snapshot, paragraph } = createContext(
+      { p1: "Contexto uno", p2: "Contexto dos" },
+      ["stylistic:track-change:s-1"],
+      "trackAll"
+    );
+    installWordWithContext(context);
+    const first = makeTarget("s-1", paragraph("p1"), "uno");
+    const second = makeTarget("s-2", paragraph("p2"), "dos");
+    const pendingComment = { suggestionId: "s-1", tag: "stylistic:track-change:s-1", content: "c" };
+    commandMocks.applyAt.mockImplementation(async (target) =>
+      target.suggestion.id === "s-1"
+        ? { success: true, commandId: "s-1", pendingComment }
+        : {
+            success: false,
+            commandId: "s-2",
+            error: "Anchor cubierto por un Content Control existente",
+            failureReason: "covered-by-existing-cc",
+          }
+    );
+    const onProgress = vi.fn();
+
+    await expect(adapter.applySuggestions([first, second], snapshot, onProgress)).resolves.toEqual({
       successCount: 1,
       failedSuggestions: [
         {
-          suggestion: first,
-          reason: "not-found",
-          message: "Anchor no encontrado en el contexto",
-          locateFailure: { stage: "context" },
-          appliedBefore: ["s-2"],
+          suggestion: second.suggestion,
+          reason: "covered-by-existing-cc",
+          message: "Anchor cubierto por un Content Control existente",
+          appliedBefore: ["s-1"],
         },
       ],
       pendingAfter: {
@@ -119,7 +164,9 @@ describe("WordAdapter.applySuggestions", () => {
       },
       documentState: "pending-review",
       trackChangesActivatedForBatch: false,
-      pendingComments: [],
+      pendingComments: [pendingComment],
     });
+    expect(onProgress).toHaveBeenCalledTimes(2);
+    expect(onProgress).toHaveBeenLastCalledWith("applying", 2, 2, "Aplicando sugerencia 2 de 2...");
   });
 });

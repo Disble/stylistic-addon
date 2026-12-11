@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DocumentSnapshot } from "../../domain/addressing/DocumentSnapshot.types";
 import {
   DEFAULT_MAX_CHUNK_SIZE,
   MAX_RETRIES,
@@ -21,6 +22,14 @@ import {
   importTaskpaneRuntime,
   installOfficeRuntime,
 } from "./TaskpaneRuntimeTestHelper";
+
+/** The paragraphs a run read; the suggestions of `makeSuggestion` are addressed against them. */
+const SNAPSHOT: DocumentSnapshot = {
+  paragraphs: [
+    { key: "p0", text: "Contexto con texto original.", indented: false, pendingChanges: false },
+    { key: "p1", text: "Contexto con y audífonos.", indented: false, pendingChanges: false },
+  ],
+};
 
 function getRequiredElement(doc: ReturnType<typeof createTaskpaneDocument>, id: string) {
   const el = doc.getElementById(id);
@@ -73,7 +82,7 @@ describe("taskpane entrypoint", () => {
     const appProps = getRenderedAppProps(reactMocks);
 
     expect(reactMocks.render).toHaveBeenCalledOnce();
-    expect(taskpaneMocks.orchestratorHandlers).toHaveLength(7);
+    expect(taskpaneMocks.orchestratorHandlers).toHaveLength(5);
     expect(taskpaneMocks.retryDecoratorConstructor).toHaveBeenCalledWith(
       expect.any(Object),
       MAX_RETRIES,
@@ -263,6 +272,7 @@ describe("taskpane entrypoint", () => {
 
     taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
       ctx.retryableAnalysisId = "a1";
+      ctx.snapshot = SNAPSHOT;
       ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
       ctx.emitter.emitAbort(
         "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
@@ -292,6 +302,137 @@ describe("taskpane entrypoint", () => {
     expect(getResultsPanelState().visible).toBe(true);
   });
 
+  describe("retry-query addressing", () => {
+    const analysisOf = (...suggestions: ReturnType<typeof makeSuggestion>[]) => ({
+      analysisId: "a1",
+      status: "completed" as const,
+      chunks: [{ chunkIndex: 0, status: "completed" as const, suggestions, dropped: 0 }],
+    });
+
+    async function openAnalyzedTaskpane(
+      ...snapshotsOfRuns: Array<DocumentSnapshot | undefined>
+    ): Promise<ReturnType<typeof getRenderedAppProps>> {
+      const doc = createTaskpaneDocument();
+      const officeHarness = createOffice();
+      installOfficeRuntime({
+        getItem: vi.fn(async () => null),
+        setItem: vi.fn().mockResolvedValue(undefined),
+        removeItem: vi.fn().mockResolvedValue(undefined),
+      });
+      (globalThis as any).document = doc;
+      (globalThis as any).Office = officeHarness.office;
+      for (const snapshot of snapshotsOfRuns) {
+        taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
+          ctx.retryableAnalysisId = "a1";
+          ctx.snapshot = snapshot;
+          ctx.emitter.emitAbort("La consulta del análisis falló localmente: Failed to fetch.");
+        });
+      }
+
+      await importTaskpaneRuntime();
+      officeHarness.triggerReady({ host: "Word" });
+      await flushTaskpaneWork();
+
+      const appProps = getRenderedAppProps(reactMocks);
+      const analyzeOnce = async (): Promise<void> => {
+        await appProps.onAnalyze();
+        await flushTaskpaneWork();
+      };
+      await analyzeOnce();
+      if (snapshotsOfRuns.length > 1) {
+        await analyzeOnce();
+      }
+      return appProps;
+    }
+
+    it("addresses a retried suggestion against the snapshot of the run that produced it", async () => {
+      const retried = makeSuggestion({ id: "r1", anchor: "y audífonos" });
+      taskpaneMocks.getAnalysis.mockResolvedValueOnce(analysisOf(retried));
+      const appProps = await openAnalyzedTaskpane(SNAPSHOT);
+
+      await appProps.onRetryAnalysisQuery();
+      await flushTaskpaneWork();
+
+      expect(taskpaneMocks.applySuggestions).toHaveBeenCalledExactlyOnceWith(
+        [
+          {
+            suggestion: retried,
+            address: { paragraphKey: "p1", offset: 13, length: 11 },
+            targetText: "y audífonos",
+          },
+        ],
+        SNAPSHOT,
+        undefined
+      );
+    });
+
+    it("uses the snapshot of the latest run when several runs ended retryable", async () => {
+      const retried = makeSuggestion({ id: "r1" });
+      const latest: DocumentSnapshot = {
+        paragraphs: [
+          {
+            key: "q0",
+            text: "Contexto con texto original.",
+            indented: false,
+            pendingChanges: false,
+          },
+        ],
+      };
+      taskpaneMocks.getAnalysis.mockResolvedValueOnce(analysisOf(retried));
+      const appProps = await openAnalyzedTaskpane(SNAPSHOT, latest);
+
+      await appProps.onRetryAnalysisQuery();
+      await flushTaskpaneWork();
+
+      expect(taskpaneMocks.applySuggestions).toHaveBeenCalledExactlyOnceWith(
+        [
+          expect.objectContaining({
+            address: { paragraphKey: "q0", offset: 13, length: 14 },
+          }),
+        ],
+        latest,
+        undefined
+      );
+    });
+
+    it("keeps from the document a retried suggestion its snapshot cannot place, and reports it", async () => {
+      const unplaceable = makeSuggestion({
+        id: "0123456789abcdef",
+        context: "no está",
+        anchor: "no",
+      });
+      taskpaneMocks.getAnalysis.mockResolvedValueOnce(analysisOf(unplaceable));
+      const appProps = await openAnalyzedTaskpane(SNAPSHOT);
+
+      await appProps.onRetryAnalysisQuery();
+      await flushTaskpaneWork();
+
+      expect(taskpaneMocks.applySuggestions).toHaveBeenCalledExactlyOnceWith(
+        [],
+        SNAPSHOT,
+        undefined
+      );
+      expect(taskpaneMocks.reportApplyFailure).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          suggestionId: "0123456789abcdef",
+          reason: "not-found",
+          stage: "context",
+        })
+      );
+    });
+
+    it("fails when the run that ended retryable left no snapshot", async () => {
+      taskpaneMocks.getAnalysis.mockResolvedValueOnce(analysisOf(makeSuggestion()));
+      const appProps = await openAnalyzedTaskpane(undefined);
+
+      await expect(appProps.onRetryAnalysisQuery()).rejects.toThrow(
+        "A retried analysis has no paragraph snapshot to address its suggestions."
+      );
+
+      expect(taskpaneMocks.applySuggestions).not.toHaveBeenCalled();
+    });
+  });
+
   it("publishes a retry-query error surface instead of returning to the idle hero", async () => {
     const doc = createTaskpaneDocument();
     const officeHarness = createOffice();
@@ -300,6 +441,7 @@ describe("taskpane entrypoint", () => {
 
     taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
       ctx.retryableAnalysisId = "a1";
+      ctx.snapshot = SNAPSHOT;
       ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
       ctx.emitter.emitAbort(
         "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
@@ -358,6 +500,7 @@ describe("taskpane entrypoint", () => {
 
     taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
       ctx.retryableAnalysisId = "a1";
+      ctx.snapshot = SNAPSHOT;
       ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
       ctx.emitter.emitAbort(
         "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
@@ -402,6 +545,7 @@ describe("taskpane entrypoint", () => {
 
     taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
       ctx.retryableAnalysisId = "a1";
+      ctx.snapshot = SNAPSHOT;
       ctx.emitter.emitAbort("La consulta del análisis falló localmente: Failed to fetch.");
     });
     taskpaneMocks.getAnalysis.mockResolvedValueOnce({
@@ -416,7 +560,7 @@ describe("taskpane entrypoint", () => {
           suggestion: stale,
           reason: "not-found",
           message: "Anchor no encontrado en el contexto",
-          locateFailure: { stage: "anchor", observedText: "El reloj y los audífonos." },
+          locateFailure: { stage: "anchor" },
         },
       ],
       pendingAfter: {
@@ -449,7 +593,6 @@ describe("taskpane entrypoint", () => {
       reason: "not-found",
       stage: "anchor",
       message: "Anchor no encontrado en el contexto",
-      observedText: "El reloj y los audífonos.",
     });
   });
 
@@ -475,6 +618,7 @@ describe("taskpane entrypoint", () => {
 
     taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
       ctx.retryableAnalysisId = "a1";
+      ctx.snapshot = SNAPSHOT;
       ctx.emitter.emitAbort(
         "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
       );

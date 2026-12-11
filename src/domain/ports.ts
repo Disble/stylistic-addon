@@ -26,6 +26,7 @@ import type {
   AnalysisRequest,
   AnalysisSnapshot,
 } from "./analysis/Analysis.types";
+import type { AddressedSuggestion, DocumentSnapshot } from "./addressing/DocumentSnapshot.types";
 import type { ProgressCallback } from "./pipeline/PipelineEvents.types";
 import type { AnalysisProfileId } from "./Profile.types";
 import type { DocumentReviewState } from "./review/DocumentReviewStateMachine.types";
@@ -127,27 +128,23 @@ export interface IDocumentPort {
   getDocumentUuid(): Promise<string>;
 
   /**
-   * Resolves the text to analyze: returns the current selection if non-empty,
-   * otherwise falls back to the full document body.
+   * Takes the snapshot of the paragraphs to analyze (those of the selection
+   * when it holds text, else those of the body) and the text derived from it.
    */
   getTextToAnalyze(): Promise<TextSource>;
 
   /**
-   * Returns the set of original texts already applied as Stylistic tracked
-   * deletions in the document. Used as a guard to prevent duplicate tracked
-   * changes on re-run.
-   */
-  getAppliedOriginalTexts(): Promise<Set<string>>;
-
-  /**
-   * Applies an array of suggestions as native tracked changes with embedded
-   * justification comments, one suggestion at a time.
+   * Applies addressed suggestions as native review artifacts. A suggestion is
+   * applied only at its address, and only while its paragraph still reads as
+   * `snapshot` recorded it.
    *
-   * @param suggestions - Suggestions to apply.
-   * @param onProgress  - Optional progress callback invoked after each suggestion.
+   * @param targets    - Suggestions with the address `addressSuggestions` gave them.
+   * @param snapshot   - The snapshot those addresses refer to.
+   * @param onProgress - Optional progress callback invoked after each suggestion.
    */
   applySuggestions(
-    suggestions: Suggestion[],
+    targets: AddressedSuggestion[],
+    snapshot: DocumentSnapshot,
     onProgress?: ProgressCallback
   ): Promise<ApplySuggestionsResult>;
 

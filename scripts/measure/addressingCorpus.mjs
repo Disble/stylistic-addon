@@ -1,22 +1,20 @@
 /**
- * Measures how the analyses a Stylistic Hub has stored would be addressed.
+ * Addresses the analyses a Stylistic Hub has stored, without Word.
  *
  * The hub keeps, for every analysis, the exact text the add-in sent and every
- * suggestion that came back. This script reads a COPY of those databases and
- * counts, with the add-in's own matching code, how often each compensation of
- * `odd/tasks/suggestion-addressing.md` (Inventory) has something to do.
+ * suggestion that came back. This script reads a COPY of those databases,
+ * rebuilds the paragraphs of each analysed text and counts what the add-in's
+ * own `addressSuggestions` does with each suggestion.
  *
  * It needs no Word and no model, and it prints counts only, never document text.
  *
  * Usage:
- *   bun scripts/measure/addressingCorpus.mjs <dir> [addin-apply-failures.log]
+ *   bun scripts/measure/addressingCorpus.mjs <dir>
  *   bun scripts/measure/addressingCorpus.mjs <dir> --export <corpus.json>
- *   bun scripts/measure/addressingCorpus.mjs <dir> --facts <facts.json>
  *
  * `--export` writes the corpus (analysed text and suggestions) for the lab's
  * replay probe instead of measuring. That file holds real document text: keep
- * it out of the repository. `--facts` writes, per suggestion id, how the corpus
- * classifies it (no text), to join with a replay log.
+ * it out of the repository.
  *
  * `<dir>` holds copies of the hub's `stylistic.db` and `workflows.db` (with
  * their `-wal` and `-shm` files). Copy them first; do not point it at the live
@@ -24,18 +22,9 @@
  */
 
 import { Database } from "bun:sqlite";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { sortByContextPosition } from "../../src/adapters/word/BatchApplyOrchestrator.helpers.ts";
-import { DeduplicateHandler } from "../../src/domain/pipeline/handlers/DeduplicateHandler.ts";
-
-const DIAGNOSTIC_MESSAGE_PREFIX = "[diag-sync]";
-/** Word rejects a search text longer than this. */
-const WORD_SEARCH_MAX_LENGTH = 256;
-
-// ---------------------------------------------------------------------------
-// Corpus
-// ---------------------------------------------------------------------------
+import { addressSuggestions } from "../../src/domain/addressing/addressSuggestions.ts";
 
 /** Reads every stored analysis: the chunks it sent and the suggestions it kept. */
 function loadCorpus(directory) {
@@ -79,320 +68,65 @@ function loadCorpus(directory) {
   return [...analyses.values()];
 }
 
-/** Reads the apply failures the add-in reported, without diagnostic-beta timing lines. */
-function loadFailures(logPath) {
-  if (!logPath) return new Map();
-
-  const failures = new Map();
-  for (const line of readFileSync(logPath, "utf8").split("\n")) {
-    if (!line.trim()) continue;
-    const entry = JSON.parse(line);
-    if (String(entry.message ?? "").startsWith(DIAGNOSTIC_MESSAGE_PREFIX)) continue;
-    failures.set(entry.suggestionId, entry);
-  }
-  return failures;
-}
-
-// ---------------------------------------------------------------------------
-// Matching
-// ---------------------------------------------------------------------------
-
-/** Start offsets of every occurrence of `needle` in `haystack`. */
-function occurrences(needle, haystack) {
-  const starts = [];
-  if (needle.length === 0) return starts;
-  let index = haystack.indexOf(needle);
-  while (index >= 0) {
-    starts.push(index);
-    index = haystack.indexOf(needle, index + 1);
-  }
-  return starts;
-}
-
-/** Removes whitespace only, keeping the original index of each kept character. */
-function withoutWhitespace(text) {
-  const indices = [];
-  let stripped = "";
-  for (let index = 0; index < text.length; index += 1) {
-    if (/\s/.test(text[index])) continue;
-    stripped += text[index];
-    indices.push(index);
-  }
-  return { text: stripped, indices };
-}
-
 /**
- * Finds `needle` in `haystack` exactly, or else ignoring whitespace. Returns
- * every match as a span of `haystack`.
+ * The paragraphs an analysed text came from. Its tabs stay in the paragraph
+ * text, so the text derived from this snapshot is the analysed text itself.
  */
-function locate(needle, haystack) {
-  const exact = occurrences(needle, haystack);
-  if (exact.length > 0) {
-    return { tier: "exact", spans: exact.map((start) => [start, start + needle.length]) };
-  }
-
-  const strippedNeedle = withoutWhitespace(needle).text;
-  const strippedHaystack = withoutWhitespace(haystack);
-  const starts = occurrences(strippedNeedle, strippedHaystack.text);
-  if (starts.length > 0) {
-    return {
-      tier: "whitespace",
-      spans: starts.map((start) => [
-        strippedHaystack.indices[start],
-        strippedHaystack.indices[start + strippedNeedle.length - 1] + 1,
-      ]),
-    };
-  }
-
-  return { tier: "none", spans: [] };
-}
-
-/** The paragraph of `text` that holds `offset`, as a span. */
-function paragraphAt(text, offset) {
-  const start = text.lastIndexOf("\n", offset - 1) + 1;
-  const end = text.indexOf("\n", offset);
-  return [start, end < 0 ? text.length : end];
-}
-
-const intersects = (left, right) => left[0] < right[1] && right[0] < left[1];
-const contains = (outer, inner) => outer[0] <= inner[0] && inner[1] <= outer[1];
-
-// ---------------------------------------------------------------------------
-// Per-suggestion facts
-// ---------------------------------------------------------------------------
-
-/** Everything the script knows about one suggestion against the text it came from. */
-function describeSuggestion(suggestion, text) {
-  const context = locate(suggestion.context, text);
-  const anchorInContext = occurrences(suggestion.anchor, suggestion.context).length;
-  const facts = {
-    id: suggestion.id,
-    type: suggestion.type,
-    contextLength: suggestion.context.length,
-    anchorLength: suggestion.anchor.length,
-    anchorIsContext: suggestion.anchor === suggestion.context,
-    contextTier: context.tier,
-    contextMatches: context.spans.length,
-    anchorInContext,
-    contextCrossesParagraph: false,
-    anchorCrossesParagraph: false,
-    anchorInParagraph: 0,
-    contextSpan: undefined,
-    anchorSpan: undefined,
+function toSnapshot(text) {
+  return {
+    paragraphs: text.split("\n\n").map((paragraph, index) => ({
+      key: `p${index}`,
+      text: paragraph,
+      indented: false,
+      pendingChanges: false,
+    })),
   };
-
-  if (context.spans.length !== 1) return facts;
-
-  const [contextStart, contextEnd] = context.spans[0];
-  const slice = text.slice(contextStart, contextEnd);
-  facts.contextSpan = context.spans[0];
-  facts.contextCrossesParagraph = slice.includes("\n");
-
-  const anchor = locate(suggestion.anchor, slice);
-  if (anchor.spans.length === 1) {
-    facts.anchorSpan = [contextStart + anchor.spans[0][0], contextStart + anchor.spans[0][1]];
-    facts.anchorCrossesParagraph = text.slice(...facts.anchorSpan).includes("\n");
-  }
-
-  const paragraph = paragraphAt(text, contextStart);
-  const paragraphText = text.slice(paragraph[0], paragraph[1]);
-  const inParagraph = occurrences(suggestion.anchor, paragraphText);
-  facts.anchorInParagraph = inParagraph.length;
-
-  return facts;
 }
 
-/** The single outcome a pure addressing step would give this suggestion. */
-function addressOutcome(facts) {
-  if (facts.contextMatches === 0) return "context-not-in-text";
-  if (facts.contextMatches > 1) return "context-repeats";
-  if (facts.anchorInContext > 1) return "anchor-repeats-in-context";
-  if (facts.anchorSpan === undefined) return "anchor-not-in-context";
-  if (facts.anchorCrossesParagraph) return "anchor-crosses-paragraph";
-  return "addressed";
-}
-
-// ---------------------------------------------------------------------------
-// Per-batch facts
-// ---------------------------------------------------------------------------
-
-/**
- * How each addressed suggestion of one batch is touched by the others.
- *
- * `appliedBefore` uses the add-in's real ordering. A suggestion is exposed to
- * drift when an earlier-applied anchor lies in its context: `inside` is the one
- * shape the context rebase handles (single-paragraph context, anchor fully
- * inside it and away from the pending anchor); the other kinds fail closed.
- */
-function describeBatch(analysis, factsById) {
-  const order = sortByContextPosition(analysis.suggestions, analysis.text).map((s) => s.id);
-  const positionInOrder = new Map(order.map((id, index) => [id, index]));
-  const addressed = analysis.suggestions
-    .map((suggestion) => factsById.get(suggestion.id))
-    .filter((facts) => facts.anchorSpan !== undefined);
-
-  const batch = new Map();
-  for (const pending of addressed) {
-    const others = addressed.filter((other) => other.id !== pending.id);
-    const appliedBefore = others.filter(
-      (other) => positionInOrder.get(other.id) < positionInOrder.get(pending.id)
-    );
-    const kinds = appliedBefore
-      .filter((other) => intersects(other.anchorSpan, pending.contextSpan))
-      .map((other) => driftKind(other, pending));
-
-    batch.set(pending.id, {
-      drift: kinds.find((kind) => kind !== "inside") ?? kinds[0] ?? "none",
-      anchorOverlap: others.some((other) => intersects(other.anchorSpan, pending.anchorSpan)),
-    });
-  }
-  return batch;
-}
-
-/** What an earlier-applied anchor inside a pending context does to that context. */
-function driftKind(applied, pending) {
-  if (intersects(applied.anchorSpan, pending.anchorSpan)) return "overlaps-anchor";
-  if (!contains(pending.contextSpan, applied.anchorSpan)) return "straddles-context";
-  if (pending.contextCrossesParagraph) return "context-crosses-paragraph";
-  return "inside";
-}
-
-/** Suggestions the add-in's own deduplication would drop from this batch. */
-async function countDeduplicated(analysis) {
-  const context = { rawSuggestions: analysis.suggestions };
-  const log = console.log;
-  console.log = () => {};
-  try {
-    await new DeduplicateHandler().handle(context, async () => {});
-  } finally {
-    console.log = log;
-  }
-  return analysis.suggestions.length - context.uniqueSuggestions.length;
-}
-
-// ---------------------------------------------------------------------------
-// Report
-// ---------------------------------------------------------------------------
-
-function tally(items, keyOf) {
+function printTally(title, keys) {
   const counts = new Map();
-  for (const item of items) {
-    const key = String(keyOf(item));
+  for (const key of keys) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return [...counts.entries()].sort((left, right) => right[1] - left[1]);
-}
-
-function printTally(title, items, keyOf) {
-  console.log(`\n${title} (n=${items.length})`);
-  for (const [key, count] of tally(items, keyOf)) {
-    const share = items.length === 0 ? 0 : (100 * count) / items.length;
-    console.log(`  ${String(count).padStart(5)}  ${share.toFixed(1).padStart(5)}%  ${key}`);
+  console.log(`\n${title} (n=${keys.length})`);
+  for (const [key, count] of [...counts.entries()].sort((left, right) => right[1] - left[1])) {
+    const share = ((100 * count) / keys.length).toFixed(1);
+    console.log(`  ${String(count).padStart(5)}  ${share.padStart(5)}%  ${key}`);
   }
 }
 
-async function main() {
-  const [directory, logPath] = process.argv.slice(2);
+function main() {
+  const [directory, option, exportPath] = process.argv.slice(2);
   if (!directory) {
-    console.error("Usage: bun scripts/measure/addressingCorpus.mjs <dir> [failures.log]");
+    console.error("Usage: bun scripts/measure/addressingCorpus.mjs <dir> [--export <corpus.json>]");
     process.exit(1);
   }
 
   const corpus = loadCorpus(directory);
-  if (logPath === "--export") {
-    writeFileSync(process.argv[4], JSON.stringify(corpus), "utf8");
-    console.log(`Exported ${corpus.length} analysed chunks to ${process.argv[4]}`);
+  if (option === "--export") {
+    writeFileSync(exportPath, JSON.stringify(corpus), "utf8");
+    console.log(`Exported ${corpus.length} analysed chunks to ${exportPath}`);
     return;
   }
 
-  const failures = loadFailures(logPath === "--facts" ? undefined : logPath);
-  const all = [];
-  let deduplicated = 0;
-
+  const outcomes = [];
   for (const analysis of corpus) {
-    const factsById = new Map(
-      analysis.suggestions.map((s) => [s.id, describeSuggestion(s, analysis.text)])
+    const { addressed, failures } = addressSuggestions(
+      toSnapshot(analysis.text),
+      analysis.suggestions
     );
-    const batch = describeBatch(analysis, factsById);
-    deduplicated += await countDeduplicated(analysis);
-
-    for (const facts of factsById.values()) {
-      all.push({
-        createdAt: analysis.createdAt,
-        ...facts,
-        ...(batch.get(facts.id) ?? { drift: "not-addressed", anchorOverlap: false }),
-        outcome: addressOutcome(facts),
-        failure: failures.get(facts.id),
-      });
-    }
+    outcomes.push(
+      ...addressed.map(() => "addressed"),
+      ...failures.map((failure) =>
+        failure.locateFailure
+          ? `${failure.reason} (${failure.locateFailure.stage})`
+          : failure.reason
+      )
+    );
   }
 
-  if (logPath === "--facts") {
-    const facts = all.map(({ id, drift, outcome, anchorOverlap }) => ({
-      id,
-      drift,
-      outcome,
-      anchorOverlap,
-    }));
-    writeFileSync(process.argv[4], JSON.stringify(facts), "utf8");
-    console.log(`Wrote the facts of ${facts.length} suggestions to ${process.argv[4]}`);
-    return;
-  }
-
-  const limit = WORD_SEARCH_MAX_LENGTH;
-  console.log(`Corpus: ${corpus.length} analysed chunks, ${all.length} suggestions.`);
-  console.log(
-    `Sizes: ${corpus.map((analysis) => analysis.suggestions.length).join(", ")} suggestions per chunk.`
-  );
-
-  printTally("Type", all, (s) => s.type);
-  printTally(`Context longer than ${limit} characters`, all, (s) => s.contextLength > limit);
-  printTally(`Anchor longer than ${limit} characters`, all, (s) => s.anchorLength > limit);
-  printTally("Anchor is the whole context", all, (s) => s.anchorIsContext);
-  printTally("Context found in the sent text by", all, (s) => s.contextTier);
-  printTally("Times the context occurs in the sent text", all, (s) => s.contextMatches);
-  printTally("Times the anchor occurs in its context", all, (s) => s.anchorInContext);
-  printTally("Context crosses a paragraph break", all, (s) => s.contextCrossesParagraph);
-  printTally(
-    "Times the anchor occurs in the context's paragraph",
-    all.filter((s) => s.contextSpan && !s.contextCrossesParagraph),
-    (s) => Math.min(s.anchorInParagraph, 3) + (s.anchorInParagraph >= 3 ? "+" : "")
-  );
-
-  printTally("Pure addressing outcome", all, (s) => s.outcome);
-  printTally("Drift exposure under today's apply order", all, (s) => s.drift);
-  printTally("Anchor overlaps another suggestion's anchor", all, (s) => s.anchorOverlap);
-  console.log(`\nDropped by deduplication: ${deduplicated} of ${all.length}`);
-
-  const failed = all.filter((s) => s.failure);
-  console.log(`\nReported apply failures matched to the corpus: ${failed.length}`);
-
-  // Failures are only reported by recent add-in versions, so rates use the
-  // analyses from the first one with a reported failure onward.
-  const reportingSince = failed.map((s) => s.createdAt).sort()[0];
-  const reporting = all.filter(
-    (s) => reportingSince !== undefined && s.createdAt >= reportingSince
-  );
-  printTally(
-    "Since failures are reported: drift exposure and whether the apply failed",
-    reporting,
-    (s) => `${s.drift} -> ${s.failure ? "failed" : "applied"}`
-  );
-  printTally("Failures by message", failed, (s) => s.failure.message);
-  printTally("Failures by add-in version", failed, (s) => s.failure.addinVersion);
-  printTally(
-    "Failures by cause visible in the corpus",
-    failed,
-    (s) =>
-      [
-        s.anchorLength > limit ? "anchor>256" : "",
-        s.contextCrossesParagraph ? "context-crosses-paragraph" : "",
-        s.drift !== "none" ? `drift:${s.drift}` : "",
-        s.outcome !== "addressed" ? `address:${s.outcome}` : "",
-      ]
-        .filter(Boolean)
-        .join(" + ") || "none-visible"
-  );
+  console.log(`Corpus: ${corpus.length} analysed chunks, ${outcomes.length} suggestions.`);
+  printTally("Addressing outcome", outcomes);
 }
 
-await main();
+main();

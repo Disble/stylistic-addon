@@ -10,7 +10,6 @@ import {
   isValidOperationalReplaceIdentity,
   parseReplaceIdentityTitle,
 } from "../ReplaceIdentityParser";
-import type { TextLocator } from "../WordTextLocatorContext.types";
 import type { ApplySuggestionIdentityBuilder } from "./ApplySuggestionIdentityBuilder";
 import type { ApplySuggestionOperationalWrapperResolution } from "./ApplySuggestionOperationalWrapperResolver.types";
 
@@ -26,7 +25,6 @@ import type { ApplySuggestionOperationalWrapperResolution } from "./ApplySuggest
 export class ApplySuggestionOperationalWrapperResolver {
   constructor(
     private readonly suggestion: Suggestion,
-    private readonly textLocator: TextLocator,
     private readonly identityBuilder: ApplySuggestionIdentityBuilder
   ) {}
 
@@ -77,6 +75,7 @@ export class ApplySuggestionOperationalWrapperResolver {
       return {
         kind: "success",
         wrapper: await this.createOperationalWrapper(context, anchorRange),
+        created: true,
       };
     }
 
@@ -94,6 +93,7 @@ export class ApplySuggestionOperationalWrapperResolver {
       return {
         kind: "success",
         wrapper: await this.createOperationalWrapper(context, anchorRange),
+        created: true,
       };
     }
 
@@ -115,18 +115,6 @@ export class ApplySuggestionOperationalWrapperResolver {
       title: parentCC.title ?? "",
     });
 
-    return { kind: "success", wrapper: parentCC };
-  }
-
-  /** Finds the anchor inside the operational wrapper, or nothing when the wrapper does not hold all of it. */
-  async resolveAnchorInsideWrapper(
-    context: Word.RequestContext,
-    wrapper: Word.ContentControl
-  ): Promise<Word.Range | null> {
-    return this.textLocator.locate({
-      context,
-      container: wrapper.getRange(),
-      searchText: this.suggestion.anchor,
-    });
+    return { kind: "success", wrapper: parentCC, created: false };
   }
 }

@@ -48,9 +48,7 @@ export class WordSuggestionNavigationAdapter {
     context: Word.RequestContext,
     suggestion: Suggestion
   ): Promise<Word.Range | null> {
-    return this.textRangeLocator.locateAnchorInContext(context, context.document.body, suggestion, {
-      logPrefix: "🧭 [WordSuggestionNavigationAdapter]",
-    });
+    return this.textRangeLocator.locateAnchorInContext(context, context.document.body, suggestion);
   }
 
   /** Selects a range if present so Word scrolls the viewport to it. */

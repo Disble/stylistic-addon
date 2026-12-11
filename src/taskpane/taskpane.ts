@@ -31,8 +31,6 @@ import { PreferenceGatedApplyFailureDiagnostics } from "../domain/diagnostics/Pr
 import { ApplySuggestionsHandler } from "../domain/pipeline/handlers/ApplySuggestionsHandler";
 import { CheckConnectionHandler } from "../domain/pipeline/handlers/CheckConnectionHandler";
 import { ChunkTextHandler } from "../domain/pipeline/handlers/ChunkTextHandler";
-import { DeduplicateHandler } from "../domain/pipeline/handlers/DeduplicateHandler";
-import { GuardAppliedHandler } from "../domain/pipeline/handlers/GuardAppliedHandler";
 import { ReadTextHandler } from "../domain/pipeline/handlers/ReadTextHandler";
 import { PipelineOrchestrator } from "../domain/pipeline/PipelineOrchestrator";
 import { PipelineStateMachine } from "../domain/pipeline/PipelineStateMachine";
@@ -124,8 +122,6 @@ const orchestrator = new PipelineOrchestrator([
   new CheckConnectionHandler(),
   new ChunkTextHandler(),
   new AnalyzeChunksHandler(),
-  new DeduplicateHandler(),
-  new GuardAppliedHandler(),
   new ApplySuggestionsHandler(applyFailureDiagnosticsPort),
 ]);
 

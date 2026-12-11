@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DocumentSnapshot } from "../../domain/addressing/DocumentSnapshot.types";
 import { ReviewLedger } from "../../domain/review/ReviewLedger";
 import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger.types";
 import {
@@ -29,6 +30,13 @@ const APPLIED = {
   documentState: "pending-review" as const,
   trackChangesActivatedForBatch: false,
   pendingComments: [] as Array<{ suggestionId: string; tag: string; content: string }>,
+};
+
+/** The paragraphs the run read; the suggestion `makeSuggestion` builds is addressed against them. */
+const RETRIED_SNAPSHOT: DocumentSnapshot = {
+  paragraphs: [
+    { key: "p0", text: "Contexto con texto original.", indented: false, pendingChanges: false },
+  ],
 };
 
 function storedSnapshot(
@@ -351,6 +359,7 @@ describe("taskpane review ledger wiring", () => {
   it("records a retried analysis under the analysis id the retry query read", async () => {
     mocks.run.mockImplementationOnce(async (ctx) => {
       ctx.retryableAnalysisId = "a7";
+      ctx.snapshot = RETRIED_SNAPSHOT;
       ctx.emitter.emitAbort("La consulta del análisis falló localmente. Reintentá la consulta.");
     });
     mocks.getAnalysis.mockResolvedValueOnce({

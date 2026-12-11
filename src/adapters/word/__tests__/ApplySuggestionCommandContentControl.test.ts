@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplySuggestionCommand } from "../ApplySuggestionCommand";
-import { WordTextLocatorAdapter } from "../WordTextLocatorAdapter";
 import {
-  createRange,
-  installWordContext,
+  COVERED_BY_CONTENT_CONTROL_MESSAGE,
+  INSERTED_TEXT_NOT_ISOLATED_MESSAGE,
+} from "../ApplySuggestionCommand.constants";
+import {
+  createApplyEnvironment,
   makeSuggestion,
+  operationalWrapperTag,
+  operationalWrapperTitle,
+  rangeOf,
 } from "./ApplySuggestionCommandTestHelper";
-import type { ParentCC } from "./ApplySuggestionCommandTestHelper.types";
 
 const IDENTITY_TITLE_PREFIX = "stylistic-meta-v2:";
-const textLocator = new WordTextLocatorAdapter();
+const COMMENT_CONTENT = "[Estilo]\nMejora la claridad";
 
-describe("ApplySuggestionCommand content-control recovery", () => {
+describe("ApplySuggestionCommand.applyAt", () => {
   beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -22,404 +26,305 @@ describe("ApplySuggestionCommand content-control recovery", () => {
     vi.unstubAllGlobals();
   });
 
-  it("supports comment-only suggestions through the shared anchor resolver", async () => {
-    const env = installWordContext();
+  describe("replace", () => {
+    it("wraps the target, replaces its text and annotates the inserted side, leaving the comment pending", async () => {
+      const suggestion = makeSuggestion({ id: "replace-1", suggestedText: "texto sugerido" });
+      const env = createApplyEnvironment({ suggestion });
 
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({ type: "comment-only", suggestedText: undefined }),
-      textLocator
-    ).execute();
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
 
-    expect(result).toMatchObject({
-      success: true,
-      commandId: "s1",
-      pendingComment: {
-        suggestionId: "s1",
-        tag: "stylistic:comment-only:s1",
-        content: "[Estilo]\nMejora la claridad",
-      },
-    });
-    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
-    expect(env.anchorRange.insertContentControl).toHaveBeenCalledOnce();
-    expect(env.anchorRange.insertContentControl.mock.results[0]?.value.tag).toBe(
-      "stylistic:comment-only:s1"
-    );
-  });
-
-  it("comments an anchor inside a template content control whose tag is null", async () => {
-    const env = installWordContext({
-      anchorRangeParentCC: { tag: null as unknown as string, isNullObject: false },
-    });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({ type: "comment-only", suggestedText: undefined }),
-      textLocator
-    ).execute();
-
-    expect(result).toMatchObject({
-      success: true,
-      commandId: "s1",
-      pendingComment: {
-        suggestionId: "s1",
-        tag: "stylistic:comment-only:s1",
-        content: "[Estilo]\nMejora la claridad",
-      },
-    });
-    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
-    expect(env.anchorRange.insertContentControl).toHaveBeenCalledOnce();
-    expect(env.anchorRange.insertContentControl.mock.results[0]?.value.tag).toBe(
-      "stylistic:comment-only:s1"
-    );
-  });
-
-  it("aborts before mutation when an existing stylistic content control covers the anchor", async () => {
-    const coveredParentCC: ParentCC = {
-      tag: "stylistic:track-change:s1",
-      isNullObject: false,
-      load: vi.fn(),
-      delete: vi.fn(),
-    };
-    const coveredAnchor = createRange({
-      text: "texto original",
-      parentCC: coveredParentCC,
-    });
-    const coveredContext = createRange({
-      text: "Contexto con texto original.",
-      searchSequence: [[coveredAnchor]],
-    });
-    const freshAnchor = createRange({ text: "texto original" });
-    const freshContext = createRange({
-      text: "Contexto con texto original.",
-      searchSequence: [[freshAnchor]],
+      expect(result).toEqual({
+        success: true,
+        commandId: "replace-1",
+        pendingComment: {
+          suggestionId: "replace-1",
+          tag: "stylistic:track-change:replace-1",
+          content: COMMENT_CONTENT,
+        },
+      });
+      expect(env.range.insertContentControl).toHaveBeenCalledOnce();
+      expect(env.createdWrapper.tag).toBe("stylistic-operational-wrapper:replace-1");
+      expect(env.createdWrapper.appearance).toBe("Hidden");
+      expect(env.createdWrapper.cannotDelete).toBe(false);
+      expect(env.range.insertText).toHaveBeenCalledWith("texto sugerido", "Replace");
+      expect(env.inserted.insertContentControl).toHaveBeenCalledOnce();
+      expect(env.annotation).toEqual({
+        tag: "stylistic:track-change:replace-1",
+        title: "texto original",
+        appearance: "Hidden",
+        cannotDelete: false,
+      });
+      expect(env.createdWrapper.delete).not.toHaveBeenCalled();
     });
 
-    const env = installWordContext({
-      contextSearchSequence: [[coveredContext], [freshContext]],
-    });
-
-    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
-
-    expect(result).toEqual({
-      success: false,
-      commandId: "s1",
-      error: "Anchor cubierto por un Content Control existente",
-      coveredByExistingContentControl: true,
-    });
-    expect(coveredParentCC.delete).not.toHaveBeenCalled();
-    expect(env.context.document.body.search).toHaveBeenCalledTimes(1);
-    expect(freshAnchor.insertText).not.toHaveBeenCalled();
-  });
-
-  it("persists operational-wrapper replace metadata for replace suggestions", async () => {
-    const env = installWordContext();
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
+    it("persists the replace identity on the operational wrapper", async () => {
+      const suggestion = makeSuggestion({
         id: "replace-1",
-        anchor: "texto original",
-        suggestedText: "texto sugerido",
         context: "Contexto con texto original.",
-        type: "track-change",
-      }),
-      textLocator
-    ).execute();
+      });
+      const env = createApplyEnvironment({ suggestion });
 
-    expect(result).toMatchObject({ success: true, commandId: "replace-1" });
-    expect(env.operationalWrapper.tag).toBe("stylistic-operational-wrapper:replace-1");
-    expect(env.operationalWrapper.title.startsWith(IDENTITY_TITLE_PREFIX)).toBe(true);
-    expect(env.cc.tag).toBe("stylistic:track-change:replace-1");
-    expect(env.cc.title).toBe("texto original");
+      await new ApplySuggestionCommand(env.target).applyAt(env.context, rangeOf(env));
 
-    const payload = JSON.parse(env.operationalWrapper.title.slice(IDENTITY_TITLE_PREFIX.length));
-    expect(payload).toEqual({
-      suggestionId: "replace-1",
-      version: "operational-wrapper-v1",
-      insertedSideRef: {
-        kind: "content-control",
-        role: "inserted-side",
-        value: "stylistic:track-change:replace-1",
-      },
-      deletedSideRef: {
-        kind: "anchor",
-        role: "deleted-side",
-        value: "texto original",
-      },
-      anchorRef: {
-        kind: "anchor",
-        role: "operational-anchor",
-        value: "Contexto con texto original.",
-      },
-      groupId: "replace-1",
-      groupIndex: 0,
-      groupSize: 1,
+      expect(env.createdWrapper.title.startsWith(IDENTITY_TITLE_PREFIX)).toBe(true);
+      expect(JSON.parse(env.createdWrapper.title.slice(IDENTITY_TITLE_PREFIX.length))).toEqual({
+        suggestionId: "replace-1",
+        version: "operational-wrapper-v1",
+        insertedSideRef: {
+          kind: "content-control",
+          role: "inserted-side",
+          value: "stylistic:track-change:replace-1",
+        },
+        deletedSideRef: { kind: "anchor", role: "deleted-side", value: "texto original" },
+        anchorRef: {
+          kind: "anchor",
+          role: "operational-anchor",
+          value: "Contexto con texto original.",
+        },
+        groupId: "replace-1",
+        groupIndex: 0,
+        groupSize: 1,
+      });
+    });
+
+    it("changes nothing more and fails when the range Word returns still holds the original side", async () => {
+      const env = createApplyEnvironment({
+        insertedReading: { current: "texto sugerido", original: "texto original" },
+      });
+
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toEqual({
+        success: false,
+        commandId: "s1",
+        error: INSERTED_TEXT_NOT_ISOLATED_MESSAGE,
+      });
+      expect(env.inserted.insertContentControl).not.toHaveBeenCalled();
+      expect(env.annotation.tag).toBe("");
+    });
+
+    it("lets the error of a Word call reach the caller without touching Track Changes", async () => {
+      const env = createApplyEnvironment({ insertError: new Error("insert failed") });
+      const document = { changeTrackingMode: "trackAll", load: vi.fn() };
+      Object.assign(env.context, { document });
+
+      await expect(
+        new ApplySuggestionCommand(env.target).applyAt(env.context, rangeOf(env))
+      ).rejects.toThrow("insert failed");
+
+      expect(document.changeTrackingMode).toBe("trackAll");
+      expect(document.load).not.toHaveBeenCalled();
     });
   });
 
-  it("reuses an existing matching operational wrapper instead of creating a duplicate", async () => {
-    const env = installWordContext({
-      anchorRangeParentCC: {
-        tag: "stylistic-operational-wrapper:replace-existing",
-        isNullObject: false,
-        load: vi.fn(),
-        delete: vi.fn(),
-      },
-    });
+  describe("delete-only", () => {
+    it("deletes the target and annotates the wrapper instead of an inserted side", async () => {
+      const suggestion = makeSuggestion({ id: "delete-only-1", suggestedText: "" });
+      const env = createApplyEnvironment({ suggestion });
 
-    env.anchorRange.parentContentControlOrNullObject.tag =
-      "stylistic-operational-wrapper:replace-existing";
-    env.anchorRange.parentContentControlOrNullObject.isNullObject = false;
-    env.anchorRange.parentContentControlOrNullObject.title = env.operationalWrapper.title;
-    env.anchorRange.parentContentControlOrNullObject.getRange = env.operationalWrapper.getRange;
-    env.operationalWrapper.tag = "stylistic-operational-wrapper:replace-existing";
-    env.operationalWrapper.title = `${IDENTITY_TITLE_PREFIX}${JSON.stringify({
-      suggestionId: "replace-existing",
-      version: "operational-wrapper-v1",
-      insertedSideRef: {
-        kind: "content-control",
-        role: "inserted-side",
-        value: "stylistic:track-change:replace-existing",
-      },
-      deletedSideRef: {
-        kind: "anchor",
-        role: "deleted-side",
-        value: "texto original",
-      },
-      anchorRef: {
-        kind: "anchor",
-        role: "operational-anchor",
-        value: "Contexto con texto original.",
-      },
-      groupId: "replace-existing",
-      groupIndex: 0,
-      groupSize: 1,
-    })}`;
-    env.anchorRange.parentContentControlOrNullObject.title = env.operationalWrapper.title;
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
 
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
-        id: "replace-existing",
-        anchor: "texto original",
-        suggestedText: "texto sugerido",
-        context: "Contexto con texto original.",
-        type: "track-change",
-      }),
-      textLocator
-    ).execute();
-
-    expect(result).toMatchObject({ success: true, commandId: "replace-existing" });
-    expect(env.anchorRange.insertContentControl).not.toHaveBeenCalled();
-    expect(env.operationalWrapper.getRange).toHaveBeenCalled();
-  });
-
-  it("aborts before mutation when the anchor is covered by a duplicated operational wrapper", async () => {
-    const coveredParentCC: ParentCC = {
-      tag: "stylistic-operational-wrapper:replace-dup",
-      isNullObject: false,
-      load: vi.fn(),
-      delete: vi.fn(),
-    };
-    const coveredAnchor = createRange({
-      text: "texto original",
-      parentCC: coveredParentCC,
-    });
-    const coveredContext = createRange({
-      text: "Contexto con texto original.",
-      searchSequence: [[coveredAnchor]],
-    });
-
-    installWordContext({
-      contextSearchSequence: [[coveredContext]],
-    });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
-        id: "replace-dup",
-        anchor: "texto original",
-        suggestedText: "texto sugerido",
-        context: "Contexto con texto original.",
-      }),
-      textLocator
-    ).execute();
-
-    expect(result).toEqual({
-      success: false,
-      commandId: "replace-dup",
-      error: "Anchor cubierto por un Content Control existente",
-      coveredByExistingContentControl: true,
-    });
-    expect(coveredAnchor.insertText).not.toHaveBeenCalled();
-  });
-
-  it("returns a localized mutation patch for replace suggestions", async () => {
-    const paragraphText = "Antes texto original y después.";
-    installWordContext({
-      documentText: paragraphText,
-      contextText: paragraphText,
-    });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
-        id: "replace-patch-1",
-        anchor: "texto original",
-        suggestedText: "texto sugerido",
-        context: paragraphText,
-      }),
-      textLocator
-    ).execute();
-
-    expect(result).toEqual({
-      success: true,
-      commandId: "replace-patch-1",
-      pendingComment: {
-        suggestionId: "replace-patch-1",
-        tag: "stylistic:track-change:replace-patch-1",
-        content: "[Estilo]\nMejora la claridad",
-      },
-      mutationPatch: { originalText: paragraphText },
+      expect(result).toEqual({
+        success: true,
+        commandId: "delete-only-1",
+        pendingComment: {
+          suggestionId: "delete-only-1",
+          tag: "stylistic:track-change:delete-only-1",
+          content: COMMENT_CONTENT,
+        },
+      });
+      expect(env.range.insertText).toHaveBeenCalledWith("", "Replace");
+      expect(env.wrapperRange.insertContentControl).toHaveBeenCalledOnce();
+      expect(env.inserted.insertContentControl).not.toHaveBeenCalled();
+      expect(env.annotation.tag).toBe("stylistic:track-change:delete-only-1");
     });
   });
 
-  it("fails when the range Word returns for a replace still holds the original side, without searching for another", async () => {
-    const isolatedInsertedRange = createRange({
-      text: "texto sugerido",
-      reviewedCurrentText: "texto sugerido",
-      reviewedOriginalText: "",
-      paragraphText: "Antes texto sugerido texto original y después.",
-    });
-
-    installWordContext({
-      insertedRange: {
-        text: "texto sugerido texto original",
-        reviewedCurrentText: "texto sugerido",
-        reviewedOriginalText: "texto original",
-        searchSequence: [[isolatedInsertedRange]],
-        paragraphText: "Antes texto sugerido texto original y después.",
-      },
-    });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
-        id: "replace-rerange-1",
-        anchor: "texto original",
-        suggestedText: "texto sugerido",
-        context: "Contexto con texto original.",
-        type: "track-change",
-      }),
-      textLocator
-    ).execute();
-
-    expect(result).toEqual({
-      success: false,
-      commandId: "replace-rerange-1",
-      error: "No se pudo aislar el texto insertado de la sugerencia",
-    });
-    expect(isolatedInsertedRange.insertContentControl).not.toHaveBeenCalled();
-  });
-
-  it("annotates delete-only suggestions on the operational wrapper instead of an inserted side", async () => {
-    const env = installWordContext();
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
-        id: "delete-only-1",
-        anchor: "texto original",
-        suggestedText: "",
-        context: "Contexto con texto original.",
-        type: "track-change",
-      }),
-      textLocator
-    ).execute();
-
-    expect(result).toMatchObject({
-      success: true,
-      commandId: "delete-only-1",
-      mutationPatch: { originalText: "Contexto con texto original." },
-    });
-    expect(env.anchorRange.insertText).toHaveBeenCalledWith("", "Replace");
-    expect(result.pendingComment).toEqual({
-      suggestionId: "delete-only-1",
-      tag: "stylistic:track-change:delete-only-1",
-      content: "[Estilo]\nMejora la claridad",
-    });
-    expect(env.operationalWrapperRange.insertComment).not.toHaveBeenCalled();
-    expect(env.operationalWrapperRange.insertContentControl).toHaveBeenCalledOnce();
-    expect(env.insertedRange.insertComment).not.toHaveBeenCalled();
-    expect(env.insertedRange.insertContentControl).not.toHaveBeenCalled();
-  });
-
-  it("keeps the previous artifacts for a replace: same content-control tag, title and annotated range, no comment yet", async () => {
-    const env = installWordContext();
-    const suggestion = makeSuggestion({ id: "replace-keep-1", type: "track-change" });
-
-    const result = await new ApplySuggestionCommand(suggestion, textLocator).execute();
-
-    expect(result.pendingComment?.tag).toBe("stylistic:track-change:replace-keep-1");
-    expect(env.insertedRange.insertContentControl).toHaveBeenCalledOnce();
-    expect(env.cc.tag).toBe(result.pendingComment?.tag);
-    expect(env.cc.title).toBe("texto original");
-    expect(env.cc.appearance).toBe("Hidden");
-    expect(env.cc.cannotDelete).toBe(false);
-    expect(env.insertedRange.insertComment).not.toHaveBeenCalled();
-    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
-    expect(env.operationalWrapperRange.insertComment).not.toHaveBeenCalled();
-  });
-
-  it("returns no pending comment when the anchor is not found", async () => {
-    installWordContext({ contextSearchSequence: [[]], anchorSearchSequence: [[]] });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({ id: "missing-1" }),
-      textLocator
-    ).execute();
-
-    expect(result.success).toBe(false);
-    expect(result.pendingComment).toBeUndefined();
-  });
-
-  it("applies markdown typography as native formatting without inserting literal asterisks", async () => {
-    const env = installWordContext();
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
+  describe("formatting", () => {
+    it("applies markdown typography as native formatting without inserting literal asterisks", async () => {
+      const suggestion = makeSuggestion({
         id: "format-italic-1",
-        anchor: "texto original",
         suggestedText: "*texto original*",
-        context: "Contexto con texto original.",
-        type: "track-change",
-      }),
-      textLocator
-    ).execute();
+      });
+      const env = createApplyEnvironment({ suggestion });
 
-    expect(result).toEqual({
-      success: true,
-      commandId: "format-italic-1",
-      pendingComment: {
-        suggestionId: "format-italic-1",
-        tag: "stylistic:track-change:format-italic-1",
-        content: "[Estilo]\nMejora la claridad",
-      },
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toEqual({
+        success: true,
+        commandId: "format-italic-1",
+        pendingComment: {
+          suggestionId: "format-italic-1",
+          tag: "stylistic:track-change:format-italic-1",
+          content: COMMENT_CONTENT,
+        },
+      });
+      expect(env.range.font).toEqual({ italic: true, bold: false });
+      expect(env.range.insertText).not.toHaveBeenCalled();
+      expect(env.range.insertContentControl).toHaveBeenCalledTimes(2);
+      expect(env.annotation.tag).toBe("stylistic:track-change:format-italic-1");
     });
-    expect(env.anchorRange.font.italic).toBe(true);
-    expect(env.anchorRange.font.bold).toBe(false);
-    expect(env.anchorRange.insertText).not.toHaveBeenCalled();
-    expect(env.anchorRange.insertComment).not.toHaveBeenCalled();
-    expect(env.anchorRange.insertContentControl).toHaveBeenCalledTimes(2);
+
+    it("applies bold from double asterisks", async () => {
+      const suggestion = makeSuggestion({ suggestedText: "**texto original**" });
+      const env = createApplyEnvironment({ suggestion });
+
+      await new ApplySuggestionCommand(env.target).applyAt(env.context, rangeOf(env));
+
+      expect(env.range.font).toEqual({ italic: false, bold: true });
+      expect(env.range.insertText).not.toHaveBeenCalled();
+    });
   });
 
-  it("keeps legacy anchor titles for comment-only suggestions", async () => {
-    const env = installWordContext({ useOperationalWrapper: false });
+  describe("operational wrapper", () => {
+    it("reuses the wrapper that already surrounds the target instead of creating another", async () => {
+      const suggestion = makeSuggestion({ id: "replace-existing" });
+      const env = createApplyEnvironment({
+        suggestion,
+        parent: {
+          tag: operationalWrapperTag(suggestion),
+          title: operationalWrapperTitle(suggestion),
+        },
+      });
 
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({
-        id: "comment-1",
-        type: "comment-only",
-        suggestedText: undefined,
-        anchor: "texto original",
-      }),
-      textLocator
-    ).execute();
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
 
-    expect(result).toMatchObject({ success: true, commandId: "comment-1" });
-    expect(env.cc.title).toBe("texto original");
+      expect(result).toMatchObject({ success: true, commandId: "replace-existing" });
+      expect(env.range.insertContentControl).not.toHaveBeenCalled();
+      expect(env.range.insertText).toHaveBeenCalledWith("texto sugerido", "Replace");
+    });
+
+    it("fails before any change when a Stylistic control that is not an operational wrapper covers the target", async () => {
+      const env = createApplyEnvironment({ parent: { tag: "stylistic:track-change:existing" } });
+
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toEqual({
+        success: false,
+        commandId: "s1",
+        error: COVERED_BY_CONTENT_CONTROL_MESSAGE,
+        failureReason: "covered-by-existing-cc",
+      });
+      expect(env.range.insertText).not.toHaveBeenCalled();
+      expect(env.range.insertContentControl).not.toHaveBeenCalled();
+    });
+
+    it("fails before any change when the surrounding wrapper belongs to another suggestion", async () => {
+      const other = makeSuggestion({ id: "replace-dup" });
+      const env = createApplyEnvironment({
+        parent: { tag: operationalWrapperTag(other), title: operationalWrapperTitle(other) },
+      });
+
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toEqual({
+        success: false,
+        commandId: "s1",
+        error: COVERED_BY_CONTENT_CONTROL_MESSAGE,
+        failureReason: "covered-by-existing-cc",
+      });
+      expect(env.range.insertText).not.toHaveBeenCalled();
+    });
+
+    it("wraps a target that sits inside a control that is not Stylistic's", async () => {
+      const env = createApplyEnvironment({ parent: { tag: "user-template-field" } });
+
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toMatchObject({ success: true, commandId: "s1" });
+      expect(env.range.insertContentControl).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("comment-only", () => {
+    const commentOnly = makeSuggestion({
+      id: "comment-1",
+      type: "comment-only",
+      suggestedText: undefined,
+    });
+
+    it("annotates the target with no wrapper and no change, leaving the comment pending", async () => {
+      const env = createApplyEnvironment({ suggestion: commentOnly });
+
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toEqual({
+        success: true,
+        commandId: "comment-1",
+        pendingComment: {
+          suggestionId: "comment-1",
+          tag: "stylistic:comment-only:comment-1",
+          content: COMMENT_CONTENT,
+        },
+      });
+      expect(env.range.insertContentControl).toHaveBeenCalledOnce();
+      expect(env.range.insertText).not.toHaveBeenCalled();
+      expect(env.annotation).toEqual({
+        tag: "stylistic:comment-only:comment-1",
+        title: "texto original",
+        appearance: "Hidden",
+        cannotDelete: false,
+      });
+    });
+
+    it("annotates a target inside a template control whose tag is null", async () => {
+      const env = createApplyEnvironment({ suggestion: commentOnly, parent: { tag: null } });
+
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toMatchObject({ success: true, commandId: "comment-1" });
+      expect(env.annotation.tag).toBe("stylistic:comment-only:comment-1");
+    });
+
+    it("fails with covered-by-existing-cc, and keeps the covering control, when a Stylistic control covers the target", async () => {
+      const env = createApplyEnvironment({
+        suggestion: commentOnly,
+        parent: { tag: "stylistic:track-change:s9" },
+      });
+
+      const result = await new ApplySuggestionCommand(env.target).applyAt(
+        env.context,
+        rangeOf(env)
+      );
+
+      expect(result).toEqual({
+        success: false,
+        commandId: "comment-1",
+        error: COVERED_BY_CONTENT_CONTROL_MESSAGE,
+        failureReason: "covered-by-existing-cc",
+      });
+      expect(env.range.insertContentControl).not.toHaveBeenCalled();
+      expect(env.range.parentContentControlOrNullObject.delete).not.toHaveBeenCalled();
+    });
   });
 });

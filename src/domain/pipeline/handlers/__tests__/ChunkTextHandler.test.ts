@@ -11,7 +11,6 @@ function makeContext(overrides: Partial<PipelineContext> = {}): PipelineContext 
   const documentPort: IDocumentPort = {
     getTextToAnalyze: vi.fn(),
     getDocumentUuid: vi.fn(),
-    getAppliedOriginalTexts: vi.fn(),
     applySuggestions: vi.fn(),
     insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
@@ -299,7 +298,6 @@ describe("ChunkTextHandler", () => {
       await handler.handle(ctx, next);
 
       expect(ctx.documentPort.getTextToAnalyze).not.toHaveBeenCalled();
-      expect(ctx.documentPort.getAppliedOriginalTexts).not.toHaveBeenCalled();
       expect(ctx.documentPort.applySuggestions).not.toHaveBeenCalled();
       expect(ctx.documentPort.cleanupResolvedComments).not.toHaveBeenCalled();
       expect(ctx.analysisPort.getReadiness).not.toHaveBeenCalled();

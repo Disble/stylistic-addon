@@ -6,6 +6,9 @@ export type ApplySuggestionOperationalWrapperResolution =
 
       /** Reusable or newly created wrapper. */
       wrapper: Word.ContentControl;
+
+      /** Whether this call created the wrapper, as opposed to reusing one. */
+      created: boolean;
     }
   | {
       /** Fail-closed resolution branch. */

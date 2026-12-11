@@ -27,7 +27,7 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   >(),
   getCleanupPreview: vi.fn<() => Promise<{ deletable: number; kept: number }>>(),
   cleanupResolvedComments: vi.fn<() => Promise<{ deleted: number; kept: number }>>(),
-  applySuggestions: vi.fn<(suggestions: any[]) => Promise<any>>(),
+  applySuggestions: vi.fn<(...args: any[]) => Promise<any>>(),
   insertPendingComments: vi.fn<(comments: readonly unknown[]) => Promise<void>>(),
   acceptSuggestion: vi.fn(),
   rejectSuggestion: vi.fn(),
@@ -112,8 +112,8 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
       return hoistedTaskpaneMocks.cleanupResolvedComments();
     }
 
-    applySuggestions(suggestions: any[]) {
-      return hoistedTaskpaneMocks.applySuggestions(suggestions);
+    applySuggestions(...args: any[]) {
+      return hoistedTaskpaneMocks.applySuggestions(...args);
     }
 
     insertPendingComments(comments: readonly unknown[]) {

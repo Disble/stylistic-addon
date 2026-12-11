@@ -207,8 +207,8 @@ failure is logged and swallowed so it cannot block resolving suggestions.
 ## Apply-Failure Diagnostics
 
 While the add-in setting "Enviar al hub las sugerencias que no se pudieron
-aplicar" is on (the default), every suggestion that fails to apply, whatever the
-reason (from the pipeline or a retry-query), is posted to
+aplicar" is on (the default), every suggestion that fails to apply for a reason
+listed below (from the pipeline or a retry-query) is posted to
 `POST /diagnostics/apply-failures` (scope `diagnostics`) with:
 
 ```json
@@ -218,25 +218,23 @@ reason (from the pipeline or a retry-query), is posted to
   "reason": "not-found | covered-by-existing-cc | command-error",
   "stage": "context | anchor | unknown",
   "message": "Anchor no encontrado en el contexto",
-  "observedText": "optional, text Word held near the expected spot",
-  "rebasedContext": "optional, the context rebased in this batch that was also searched",
-  "observedTextUnavailable": "optional, anchor-not-found | read-failed",
   "appliedBefore": ["optional, ids this batch applied before, oldest first"],
   "addinVersion": "1.2.0",
   "host": { "platform": "PC", "version": "16.0.x" }
 }
 ```
 
-- `reason` is the apply failure reason. Failures other than `not-found` carry
-  `stage: "unknown"` and the command error as `message`.
-- `stage` is `context` when the suggestion's context was not found in the body,
+- `reason` is one of three values. The add-in sends a `not-found`,
+  `ambiguous` (the text is in the paragraph more than once) or
+  `paragraph-changed` (the paragraph no longer matches what was analysed)
+  failure as `not-found`; `message` carries the failure's own message, so the
+  precise reason stays readable in the log. `covered-by-existing-cc` and
+  `command-error` are sent as they are. A `conflict` (two suggestions on the
+  same text) or an `unsupported-paragraph-edit` (a change across paragraphs) is
+  not reported. Failures without a locate diagnosis carry `stage: "unknown"`
+  and the error as `message`.
+- `stage` is `context` when the suggestion's context was not found in the analysed text,
   `anchor` when the context was found but the anchor was not inside it.
-- `rebasedContext` is present when an earlier change of the batch rewrote the
-  sentence, the original context missed, and the rebased one missed too.
-- `observedTextUnavailable` says why a `context` miss has no `observedText`:
-  the anchor was not found in the body (`anchor-not-found`), or reading its
-  paragraph failed (`read-failed`). The hub refuses it with any other stage or
-  next to `observedText`.
 - `appliedBefore` lists the suggestions the same batch applied before this
   failure, oldest first; the adapter sends the most recent 200 and omits an
   empty list.
@@ -244,9 +242,9 @@ reason (from the pipeline or a retry-query), is posted to
 When the user turns the setting off, the add-in sends nothing. The choice is
 stored per user in `OfficeRuntime.storage` and read before every report.
 
-The adapter truncates `message` to 500, `observedText` and `rebasedContext` to
-4,000 and the labels to 64 characters; the body is strict, so it sends no other
-field. The hub answers 202 and appends one JSON line, joined with the stored
+The adapter truncates `message` to 500 and the labels to 64 characters; the
+body is strict, so it sends no other field (the hub also accepts an optional
+`observedText`, which the add-in no longer sends). The hub answers 202 and appends one JSON line, joined with the stored
 suggestion (and each `appliedBefore` id with its stored suggestion), to
 `addin-apply-failures.log` in its logs folder (rotated at 5 MB, included in
 "Export diagnostics"). The hub has no switch of its own: the add-in setting is

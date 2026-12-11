@@ -26,8 +26,6 @@ import type { PipelineHandler } from "./handlers/ReadTextHandler.types";
  *   new CheckConnectionHandler(),
  *   new ChunkTextHandler(),
  *   new AnalyzeChunksHandler(),
- *   new DeduplicateHandler(),
- *   new GuardAppliedHandler(),
  *   new ApplySuggestionsHandler(applyFailureDiagnosticsPort),
  * ]);
  *

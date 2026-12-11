@@ -20,7 +20,6 @@ import {
   APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT,
   APPLY_FAILURE_LABEL_MAX_LENGTH,
   APPLY_FAILURE_MESSAGE_MAX_LENGTH,
-  APPLY_FAILURE_OBSERVED_TEXT_MAX_LENGTH,
   APPLY_FAILURE_UNKNOWN_LABEL,
   APPLY_FAILURES_ROUTE,
 } from "./HubApplyFailureDiagnosticsAdapter.constants";
@@ -59,19 +58,6 @@ export class HubApplyFailureDiagnosticsAdapter implements IApplyFailureDiagnosti
       reason: report.reason,
       stage: report.stage,
       message: this.label(report.message, APPLY_FAILURE_MESSAGE_MAX_LENGTH),
-      ...(report.observedText === undefined
-        ? {}
-        : {
-            observedText: report.observedText.slice(0, APPLY_FAILURE_OBSERVED_TEXT_MAX_LENGTH),
-          }),
-      ...(report.rebasedContext === undefined
-        ? {}
-        : {
-            rebasedContext: report.rebasedContext.slice(0, APPLY_FAILURE_OBSERVED_TEXT_MAX_LENGTH),
-          }),
-      ...(report.observedTextUnavailable === undefined
-        ? {}
-        : { observedTextUnavailable: report.observedTextUnavailable }),
       ...(report.appliedBefore === undefined || report.appliedBefore.length === 0
         ? {}
         : { appliedBefore: report.appliedBefore.slice(-APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT) }),

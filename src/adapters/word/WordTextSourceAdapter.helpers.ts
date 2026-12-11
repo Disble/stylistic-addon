@@ -1,12 +1,12 @@
-import type { ParagraphSnapshot } from "./WordTextSourceAdapter.types";
+import type { IndentedParagraph } from "./WordTextSourceAdapter.types";
 
 /** Returns whether the Word built-in style should be treated as a heading. */
 export function isHeadingStyle(styleBuiltIn?: string): boolean {
   return styleBuiltIn === "Title" || /^Heading\d+$/.test(styleBuiltIn ?? "");
 }
 
-/** Returns whether the paragraph text should preserve a leading tab for indentation. */
-export function shouldPrefixIndent(paragraph: ParagraphSnapshot): boolean {
+/** Returns whether the analysis text marks the paragraph's indentation with a tab. */
+export function shouldPrefixIndent(paragraph: IndentedParagraph): boolean {
   if (isHeadingStyle(paragraph.styleBuiltIn)) {
     return false;
   }
@@ -14,20 +14,10 @@ export function shouldPrefixIndent(paragraph: ParagraphSnapshot): boolean {
   return (paragraph.firstLineIndent ?? 0) > 0 || (paragraph.leftIndent ?? 0) > 0;
 }
 
-/** Builds structured text with paragraph spacing and indentation preserved. */
-export function buildStructuredParagraphText(paragraphs: ParagraphSnapshot[]): string {
-  if (paragraphs.length === 0) {
-    return "";
-  }
-
-  return paragraphs
-    .map((paragraph) => {
-      const text = paragraph.text ?? "";
-      if (!shouldPrefixIndent(paragraph) || text.length === 0 || text.startsWith("\t")) {
-        return text;
-      }
-
-      return `\t${text}`;
-    })
-    .join("\n\n");
+/**
+ * Removes the paragraph mark Word appends to the reviewed reading of a
+ * paragraph; its `text` does not carry it.
+ */
+export function stripParagraphMark(reading: string): string {
+  return reading.endsWith("\r") ? reading.slice(0, -1) : reading;
 }

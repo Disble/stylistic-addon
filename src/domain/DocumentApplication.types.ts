@@ -7,6 +7,10 @@ import type { Suggestion } from "./suggestion/Suggestion.types";
 /** Machine-readable failure reasons for one suggestion application attempt. */
 export type SuggestionApplicationFailureReason =
   | "not-found"
+  | "ambiguous"
+  | "conflict"
+  | "paragraph-changed"
+  | "unsupported-paragraph-edit"
   | "covered-by-existing-cc"
   | "command-error";
 
@@ -14,41 +18,29 @@ export type SuggestionApplicationFailureReason =
 export type LocateFailureStage = "context" | "anchor";
 
 /**
- * Why a suggestion could not be located, captured for debugging only.
+ * Why a suggestion could not be placed, captured for debugging only.
  *
- * `context` means the suggestion's context was not found in the document;
- * `anchor` means the context was found but the anchor was not inside it.
- * `observedText` is the text the adapter actually read near the expected spot.
+ * `context` means the suggestion's context is not in the analysed text;
+ * `anchor` means the context is there but the anchor is not inside it.
  */
 export interface LocateFailureDiagnosis {
   stage: LocateFailureStage;
-  observedText?: string;
-  /**
-   * The context rebased after an earlier change of the batch, present when the
-   * adapter searched it after the suggestion's own context missed.
-   */
-  rebasedContext?: string;
-  /** Why `observedText` is missing on a `context` miss. */
-  observedTextUnavailable?: ObservedTextUnavailableReason;
 }
 
-/**
- * Why a `context` miss carries no observed text: the anchor could not be
- * located in the body, or reading its paragraph failed.
- */
-export type ObservedTextUnavailableReason = "anchor-not-found" | "read-failed";
+/** The failure reasons the hub's apply-failure log takes. */
+export type ReportedApplyFailureReason = Extract<
+  SuggestionApplicationFailureReason,
+  "not-found" | "covered-by-existing-cc" | "command-error"
+>;
 
 /** One suggestion that could not be applied, reported for later debugging. */
 export interface ApplyFailureReport {
   suggestionId: string;
   documentId: string;
-  reason: SuggestionApplicationFailureReason;
+  reason: ReportedApplyFailureReason;
   /** `unknown` when the failure did not carry a locate diagnosis. */
   stage: LocateFailureStage | "unknown";
   message: string;
-  observedText?: string;
-  rebasedContext?: string;
-  observedTextUnavailable?: ObservedTextUnavailableReason;
   /** Suggestions the same batch applied before this one, oldest first. */
   appliedBefore?: string[];
 }
@@ -109,22 +101,7 @@ export interface ApplySuggestionsResult extends InsertionResult {
   pendingComments: PendingSuggestionComment[];
 }
 
-/** Paragraph of a successful real-Word apply, before and after the change. */
-export interface ApplyMutationPatch {
-  /** Paragraph text before the mutation. */
-  originalText: string;
-
-  /**
-   * Paragraph text Word exposes after the mutation, tracked changes included.
-   * Present only when it was read and differs from `originalText`.
-   */
-  observedText?: string;
-}
-
-/** Type of tracked change operation used by the Word adapter strategy. */
-export type ChangeType = "insert" | "delete" | "replace";
-
-/** Result of executing a `DocumentCommand`. */
+/** Result of applying one suggestion to the document. */
 export interface CommandResult {
   /** Whether the command completed successfully. */
   success: boolean;
@@ -135,24 +112,6 @@ export interface CommandResult {
   /** Error message if `success` is false. */
   error?: string;
 
-  /** Optional localized patch returned by successful real-Word apply commands. */
-  mutationPatch?: ApplyMutationPatch;
-
-  /** Locate diagnosis when the command failed because its text was not found. */
-  locateFailure?: LocateFailureDiagnosis;
-
-  /** Set when the command refused because an existing content control covers its target. */
-  coveredByExistingContentControl?: true;
-}
-
-/** A reversible document operation (Command pattern). */
-export interface DocumentCommand {
-  /** Stable identifier matching the source suggestion's id. */
-  readonly id: string;
-
-  /** Human-readable description for logging and UI. */
-  readonly description: string;
-
-  /** Executes the command against the Word document. */
-  execute(): Promise<CommandResult>;
+  /** Why the command failed; a failure without one is a `command-error`. */
+  failureReason?: SuggestionApplicationFailureReason;
 }

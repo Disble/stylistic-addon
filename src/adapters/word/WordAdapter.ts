@@ -10,6 +10,10 @@
  */
 
 import type {
+  AddressedSuggestion,
+  DocumentSnapshot,
+} from "../../domain/addressing/DocumentSnapshot.types";
+import type {
   ApplySuggestionsResult,
   PendingSuggestionComment,
 } from "../../domain/DocumentApplication.types";
@@ -28,7 +32,6 @@ import { PendingCommentExecutor } from "./apply-comments/PendingCommentExecutor"
 import { BatchApplyOrchestrator } from "./BatchApplyOrchestrator";
 import { cleanupResolvedComments, getCleanupPreview } from "./cleanup/CommentCleanup";
 import { ResolveSuggestionCommand } from "./resolve-suggestion/ResolveSuggestionCommand";
-import { WordAppliedSuggestionInspector } from "./WordAppliedSuggestionInspector";
 import { WordSelectionMonitorAdapter } from "./WordSelectionMonitorAdapter";
 import { WordSuggestionNavigationAdapter } from "./WordSuggestionNavigationAdapter";
 import { WordDocumentIdentityAdapter } from "./WordDocumentIdentityAdapter";
@@ -42,8 +45,6 @@ export class WordAdapter implements IDocumentPort {
   private readonly documentIdentityAdapter = new WordDocumentIdentityAdapter();
 
   private readonly textSourceAdapter = new WordTextSourceAdapter(this.documentIdentityAdapter);
-
-  private readonly appliedSuggestionInspector = new WordAppliedSuggestionInspector();
 
   private readonly trackChangesAdapter = new WordTrackChangesAdapter();
 
@@ -70,14 +71,13 @@ export class WordAdapter implements IDocumentPort {
     return this.documentIdentityAdapter.getDocumentUuid();
   }
 
-  /** Returns the set of original texts already applied as Stylistic suggestions. */
-  async getAppliedOriginalTexts(): Promise<Set<string>> {
-    return this.appliedSuggestionInspector.getAppliedOriginalTexts();
-  }
-
-  /** Applies suggestions as tracked changes via `BatchApplyOrchestrator`. */
+  /**
+   * Applies addressed suggestions as review artifacts, one `Word.run` per
+   * paragraph of `snapshot` that has targets.
+   */
   async applySuggestions(
-    suggestions: Suggestion[],
+    targets: AddressedSuggestion[],
+    snapshot: DocumentSnapshot,
     onProgress?: ProgressCallback
   ): Promise<ApplySuggestionsResult> {
     const orchestrator = new BatchApplyOrchestrator({
@@ -85,15 +85,9 @@ export class WordAdapter implements IDocumentPort {
         Word.run((ctx) => this.trackChangesAdapter.ensureTrackChangesActive(ctx)),
       getDocumentReviewState: () => this.trackChangesAdapter.getDocumentReviewState(),
       deriveDocumentState: (state) => this.trackChangesAdapter.deriveDocumentState(state),
-      readDocumentText: () =>
-        Word.run(async (context) => {
-          const body = context.document.body;
-          body.load("text");
-          await context.sync();
-          return body.text;
-        }),
     });
-    return orchestrator.run(suggestions, onProgress);
+
+    return orchestrator.run(targets, snapshot, onProgress);
   }
 
   /** Inserts the comments an apply batch left pending, in one `Word.run`. */

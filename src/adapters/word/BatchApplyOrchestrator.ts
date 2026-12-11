@@ -1,6 +1,12 @@
 /**
- * BatchApplyOrchestrator — coordinates the sequential application of multiple
- * suggestions as tracked changes in Word.
+ * BatchApplyOrchestrator — applies a batch of addressed suggestions as review
+ * artifacts in Word.
+ *
+ * The batch runs one `Word.run` per paragraph. Inside it every target of the
+ * paragraph is bound to its exact range before any of them is changed, and
+ * then each is applied, the last one in the paragraph first. Nothing is
+ * searched outside the paragraph, and no paragraph depends on another, so the
+ * order of the paragraphs does not matter.
  *
  * Comments are deferred: each command returns a `pendingComment` and the batch
  * returns them all in `pendingComments` without inserting them. Word lays
@@ -8,36 +14,27 @@
  * caller inserts them after it has shown the results
  * (`IDocumentPort.insertPendingComments`).
  *
- * Each suggestion runs in its own `Word.run` context (per-suggestion isolation)
- * to avoid stale ranges after OOXML insertions. Suggestions are applied in
- * reverse document order (end-first) to prevent Content Control boundary
- * interference. Command failures are aggregated so later suggestions can still
- * run (partial success philosophy).
- *
- * Dependencies are injected via the constructor so the orchestrator has no
- * direct coupling to Office.js or WordAdapter internals.
+ * A failure of one suggestion never stops the others (partial success).
  *
  * @module BatchApplyOrchestrator
  */
 
 import type {
+  AddressedSuggestion,
+  DocumentSnapshot,
+  SnapshotParagraph,
+} from "../../domain/addressing/DocumentSnapshot.types";
+import type {
   ApplySuggestionsResult,
-  CommandResult,
   PendingSuggestionComment,
   SuggestionApplicationFailure,
 } from "../../domain/DocumentApplication.types";
 import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents.types";
-import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
-import { applySuggestionObservability } from "../observability/ConsoleApplySuggestionObservabilityAdapter";
+import { stringifyUnknownError } from "../../infrastructure/errors/UnknownError.helpers";
 import { ApplySuggestionCommand } from "./ApplySuggestionCommand";
 import type { ApplySuggestionCommandResult } from "./ApplySuggestionCommand.types";
-import {
-  inferApplicationFailureReason,
-  rebasePendingContexts,
-  sortByContextPosition,
-} from "./BatchApplyOrchestrator.helpers";
 import type { BatchApplyDependencies } from "./BatchApplyOrchestrator.types";
-import { getDefaultTextLocator } from "./WordTextLocatorContext";
+import { ParagraphTargetLocator } from "./location/ParagraphTargetLocator";
 
 /**
  * Orchestrates batch suggestion application.
@@ -45,94 +42,65 @@ import { getDefaultTextLocator } from "./WordTextLocatorContext";
  * Usage:
  * ```ts
  * const orchestrator = new BatchApplyOrchestrator(dependencies);
- * const result = await orchestrator.run(suggestions, onProgress);
+ * const result = await orchestrator.run(targets, snapshot, onProgress);
  * ```
  */
 export class BatchApplyOrchestrator {
-  private readonly textLocator = getDefaultTextLocator();
+  private readonly targetLocator = new ParagraphTargetLocator();
 
   constructor(private readonly deps: BatchApplyDependencies) {}
 
-  /**
-   * Applies suggestions as tracked changes, returning an aggregate result.
-   */
+  /** Applies the addressed suggestions, returning an aggregate result. */
   async run(
-    suggestions: Suggestion[],
+    targets: AddressedSuggestion[],
+    snapshot: DocumentSnapshot,
     onProgress?: ProgressCallback
   ): Promise<ApplySuggestionsResult> {
-    console.log(`📝 [BatchApplyOrchestrator] applySuggestions: ${suggestions.length} sugerencias`);
-
-    if (suggestions.length === 0) {
-      const pendingAfter = await this.deps.getDocumentReviewState();
-      return {
-        successCount: 0,
-        failedSuggestions: [],
-        pendingAfter,
-        documentState: this.deps.deriveDocumentState(pendingAfter),
-        trackChangesActivatedForBatch: false,
-        pendingComments: [],
-      };
-    }
-
-    const pendingSuggestions = await this.sortByContextPosition(suggestions);
-    applySuggestionObservability.logPreparedApplicationOrder(pendingSuggestions);
+    console.log(`📝 [BatchApplyOrchestrator] applySuggestions: ${targets.length} sugerencias`);
 
     const failedSuggestions: SuggestionApplicationFailure[] = [];
-    let successCount = 0;
-    let trackChangesPrepared = false;
-    let trackChangesActivatedForBatch = false;
-    const rebasedContexts = new Map<string, string>();
-    const appliedIds: string[] = [];
     const pendingComments: PendingSuggestionComment[] = [];
+    const appliedIds: string[] = [];
+    let trackChangesActivatedForBatch = false;
+    let trackChangesPrepared = false;
 
-    for (const [index, suggestion] of pendingSuggestions.entries()) {
-      const trackChangesState = await this.prepareTrackChangesForSuggestion(
-        suggestion,
-        trackChangesPrepared
-      );
-      trackChangesPrepared = trackChangesState.trackChangesPrepared;
-      if (trackChangesState.activatedForBatch) {
-        trackChangesActivatedForBatch = true;
+    for (const [paragraph, paragraphTargets] of this.groupByParagraph(targets, snapshot)) {
+      if (!trackChangesPrepared && paragraphTargets.some(isTrackChange)) {
+        trackChangesActivatedForBatch = await this.deps.ensureTrackChangesActive();
+        trackChangesPrepared = true;
       }
 
-      const commandResult = await this.executeSuggestionCommand(
-        suggestion,
-        rebasedContexts.get(suggestion.id)
+      // Last in the paragraph first: a change never moves a target still to be applied.
+      const lastFirst = [...paragraphTargets].sort(
+        (left, right) => right.address.offset - left.address.offset
       );
-      successCount = this.registerSuggestionOutcome(
-        suggestion,
-        commandResult,
-        failedSuggestions,
-        successCount,
-        appliedIds
-      );
-
-      this.collectPendingComment(commandResult, pendingComments);
-
-      if (commandResult.success && commandResult.mutationPatch) {
-        rebasePendingContexts(
-          pendingSuggestions.slice(index + 1),
-          suggestion,
-          commandResult.mutationPatch,
-          rebasedContexts
+      const results = await this.applyParagraph(paragraph, lastFirst);
+      for (const target of lastFirst) {
+        const id = target.suggestion.id;
+        const result = results.get(id);
+        if (result?.success) {
+          console.log(`✅ [BatchApplyOrchestrator] "${id}" aplicada`);
+          appliedIds.push(id);
+          pendingComments.push(...(result.pendingComment ? [result.pendingComment] : []));
+        } else {
+          failedSuggestions.push(this.toFailure(target, result, appliedIds));
+        }
+        const completed = appliedIds.length + failedSuggestions.length;
+        onProgress?.(
+          "applying",
+          completed,
+          targets.length,
+          `Aplicando sugerencia ${completed} de ${targets.length}...`
         );
       }
-
-      this.reportApplyProgress(
-        onProgress,
-        successCount + failedSuggestions.length,
-        suggestions.length
-      );
     }
 
     console.log(
-      `📝 [BatchApplyOrchestrator] Completado: ${successCount} éxitos, ${failedSuggestions.length} fallos`
+      `📝 [BatchApplyOrchestrator] Completado: ${appliedIds.length} éxitos, ${failedSuggestions.length} fallos`
     );
-
     const pendingAfter = await this.deps.getDocumentReviewState();
-
     return {
-      successCount,
+      successCount: appliedIds.length,
       failedSuggestions,
       pendingAfter,
       documentState: this.deps.deriveDocumentState(pendingAfter),
@@ -141,125 +109,90 @@ export class BatchApplyOrchestrator {
     };
   }
 
-  // -------------------------------------------------------------------------
-  // Internal helpers
-  // -------------------------------------------------------------------------
-
-  /**
-   * Orders suggestions by where each context sits in the current document text,
-   * falling back to reverse array order only when that text cannot be read.
-   */
-  private async sortByContextPosition(suggestions: Suggestion[]): Promise<Suggestion[]> {
-    if (suggestions.length <= 1) return suggestions;
-    if (!this.deps.readDocumentText) return [...suggestions].reverse();
-
-    try {
-      return sortByContextPosition(suggestions, await this.deps.readDocumentText());
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(
-        `⚠️ [BatchApplyOrchestrator] Document text unavailable for ordering: ${message}`
-      );
-      return [...suggestions].reverse();
-    }
-  }
-
-  /**
-   * Activates Track Changes once per batch when the current suggestion requires it.
-   */
-  private async prepareTrackChangesForSuggestion(
-    suggestion: Suggestion,
-    trackChangesPrepared: boolean
-  ): Promise<{ trackChangesPrepared: boolean; activatedForBatch: boolean }> {
-    if (trackChangesPrepared || suggestion.type !== "track-change") {
-      return { trackChangesPrepared, activatedForBatch: false };
-    }
-
-    const activated = await this.deps.ensureTrackChangesActive();
-
+  /** Describes a target that was not applied, with what the batch had applied before it. */
+  private toFailure(
+    target: AddressedSuggestion,
+    result: ApplySuggestionCommandResult | undefined,
+    appliedIds: string[]
+  ): SuggestionApplicationFailure {
+    const message = result?.error ?? "Error desconocido al aplicar sugerencia";
+    console.warn(`⚠️ [BatchApplyOrchestrator] "${target.suggestion.id}" falló: ${message}`);
     return {
-      trackChangesPrepared: true,
-      activatedForBatch: activated,
+      suggestion: target.suggestion,
+      reason: result?.failureReason ?? "command-error",
+      message,
+      ...(appliedIds.length > 0 ? { appliedBefore: [...appliedIds] } : {}),
     };
   }
 
+  /** Groups the targets by their paragraph, in the order paragraphs first appear. */
+  private groupByParagraph(
+    targets: AddressedSuggestion[],
+    snapshot: DocumentSnapshot
+  ): Array<[SnapshotParagraph, AddressedSuggestion[]]> {
+    const paragraphs = new Map(snapshot.paragraphs.map((paragraph) => [paragraph.key, paragraph]));
+    const groups = new Map<string, [SnapshotParagraph, AddressedSuggestion[]]>();
+    for (const target of targets) {
+      const paragraph = paragraphs.get(target.address.paragraphKey);
+      if (!paragraph) {
+        throw new Error(
+          `Suggestion "${target.suggestion.id}" is addressed to a paragraph outside its snapshot.`
+        );
+      }
+      const group = groups.get(paragraph.key) ?? [paragraph, []];
+      group[1].push(target);
+      groups.set(paragraph.key, group);
+    }
+    return [...groups.values()];
+  }
+
   /**
-   * Executes one suggestion command and normalizes unexpected thrown errors.
-   * `rebasedContext` is the suggestion's context after earlier changes of this
-   * batch in its sentence; the command tries it only after the original misses.
+   * Binds every target of one paragraph and then applies them, in the order
+   * given, in one `Word.run`. A target Word fails on gets its error; when the run itself
+   * fails, every target that has no result yet gets that error.
    */
-  private async executeSuggestionCommand(
-    suggestion: Suggestion,
-    rebasedContext: string | undefined
-  ): Promise<ApplySuggestionCommandResult> {
-    const command = new ApplySuggestionCommand(suggestion, this.textLocator, { rebasedContext });
+  private async applyParagraph(
+    paragraph: SnapshotParagraph,
+    targets: AddressedSuggestion[]
+  ): Promise<Map<string, ApplySuggestionCommandResult>> {
+    const results = new Map<string, ApplySuggestionCommandResult>();
+    const fail = (id: string, error: unknown): void => {
+      results.set(id, { success: false, commandId: id, error: stringifyUnknownError(error) });
+    };
 
     try {
-      return await command.execute();
+      await Word.run(async (context) => {
+        const bound = await this.targetLocator.bind(context, paragraph, targets);
+        for (const { target, range, failure } of bound) {
+          const id = target.suggestion.id;
+          if (failure) {
+            results.set(id, {
+              success: false,
+              commandId: id,
+              error: failure.message,
+              failureReason: failure.reason,
+            });
+            continue;
+          }
+          try {
+            results.set(id, await new ApplySuggestionCommand(target).applyAt(context, range));
+          } catch (error) {
+            fail(id, error);
+          }
+        }
+      });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      return {
-        success: false,
-        commandId: suggestion.id,
-        error: message,
-      };
+      for (const target of targets) {
+        if (!results.has(target.suggestion.id)) {
+          fail(target.suggestion.id, error);
+        }
+      }
     }
+    return results;
   }
+}
 
-  /** Keeps the deferred comment of a successful command for the caller to insert. */
-  private collectPendingComment(
-    commandResult: ApplySuggestionCommandResult,
-    pendingComments: PendingSuggestionComment[]
-  ): void {
-    if (commandResult.success && commandResult.pendingComment) {
-      pendingComments.push(commandResult.pendingComment);
-    }
-  }
-
-  /**
-   * Updates counters and logs after one command execution.
-   */
-  private registerSuggestionOutcome(
-    suggestion: Suggestion,
-    commandResult: CommandResult,
-    failedSuggestions: SuggestionApplicationFailure[],
-    successCount: number,
-    appliedIds: string[]
-  ): number {
-    if (commandResult.success) {
-      console.log(`✅ [BatchApplyOrchestrator] "${suggestion.id}" aplicada`);
-      appliedIds.push(suggestion.id);
-      return successCount + 1;
-    }
-
-    failedSuggestions.push({
-      suggestion,
-      reason: inferApplicationFailureReason(commandResult),
-      message: commandResult.error ?? "Error desconocido al aplicar sugerencia",
-      ...(commandResult.locateFailure ? { locateFailure: commandResult.locateFailure } : {}),
-      ...(appliedIds.length > 0 ? { appliedBefore: [...appliedIds] } : {}),
-    });
-    console.warn(`⚠️ [BatchApplyOrchestrator] "${suggestion.id}" falló: ${commandResult.error}`);
-    return successCount;
-  }
-
-  /**
-   * Reports progress through the optional callback.
-   */
-  private reportApplyProgress(
-    onProgress: ProgressCallback | undefined,
-    completedCount: number,
-    total: number
-  ): void {
-    if (!onProgress) {
-      return;
-    }
-
-    onProgress(
-      "applying",
-      completedCount,
-      total,
-      `Aplicando sugerencia ${completedCount} de ${total}...`
-    );
-  }
+/** Whether applying the target needs Track Changes on. */
+function isTrackChange(target: AddressedSuggestion): boolean {
+  return target.suggestion.type === "track-change";
 }

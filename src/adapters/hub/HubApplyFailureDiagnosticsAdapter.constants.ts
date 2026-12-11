@@ -3,7 +3,6 @@ export const APPLY_FAILURES_ROUTE = "/diagnostics/apply-failures";
 
 /** Hub contract limits (characters) for the apply-failure body. */
 export const APPLY_FAILURE_MESSAGE_MAX_LENGTH = 500;
-export const APPLY_FAILURE_OBSERVED_TEXT_MAX_LENGTH = 4000;
 export const APPLY_FAILURE_LABEL_MAX_LENGTH = 64;
 
 /** Hub contract limit for `appliedBefore`; the most recent ids are kept. */

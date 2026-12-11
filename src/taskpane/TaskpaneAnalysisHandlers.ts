@@ -1,3 +1,5 @@
+import { applyAnalysisSuggestions } from "../domain/addressing/applyAnalysisSuggestions";
+import type { DocumentSnapshot } from "../domain/addressing/DocumentSnapshot.types";
 import type { ApplySuggestionsResult } from "../domain/DocumentApplication.types";
 import type { ReviewLedger } from "../domain/review/ReviewLedger";
 import { reportApplyFailures } from "../domain/diagnostics/reportApplyFailures";
@@ -46,6 +48,12 @@ import { AnalysisPoller } from "../domain/analysis/AnalysisPoller";
 import type { AnalysisPollOutcome } from "../domain/analysis/AnalysisPoller.types";
 
 let isWaitingForQueuedResolutions = false;
+
+/**
+ * The paragraphs read for the analysis that can still be queried again. Its
+ * suggestions are addressed against it when the retried query brings them.
+ */
+let retryableSnapshot: DocumentSnapshot | undefined;
 
 /** Reports the retry's not-found failures without blocking the results surface. */
 function reportRetriedApplyFailures(
@@ -154,8 +162,15 @@ async function applyRetriedSuggestions(
   snapshot: AnalysisSnapshot,
   isSelection: boolean
 ): Promise<void> {
+  if (!retryableSnapshot) {
+    throw new Error("A retried analysis has no paragraph snapshot to address its suggestions.");
+  }
   const recoveredSuggestions = collectAnalysisSuggestions(snapshot);
-  const applyResult = await runtime.documentPort.applySuggestions(recoveredSuggestions);
+  const applyResult = await applyAnalysisSuggestions(
+    runtime.documentPort,
+    retryableSnapshot,
+    recoveredSuggestions
+  );
   reportRetriedApplyFailures(runtime, applyResult);
   clearTaskpaneAnalysisError();
   await publishAnalysisResults(runtime, {
@@ -431,6 +446,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
       queuePendingComments(runtime, ctx.result.pendingComments);
     }
     publishAsyncSessionSnapshot(readAsyncRunSessionSnapshot(ctx));
+    retryableSnapshot = ctx.retryableAnalysisId ? ctx.snapshot : undefined;
     runtime.stateMachine.reset();
     runtime.cancelState.value = false;
     setTaskpaneAnalyzeLoading(false);

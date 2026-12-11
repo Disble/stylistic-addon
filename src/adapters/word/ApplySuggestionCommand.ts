@@ -1,14 +1,15 @@
 /**
  * ApplySuggestionCommand — Command pattern for applying one Word suggestion.
  *
- * Encapsulates the complete logic for applying a single `Suggestion` as a
- * native Word review artifact with an embedded justification comment.
+ * Applies one addressed suggestion at the exact range it was bound to, as a
+ * native Word review artifact. It locates nothing and owns no `Word.run`: the
+ * batch binds every target of a paragraph first and then calls `applyAt`.
  *
- * Each command:
- * 1. Searches the document for the original text (case-sensitive).
- * 2. For native `track-change` suggestions, creates or reuses an operational
- *    wrapper without changing Track Changes state.
- * 3. Resolves the concrete Track Changes subtype:
+ * For a `track-change` suggestion it:
+ * 1. Creates or reuses the operational wrapper around the range, without
+ *    changing Track Changes state.
+ * 2. Checks that the wrapper holds exactly the target text.
+ * 3. Makes the change of its subtype:
  *    - replace: `range.insertText(suggestedText, replace)` and isolate the
  *      current inserted side,
  *    - delete-only: `range.insertText("", replace)` and annotate the wrapper
@@ -17,14 +18,12 @@
  *      inserting literal asterisks.
  * 4. Wraps the subtype-specific annotation range in a ContentControl tagged
  *    `stylistic:{type}:{id}`.
- * 5. Does NOT insert the comment: Word lays comments out in the background and
- *    stalls the next host read, so the result carries a `pendingComment`
- *    (category + justification content and that content-control tag). The
- *    batch returns them all, and the task pane inserts them in one batch
- *    after it has shown the results.
  *
- * Each suggestion runs in its own `Word.run` context (per-suggestion isolation)
- * to avoid stale ranges after insertions shift document positions.
+ * It does NOT insert the comment: Word lays comments out in the background and
+ * stalls the next host read, so the result carries a `pendingComment`
+ * (category + justification content and that content-control tag). The batch
+ * returns them all, and the task pane inserts them after it has shown the
+ * results.
  *
  * This command intentionally does NOT own Track Changes lifecycle policy.
  * Global document review state is coordinated by the workflow/document layer;
@@ -33,294 +32,140 @@
  * @module ApplySuggestionCommand
  */
 
+import type { AddressedSuggestion } from "../../domain/addressing/DocumentSnapshot.types";
 import type { PendingSuggestionComment } from "../../domain/DocumentApplication.types";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
+import { STYLISTIC_TAG_PREFIX } from "../../infrastructure/config";
 import { applySuggestionObservability } from "../observability/ConsoleApplySuggestionObservabilityAdapter";
-import { ApplySuggestionAnchorResolver } from "./apply-suggestion/ApplySuggestionAnchorResolver";
 import { ApplySuggestionIdentityBuilder } from "./apply-suggestion/ApplySuggestionIdentityBuilder";
-import { ApplySuggestionMutationPatchBuilder } from "./apply-suggestion/ApplySuggestionMutationPatchBuilder";
 import { ApplySuggestionOperationalWrapperResolver } from "./apply-suggestion/ApplySuggestionOperationalWrapperResolver";
 import { ApplySuggestionReplaceRangeResolver } from "./apply-suggestion/ApplySuggestionReplaceRangeResolver";
 import type { TrackChangeSubtypeResolution } from "./apply-suggestion/TrackChangeSubtypeResolver.types";
 import { TrackChangeSubtypeResolver } from "./apply-suggestion/TrackChangeSubtypeResolver";
+import {
+  COVERED_BY_CONTENT_CONTROL_MESSAGE,
+  INSERTED_TEXT_NOT_ISOLATED_MESSAGE,
+  WRAPPER_TEXT_MISMATCH_MESSAGE,
+} from "./ApplySuggestionCommand.constants";
 import { buildStylisticCommentContent } from "./StylisticCommentBuilder";
-import type {
-  ApplySuggestionCommandOptions,
-  ApplySuggestionCommandResult,
-} from "./ApplySuggestionCommand.types";
-import type { TextLocator } from "./WordTextLocatorContext.types";
+import type { ApplySuggestionCommandResult } from "./ApplySuggestionCommand.types";
 
-/**
- * A Command that applies one `Suggestion` as a tracked change in Word.
- *
- * Implements `DocumentCommand` from `domain/types.ts`.
- */
+/** Applies one addressed `Suggestion` at its bound range. */
 export class ApplySuggestionCommand {
   readonly id: string;
-  readonly description: string;
-  private readonly identityBuilder: ApplySuggestionIdentityBuilder;
-  private readonly mutationPatchBuilder: ApplySuggestionMutationPatchBuilder;
-  private readonly anchorResolver: ApplySuggestionAnchorResolver;
+  private readonly suggestion: Suggestion;
+  private readonly identityBuilder = new ApplySuggestionIdentityBuilder();
+  private readonly subtypeResolver = new TrackChangeSubtypeResolver();
   private readonly replaceRangeResolver: ApplySuggestionReplaceRangeResolver;
   private readonly operationalWrapperResolver: ApplySuggestionOperationalWrapperResolver;
-  private readonly subtypeResolver: TrackChangeSubtypeResolver;
 
-  constructor(
-    private readonly suggestion: Suggestion,
-    private readonly textLocator: TextLocator,
-    options: ApplySuggestionCommandOptions = {}
-  ) {
-    this.id = suggestion.id;
-    this.description = `Apply suggestion [${suggestion.type}]: "${suggestion.anchor.substring(0, 40)}" → "${(suggestion.suggestedText ?? "").substring(0, 40)}"`;
-    this.identityBuilder = new ApplySuggestionIdentityBuilder();
-    this.mutationPatchBuilder = new ApplySuggestionMutationPatchBuilder();
-    this.subtypeResolver = new TrackChangeSubtypeResolver();
-    this.anchorResolver = new ApplySuggestionAnchorResolver(
-      suggestion,
-      this.textLocator,
-      this.id,
-      options.rebasedContext
-    );
-    this.replaceRangeResolver = new ApplySuggestionReplaceRangeResolver(suggestion, this.id);
+  constructor(private readonly target: AddressedSuggestion) {
+    this.suggestion = target.suggestion;
+    this.id = this.suggestion.id;
+    this.replaceRangeResolver = new ApplySuggestionReplaceRangeResolver(this.suggestion, this.id);
     this.operationalWrapperResolver = new ApplySuggestionOperationalWrapperResolver(
-      suggestion,
-      this.textLocator,
+      this.suggestion,
       this.identityBuilder
     );
   }
 
   /**
-   * Executes the command: searches for the anchor within its context and
-   * materializes it as the correct Word review artifact.
-   *
-   * Returns `{ success: false }` for recoverable application failures such as
-   * missing anchor text, missing search matches, or Office insertion errors.
+   * Materializes the suggestion at `range`, which must be exactly its target.
+   * Returns `{ success: false }` when the suggestion cannot be applied there;
+   * Word errors are thrown to the caller.
    */
-  async execute(): Promise<ApplySuggestionCommandResult> {
+  async applyAt(
+    context: Word.RequestContext,
+    range: Word.Range
+  ): Promise<ApplySuggestionCommandResult> {
     console.log(
-      `🔍 [ApplySuggestionCommand] "${this.id}": "${this.suggestion.anchor.substring(0, 40)}" → "${(this.suggestion.suggestedText ?? "").substring(0, 40)}"`
+      `🔍 [ApplySuggestionCommand] "${this.id}": "${this.target.targetText.substring(0, 40)}" → "${(this.suggestion.suggestedText ?? "").substring(0, 40)}"`
     );
-
     if (this.suggestion.type === "comment-only") {
-      return this.executeCommentOnly();
+      return this.applyCommentOnly(context, range);
     }
 
-    const changeType = this.mutationPatchBuilder.classifyChange(this.suggestion);
+    const wrapperResolution = await this.operationalWrapperResolver.resolveOperationalWrapper(
+      context,
+      range
+    );
+    if (wrapperResolution.kind === "error") {
+      return this.fail(wrapperResolution.error, "covered-by-existing-cc");
+    }
+
+    // Word can wrap less than the range it was given (a target that ends in
+    // spaces). Accept and reject act on the wrapper, so the change is made only
+    // when the wrapper holds the whole target.
+    const wrapper = wrapperResolution.wrapper;
+    wrapper.load("text");
+    await context.sync();
+    if (wrapper.text !== this.target.targetText) {
+      if (wrapperResolution.created) {
+        wrapper.delete(true);
+        await context.sync();
+      }
+      return this.fail(WRAPPER_TEXT_MISMATCH_MESSAGE);
+    }
+
     const subtypeResolution = this.subtypeResolver.resolve(this.suggestion);
-
-    if (subtypeResolution.subtype === "insert" || changeType === "insert") {
-      console.warn(`⚠️ [ApplySuggestionCommand] "${this.id}": inserción sin texto ancla`);
-      return {
-        success: false,
-        commandId: this.id,
-        error: "Insert-only suggestions require anchor text",
-      };
+    const annotationRange = await this.applyNativeTrackChangeMutation(
+      context,
+      range,
+      wrapper.getRange(),
+      subtypeResolution
+    );
+    if (!annotationRange) {
+      applySuggestionObservability.warnPostMutationIsolationFailure(this.id);
+      return this.fail(INSERTED_TEXT_NOT_ISOLATED_MESSAGE);
     }
 
-    try {
-      return await Word.run(async (context) => {
-        const body = context.document.body;
-        const location = await this.anchorResolver.resolveAnchorRange(context, body);
-        if (!location.range) {
-          console.warn(`🔍 [ApplySuggestionCommand] "${this.id}": anchor no encontrado`);
-          return {
-            success: false,
-            commandId: this.id,
-            error: "Anchor no encontrado en el contexto",
-            locateFailure: location.failure,
-          };
-        }
-        const range = location.range;
-
-        const operationalWrapperResult =
-          await this.operationalWrapperResolver.resolveOperationalWrapper(context, range);
-
-        if (operationalWrapperResult.kind === "error") {
-          console.log(
-            `♻️ [ApplySuggestionCommand] "${this.id}": CC existente detectado — covered-by-existing-cc abort before mutation`
-          );
-          return {
-            success: false,
-            commandId: this.id,
-            error: operationalWrapperResult.error,
-            coveredByExistingContentControl: true,
-          };
-        }
-
-        const containingParagraph = range.paragraphs.getFirst().getRange("Whole");
-        containingParagraph.load("text");
-        const shouldReadTrackingMode = subtypeResolution.subtype === "replace";
-        if (shouldReadTrackingMode) {
-          context.document.load("changeTrackingMode");
-        }
-        await context.sync();
-        const preMutationTrackingMode = shouldReadTrackingMode
-          ? context.document.changeTrackingMode
-          : "not-read";
-
-        console.log(
-          `📄 [ApplySuggestionCommand] "${this.id}": insertando TC nativo (tipo: ${changeType})`
-        );
-        const containingParagraphText = containingParagraph.text;
-
-        applySuggestionObservability.logPreMutationScope(this.id, {
-          changeType: subtypeResolution.subtype,
-          changeTrackingMode: preMutationTrackingMode,
-          anchor: this.suggestion.anchor,
-          suggestedText: this.suggestion.suggestedText ?? "",
-          paragraphLength: containingParagraphText.length,
-          paragraphPreview: containingParagraphText.substring(0, 180),
-        });
-
-        // Word can wrap less than the range it was given (an anchor that ends in
-        // spaces). The change must stay inside the wrapper, which is what accept
-        // and reject act on, so the anchor is taken from inside it.
-        const operationalWrapper = operationalWrapperResult.wrapper;
-        const mutationRange = await this.operationalWrapperResolver.resolveAnchorInsideWrapper(
-          context,
-          operationalWrapper
-        );
-
-        if (!mutationRange) {
-          return {
-            success: false,
-            commandId: this.id,
-            error: "No se pudo re-localizar el anchor dentro del wrapper operacional",
-          };
-        }
-
-        const annotationRange = await this.applyNativeTrackChangeMutation(
-          context,
-          mutationRange,
-          operationalWrapper.getRange(),
-          subtypeResolution
-        );
-
-        if (!annotationRange) {
-          applySuggestionObservability.warnPostMutationIsolationFailure(this.id);
-          return {
-            success: false,
-            commandId: this.id,
-            error: "No se pudo aislar el texto insertado de la sugerencia",
-          };
-        }
-
-        const cc = annotationRange.insertContentControl();
-        cc.tag = this.identityBuilder.buildSuggestionTag(this.suggestion);
-        cc.title = this.identityBuilder.buildContentControlTitle(this.suggestion);
-        cc.appearance = "Hidden";
-        cc.cannotDelete = false;
-        await context.sync();
-
-        console.log(`✅ [ApplySuggestionCommand] "${this.id}": insertado exitosamente`);
-
-        if (subtypeResolution.subtype === "formatting") {
-          return {
-            success: true,
-            commandId: this.id,
-            mutationPatch: undefined,
-            pendingComment: this.buildPendingComment(),
-          };
-        }
-
-        const mutationPatch = this.mutationPatchBuilder.buildApplyMutationPatch(
-          containingParagraphText,
-          await this.readParagraphAfterMutation(context, containingParagraph)
-        );
-
-        return {
-          success: true,
-          commandId: this.id,
-          mutationPatch,
-          pendingComment: this.buildPendingComment(),
-        };
-      });
-    } catch (error) {
-      const message = this.mutationPatchBuilder.stringifyUnknownError(error);
-      console.warn(`⚠️ [ApplySuggestionCommand] "${this.id}": ${message}`);
-      return { success: false, commandId: this.id, error: message };
-    }
+    await this.annotate(context, annotationRange);
+    console.log(`✅ [ApplySuggestionCommand] "${this.id}": insertado exitosamente`);
+    return { success: true, commandId: this.id, pendingComment: this.buildPendingComment() };
   }
 
   /**
-   * Executes the comment-only path: locates the anchor within its context and
-   * inserts a Word comment at that range with NO tracked change markup.
-   *
-   * changeTrackingMode is NOT read or modified in this path.
-   *
-   * The anchor is located the same way as in the track-change path.
+   * Comment-only path: tags the range so the comment can be attached later,
+   * with no tracked change. A range inside another Stylistic control is refused.
    */
-  private async executeCommentOnly(): Promise<ApplySuggestionCommandResult> {
-    try {
-      return await Word.run(async (context) => {
-        const body = context.document.body;
-        const location = await this.anchorResolver.resolveAnchorRange(context, body);
-        if (!location.range) {
-          console.warn(
-            `🔍 [ApplySuggestionCommand] "${this.id}": anchor no encontrado (comment-only)`
-          );
-          return {
-            success: false,
-            commandId: this.id,
-            error: "Anchor no encontrado en el contexto",
-            locateFailure: location.failure,
-          };
-        }
-        let range = location.range;
-
-        const parentCC = range.parentContentControlOrNullObject;
-        parentCC.load("tag");
-        await context.sync();
-
-        const existingTag = parentCC.isNullObject ? "" : (parentCC.tag ?? "");
-        const isAlreadyCovered = existingTag.startsWith("stylistic:");
-
-        if (isAlreadyCovered) {
-          console.log(
-            `♻️ [ApplySuggestionCommand] "${this.id}": CC existente detectado (comment-only) — eliminando wrapper y reinsertando`
-          );
-          parentCC.delete(true);
-          await context.sync();
-
-          const relocation = await this.anchorResolver.resolveAnchorRange(context, body);
-          if (!relocation.range) {
-            console.warn(
-              `🔍 [ApplySuggestionCommand] "${this.id}": anchor no encontrado tras eliminar CC existente (comment-only)`
-            );
-            return {
-              success: false,
-              commandId: this.id,
-              error: "Anchor no encontrado en el contexto",
-              locateFailure: relocation.failure,
-            };
-          }
-          range = relocation.range;
-        }
-
-        console.log(`📄 [ApplySuggestionCommand] "${this.id}": insertando comment-only nativo`);
-
-        const cc = range.insertContentControl();
-        cc.tag = this.identityBuilder.buildSuggestionTag(this.suggestion);
-        cc.title = this.identityBuilder.buildContentControlTitle(this.suggestion);
-        cc.appearance = "Hidden";
-        cc.cannotDelete = false;
-        await context.sync();
-
-        console.log(
-          `✅ [ApplySuggestionCommand] "${this.id}": comment-only insertado exitosamente`
-        );
-
-        return {
-          success: true,
-          commandId: this.id,
-          pendingComment: this.buildPendingComment(),
-        };
-      });
-    } catch (error) {
-      const message = this.mutationPatchBuilder.stringifyUnknownError(error);
-      console.warn(`⚠️ [ApplySuggestionCommand] "${this.id}": ${message}`);
-      return { success: false, commandId: this.id, error: message };
+  private async applyCommentOnly(
+    context: Word.RequestContext,
+    range: Word.Range
+  ): Promise<ApplySuggestionCommandResult> {
+    const parentControl = range.parentContentControlOrNullObject;
+    parentControl.load("tag");
+    await context.sync();
+    if (!parentControl.isNullObject && (parentControl.tag ?? "").startsWith(STYLISTIC_TAG_PREFIX)) {
+      return this.fail(COVERED_BY_CONTENT_CONTROL_MESSAGE, "covered-by-existing-cc");
     }
+
+    await this.annotate(context, range);
+    console.log(`✅ [ApplySuggestionCommand] "${this.id}": comment-only insertado exitosamente`);
+    return { success: true, commandId: this.id, pendingComment: this.buildPendingComment() };
+  }
+
+  /** Wraps the range in the hidden control that carries the suggestion's identity. */
+  private async annotate(context: Word.RequestContext, range: Word.Range): Promise<void> {
+    const control = range.insertContentControl();
+    control.tag = this.identityBuilder.buildSuggestionTag(this.suggestion);
+    control.title = this.identityBuilder.buildContentControlTitle(this.suggestion);
+    control.appearance = "Hidden";
+    control.cannotDelete = false;
+    await context.sync();
+  }
+
+  /** Builds the failed result of this command. */
+  private fail(
+    error: string,
+    failureReason?: ApplySuggestionCommandResult["failureReason"]
+  ): ApplySuggestionCommandResult {
+    console.warn(`⚠️ [ApplySuggestionCommand] "${this.id}": ${error}`);
+    return {
+      success: false,
+      commandId: this.id,
+      error,
+      ...(failureReason ? { failureReason } : {}),
+    };
   }
 
   /** The comment the batch inserts later on the content control created here. */
@@ -333,28 +178,6 @@ export class ApplySuggestionCommand {
         this.suggestion.justification
       ),
     };
-  }
-
-  /**
-   * Reads the paragraph as Word exposes it after the mutation, so the batch can
-   * rebase pending contexts of the same sentence. The mutation is already
-   * committed: a failed read returns `undefined` and never fails the apply.
-   */
-  private async readParagraphAfterMutation(
-    context: Word.RequestContext,
-    paragraph: Word.Range
-  ): Promise<string | undefined> {
-    try {
-      paragraph.load("text");
-      await context.sync();
-      return paragraph.text;
-    } catch (error) {
-      const message = this.mutationPatchBuilder.stringifyUnknownError(error);
-      console.warn(
-        `⚠️ [ApplySuggestionCommand] "${this.id}": post-mutation paragraph read failed: ${message}`
-      );
-      return undefined;
-    }
   }
 
   /**

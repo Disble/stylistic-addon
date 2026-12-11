@@ -11,6 +11,7 @@
  * @module PipelineContext
  */
 
+import type { DocumentSnapshot } from "../addressing/DocumentSnapshot.types";
 import type { TextChunk } from "../chunking/TextChunk.types";
 import type { ApplySuggestionsResult } from "../DocumentApplication.types";
 import type { AnalysisProfileId } from "../Profile.types";
@@ -28,12 +29,10 @@ import type { PipelineEventEmitter } from "./PipelineEvents";
  * - `maxChunkSize` — character limit per chunk
  *
  * Mutable fields (populated progressively by handlers):
- * - `text`, `isSelection`, `documentUuid` — set by ReadTextHandler
+ * - `text`, `isSelection`, `documentUuid`, `snapshot` — set by ReadTextHandler
  * - `chunks` — set by ChunkTextHandler
  * - `backendUnavailable` — set by CheckConnectionHandler
  * - `rawSuggestions`, `chunkErrors`, analysis ids — set by AnalyzeChunksHandler
- * - `uniqueSuggestions` — set by DeduplicateHandler
- * - `pendingSuggestions` — set by GuardAppliedHandler
  * - `result` — set by ApplySuggestionsHandler
  * - `aborted`, `abortReason` — set by any handler to stop the chain
  */
@@ -63,6 +62,9 @@ export interface PipelineContext {
   isSelection?: boolean;
   documentUuid?: string;
 
+  /** The paragraphs `text` was derived from. */
+  snapshot?: DocumentSnapshot;
+
   // --- Set by CheckConnectionHandler ---
 
   /** True when the backend reported it cannot analyze right now. */
@@ -86,12 +88,6 @@ export interface PipelineContext {
 
   /** Analysis whose polling failed locally; the user can query it again. */
   retryableAnalysisId?: string;
-
-  // --- Set by DeduplicateHandler ---
-  uniqueSuggestions?: Suggestion[];
-
-  // --- Set by GuardAppliedHandler ---
-  pendingSuggestions?: Suggestion[];
 
   // --- Set by ApplySuggestionsHandler ---
   result?: ApplySuggestionsResult;

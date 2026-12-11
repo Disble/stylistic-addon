@@ -1,3 +1,4 @@
+import type { DocumentSnapshot } from "../../../addressing/DocumentSnapshot.types";
 import type { IAnalysisPort, IDocumentPort } from "../../../ports";
 import type { PipelineContext } from "../../PipelineContext";
 import { PipelineEventEmitter } from "../../PipelineEvents";
@@ -7,11 +8,14 @@ import { ReadTextHandler } from "../ReadTextHandler";
 // Helpers
 // ---------------------------------------------------------------------------
 
+const snapshot: DocumentSnapshot = {
+  paragraphs: [{ key: "p0", text: "Hello world", indented: false, pendingChanges: false }],
+};
+
 function makeContext(overrides: Partial<PipelineContext> = {}): PipelineContext {
   const documentPort: IDocumentPort = {
     getTextToAnalyze: vi.fn(),
     getDocumentUuid: vi.fn(),
-    getAppliedOriginalTexts: vi.fn(),
     applySuggestions: vi.fn(),
     insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
@@ -65,11 +69,41 @@ describe("ReadTextHandler", () => {
         text: "Hello world",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
 
       expect(ctx.text).toBe("Hello world");
+    });
+
+    it("keeps the snapshot the text was derived from in ctx.snapshot", async () => {
+      const ctx = makeContext();
+      vi.mocked(ctx.documentPort.getTextToAnalyze).mockResolvedValue({
+        text: "Hello world",
+        isSelection: false,
+        documentUuid: "doc-uuid-1",
+        snapshot,
+      });
+
+      await handler.handle(ctx, next);
+
+      expect(ctx.snapshot).toBe(snapshot);
+    });
+
+    it("leaves ctx.snapshot unset when the text is empty", async () => {
+      const ctx = makeContext();
+      vi.mocked(ctx.documentPort.getTextToAnalyze).mockResolvedValue({
+        text: "",
+        isSelection: false,
+        documentUuid: "doc-uuid-1",
+        snapshot: { paragraphs: [] },
+      });
+
+      await handler.handle(ctx, next);
+
+      expect(ctx.snapshot).toBeUndefined();
+      expect(ctx.aborted).toBe(true);
     });
 
     it("sets ctx.isSelection to false when reading full document", async () => {
@@ -78,6 +112,7 @@ describe("ReadTextHandler", () => {
         text: "Some document text",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -91,6 +126,7 @@ describe("ReadTextHandler", () => {
         text: "Content",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -104,6 +140,7 @@ describe("ReadTextHandler", () => {
         text: "Content",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -124,6 +161,7 @@ describe("ReadTextHandler", () => {
         text: "Selected text",
         isSelection: true,
         documentUuid: "doc-uuid-selection",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -139,6 +177,7 @@ describe("ReadTextHandler", () => {
         text: "Selected",
         isSelection: true,
         documentUuid: "doc-uuid-selection",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -162,6 +201,7 @@ describe("ReadTextHandler", () => {
         text: "Content",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -179,6 +219,7 @@ describe("ReadTextHandler", () => {
         text: "Content",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -197,6 +238,7 @@ describe("ReadTextHandler", () => {
         text: "",
         isSelection: false,
         documentUuid: "doc-uuid-empty",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -215,6 +257,7 @@ describe("ReadTextHandler", () => {
         text: "",
         isSelection: false,
         documentUuid: "doc-uuid-empty",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -234,6 +277,7 @@ describe("ReadTextHandler", () => {
         text: "",
         isSelection: false,
         documentUuid: "doc-uuid-empty",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -249,6 +293,7 @@ describe("ReadTextHandler", () => {
         text: "   \n\t  ",
         isSelection: false,
         documentUuid: "doc-uuid-empty",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -263,6 +308,7 @@ describe("ReadTextHandler", () => {
         text: "",
         isSelection: false,
         documentUuid: "doc-uuid-empty",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -283,6 +329,7 @@ describe("ReadTextHandler", () => {
         text: "a",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -306,6 +353,7 @@ describe("ReadTextHandler", () => {
         text: "Content",
         isSelection: false,
         documentUuid: "doc-uuid-1",
+        snapshot,
       });
 
       await handler.handle(ctx, next);
@@ -320,6 +368,7 @@ describe("ReadTextHandler", () => {
         text: largeText,
         isSelection: false,
         documentUuid: "doc-uuid-large",
+        snapshot,
       });
 
       await handler.handle(ctx, next);

@@ -1,106 +1,16 @@
+import { vi } from "vitest";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
+import { ApplySuggestionIdentityBuilder } from "../apply-suggestion/ApplySuggestionIdentityBuilder";
 import type {
-  ApplyCommandTestContext,
+  ApplyEnvironment,
+  ApplyEnvironmentOptions,
+  MockControl,
+  MockParentControl,
   MockRange,
-  ParentCC,
-  RangeCollection,
+  MockWrapper,
 } from "./ApplySuggestionCommandTestHelper.types";
 
-function createRangeCollection(items: MockRange[]): RangeCollection {
-  return { items, load: vi.fn() };
-}
-
-function createClientResult<T>(value: T) {
-  return { value };
-}
-
-/** Creates a deterministic Word search mock that returns one range batch per call. */
-export function createSearchMock(sequence: MockRange[][]): ReturnType<typeof vi.fn> {
-  let index = 0;
-  return vi.fn(() => createRangeCollection(sequence[index++] ?? []));
-}
-
-/** Creates a fake Word range with configurable reviewed text and search behavior. */
-export function createRange(options: {
-  text: string;
-  searchSequence?: MockRange[][];
-  insertTextImpl?: (text: string, insertLocation: string) => unknown;
-  parentCC?: Partial<ParentCC>;
-  paragraphText?: string;
-  reviewedCurrentText?: string;
-  reviewedOriginalText?: string;
-}): MockRange {
-  const parentCC: ParentCC = {
-    tag: "",
-    isNullObject: true,
-    load: vi.fn(),
-    delete: vi.fn(),
-    ...options.parentCC,
-  };
-
-  const defaultCC = { tag: "", appearance: "", cannotDelete: true };
-  const defaultInsertedParagraphRange = {
-    text: options.paragraphText ?? options.text,
-    load: vi.fn(),
-    search: createSearchMock([[]]),
-  };
-  const defaultInsertedRange = {
-    text: "texto sugerido",
-    load: vi.fn(),
-    search: createSearchMock([[]]),
-    getReviewedText: vi.fn((version: "Current" | "Original") =>
-      createClientResult(version === "Original" ? "" : "texto sugerido")
-    ),
-    paragraphs: {
-      getFirst: vi.fn(() => ({
-        getRange: vi.fn(() => defaultInsertedParagraphRange),
-      })),
-    },
-    insertContentControl: vi.fn(() => defaultCC),
-    insertComment: vi.fn(),
-  };
-
-  const paragraphRange = {
-    text: options.paragraphText ?? options.text,
-    load: vi.fn(),
-    search: createSearchMock(options.searchSequence ?? [[]]),
-  };
-
-  const paragraph = {
-    getRange: vi.fn(() => paragraphRange),
-  };
-
-  return {
-    text: options.text,
-    font: { italic: false, bold: false },
-    load: vi.fn(),
-    search: createSearchMock(options.searchSequence ?? [[]]),
-    insertText: vi.fn(
-      options.insertTextImpl ??
-        ((text: string) => {
-          defaultInsertedRange.text = text;
-          defaultInsertedParagraphRange.text = options.paragraphText ?? options.text;
-          defaultInsertedRange.getReviewedText = vi.fn((version: "Current" | "Original") =>
-            createClientResult(version === "Original" ? "" : text)
-          );
-          return defaultInsertedRange;
-        })
-    ),
-    getReviewedText: vi.fn((version: "Current" | "Original") =>
-      createClientResult(
-        version === "Original"
-          ? (options.reviewedOriginalText ?? "")
-          : (options.reviewedCurrentText ?? options.text)
-      )
-    ),
-    insertComment: vi.fn(),
-    insertContentControl: vi.fn(() => defaultCC),
-    parentContentControlOrNullObject: parentCC,
-    paragraphs: {
-      getFirst: vi.fn(() => paragraph),
-    },
-  };
-}
+const identityBuilder = new ApplySuggestionIdentityBuilder();
 
 /** Builds a default suggestion fixture for apply-suggestion command tests. */
 export function makeSuggestion(overrides: Partial<Suggestion> = {}): Suggestion {
@@ -118,144 +28,113 @@ export function makeSuggestion(overrides: Partial<Suggestion> = {}): Suggestion 
   };
 }
 
-/** Installs a fake Word context tailored for apply-suggestion command scenarios. */
-export function installWordContext(
-  options: {
-    documentText?: string;
-    contextText?: string;
-    anchorText?: string;
-    contextSearchSequence?: MockRange[][];
-    anchorSearchSequence?: MockRange[][];
-    initialTrackingMode?: string;
-    insertError?: Error;
-    insertedRange?: {
-      text?: string;
-      reviewedCurrentText?: string;
-      reviewedOriginalText?: string;
-      searchSequence?: MockRange[][];
-      paragraphText?: string;
-    };
-    contextRangeParentCC?: Partial<ParentCC>;
-    anchorRangeParentCC?: Partial<ParentCC>;
-    onSync?: (count: number) => void | Promise<void>;
-    useOperationalWrapper?: boolean;
-  } = {}
-): ApplyCommandTestContext {
-  const anchorText = options.anchorText ?? "texto original";
-  const contextText = options.contextText ?? `Contexto con ${anchorText}.`;
-  const documentText = options.documentText ?? contextText;
+/** The title Word stores on the operational wrapper the command creates for a suggestion. */
+export function operationalWrapperTitle(suggestion: Suggestion): string {
+  return identityBuilder.serializeReplaceIdentity(identityBuilder.buildReplaceIdentity(suggestion));
+}
 
-  const cc = { tag: "", title: "", appearance: "", cannotDelete: true };
-  const operationalWrapperRange = createRange({
-    text: contextText,
-    paragraphText: contextText,
-  });
-  const operationalWrapper = {
-    tag: "",
-    title: "",
-    appearance: "",
-    cannotDelete: true,
-    getRange: vi.fn(() => operationalWrapperRange),
-  };
-  let insertedCurrentText = options.insertedRange?.reviewedCurrentText;
-  const insertedRange = createRange({
-    text: options.insertedRange?.text ?? options.documentText ?? contextText,
-    reviewedCurrentText: insertedCurrentText ?? "texto sugerido",
-    reviewedOriginalText: options.insertedRange?.reviewedOriginalText ?? "",
-    searchSequence: options.insertedRange?.searchSequence ?? [[]],
-    paragraphText:
-      options.insertedRange?.paragraphText ??
-      options.insertedRange?.text ??
-      options.documentText ??
-      contextText,
-  });
-  insertedRange.insertContentControl = vi.fn(() => cc);
-  insertedRange.insertComment = vi.fn();
+/** The tag of the operational wrapper the command creates for a suggestion. */
+export function operationalWrapperTag(suggestion: Suggestion): string {
+  return identityBuilder.buildOperationalWrapperTag(suggestion);
+}
 
-  const anchorRange = createRange({
-    text: anchorText,
-    parentCC: options.anchorRangeParentCC,
-    paragraphText: contextText,
-    insertTextImpl: (text: string) => {
-      if (options.insertError) {
-        throw options.insertError;
-      }
-      if (!insertedCurrentText) {
-        insertedRange.text = text;
-        insertedRange.getReviewedText = vi.fn((version: "Current" | "Original") =>
-          createClientResult(version === "Original" ? "" : text)
-        );
-      }
-      return insertedRange;
-    },
-  });
+function createControl(): MockControl {
+  return { tag: "", title: "", appearance: "", cannotDelete: true };
+}
 
-  const anchorSearchSequence = options.anchorSearchSequence ?? [[anchorRange]];
-  operationalWrapperRange.search = createSearchMock([
-    [anchorRange],
-    ...(options.insertedRange?.searchSequence ?? [[insertedRange]]),
-  ]);
-  const bodyRange = createRange({
-    text: contextText,
-    searchSequence: anchorSearchSequence,
-    parentCC: options.contextRangeParentCC,
-  });
-
-  const body = {
-    ...createRange({
-      text: documentText,
-      searchSequence: options.contextSearchSequence ?? [[bodyRange]],
-    }),
-    search: createSearchMock(options.contextSearchSequence ?? [[bodyRange]]),
-    text: documentText,
-  };
-
-  let syncCount = 0;
-  const context = {
-    document: {
-      body,
+function createRange(text: string, parent?: MockParentControl): MockRange {
+  return {
+    text,
+    font: { italic: false, bold: false },
+    load: vi.fn(),
+    insertText: vi.fn(),
+    insertContentControl: vi.fn(),
+    getReviewedText: vi.fn(),
+    parentContentControlOrNullObject: parent ?? {
+      isNullObject: true,
+      tag: "",
       load: vi.fn(),
-      changeTrackingMode: options.initialTrackingMode ?? "off",
+      delete: vi.fn(),
     },
-    sync: vi.fn(async () => {
-      syncCount += 1;
-      await options.onSync?.(syncCount);
-    }),
+  };
+}
+
+/**
+ * Builds a fake Word document around one target range: the control above it
+ * (if any), the wrapper Word creates, the range `insertText` returns and the
+ * control the annotation is written on. Every call the command makes lands on
+ * one of these handles. It stubs the `Word` enums the command reads, so a test
+ * must call `vi.unstubAllGlobals()` afterwards.
+ */
+export function createApplyEnvironment(options: ApplyEnvironmentOptions = {}): ApplyEnvironment {
+  const suggestion = options.suggestion ?? makeSuggestion();
+  const targetText = options.targetText ?? suggestion.anchor;
+  const annotation = createControl();
+
+  const wrapperRange = createRange(targetText);
+  wrapperRange.insertContentControl.mockReturnValue(annotation);
+
+  const createdWrapper: MockWrapper = {
+    ...createControl(),
+    text: options.wrapperText ?? targetText,
+    load: vi.fn(),
+    delete: vi.fn(),
+    getRange: vi.fn(() => wrapperRange),
   };
 
-  const wordGlobal = globalThis as unknown as {
-    Word?: {
-      ChangeTrackingMode: Record<string, string>;
-      InsertLocation: Record<string, string>;
-      run: ReturnType<typeof vi.fn>;
-    };
+  const parent: MockParentControl | undefined = options.parent && {
+    isNullObject: false,
+    tag: options.parent.tag,
+    title: options.parent.title ?? "",
+    text: options.parent.text ?? options.wrapperText ?? targetText,
+    load: vi.fn(),
+    delete: vi.fn(),
+    getRange: vi.fn(() => wrapperRange),
   };
-  wordGlobal.Word = {
-    ChangeTrackingMode: {
-      off: "off",
-      trackAll: "trackAll",
-      trackMine: "trackMine",
+  const range = createRange(targetText, parent);
+  // The first control the command inserts on the target is the wrapper, except
+  // for a comment-only suggestion, which has no wrapper and annotates the target.
+  if (suggestion.type === "comment-only") {
+    range.insertContentControl.mockReturnValue(annotation);
+  } else {
+    range.insertContentControl.mockReturnValueOnce(createdWrapper).mockReturnValue(annotation);
+  }
+
+  const reading = options.insertedReading ?? {
+    current: suggestion.suggestedText ?? "",
+    original: "",
+  };
+  const inserted = createRange(reading.current);
+  inserted.insertContentControl.mockReturnValue(annotation);
+  inserted.getReviewedText.mockImplementation((version: "Current" | "Original") => ({
+    value: version === "Current" ? reading.current : reading.original,
+  }));
+  range.insertText.mockImplementation(() => {
+    if (options.insertError) {
+      throw options.insertError;
+    }
+    return inserted;
+  });
+
+  vi.stubGlobal("Word", { InsertLocation: { replace: "Replace" } });
+  const sync = vi.fn(async () => undefined);
+  return {
+    context: { sync } as unknown as Word.RequestContext,
+    sync,
+    target: {
+      suggestion,
+      address: { paragraphKey: "p1", offset: 0, length: targetText.length },
+      targetText,
     },
-    InsertLocation: {
-      replace: "Replace",
-    },
-    run: vi.fn(async (callback: (ctx: typeof context) => unknown) => callback(context)),
+    range,
+    inserted,
+    wrapperRange,
+    createdWrapper,
+    annotation,
   };
+}
 
-  anchorRange.insertContentControl = vi.fn(() =>
-    options.useOperationalWrapper === false ? cc : operationalWrapper
-  );
-  bodyRange.insertContentControl = vi.fn(() => operationalWrapper);
-
-  const testContext: ApplyCommandTestContext = {
-    context,
-    bodyRange,
-    anchorRange,
-    insertedRange,
-    cc,
-    operationalWrapper,
-    operationalWrapperRange,
-  };
-
-  return testContext;
+/** The range of an environment as the type `applyAt` takes. */
+export function rangeOf(env: ApplyEnvironment): Word.Range {
+  return env.range as unknown as Word.Range;
 }

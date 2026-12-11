@@ -1,3 +1,3 @@
-/** Explicit Office.js load fields required for structured paragraph text extraction. */
+/** Explicit Office.js load fields required to take the paragraph snapshot. */
 export const PARAGRAPH_LOAD_FIELDS =
-  "items/text,items/styleBuiltIn,items/firstLineIndent,items/leftIndent";
+  "items/uniqueLocalId,items/text,items/styleBuiltIn,items/firstLineIndent,items/leftIndent";

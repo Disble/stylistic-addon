@@ -1,77 +1,83 @@
-/* global vi */
-
+import type { Mock } from "vitest";
+import type { AddressedSuggestion } from "../../../domain/addressing/DocumentSnapshot.types";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 
-/** Mocked parent content-control shape used by ApplySuggestionCommand tests. */
-export type ParentCC = {
+/** A content control Word hands back: the properties the command sets on it. */
+export type MockControl = {
   tag: string;
-  isNullObject: boolean;
-  load: ReturnType<typeof vi.fn>;
-  delete: ReturnType<typeof vi.fn>;
-  title?: string;
-  getRange?: ReturnType<typeof vi.fn>;
+  title: string;
+  appearance: string;
+  cannotDelete: boolean;
 };
 
-/** Mocked Word range shape used by ApplySuggestionCommand tests. */
+/** A range of the fake document, with the calls the command makes on it. */
 export type MockRange = {
   text: string;
   font: { italic: boolean; bold: boolean };
-  load: ReturnType<typeof vi.fn>;
-  search: ReturnType<typeof vi.fn>;
-  insertText: ReturnType<typeof vi.fn>;
-  getReviewedText: ReturnType<typeof vi.fn>;
-  insertComment: ReturnType<typeof vi.fn>;
-  insertContentControl: ReturnType<typeof vi.fn>;
-  parentContentControlOrNullObject: ParentCC;
-  paragraphs: {
-    getFirst: ReturnType<typeof vi.fn>;
-  };
+  load: Mock;
+  insertText: Mock;
+  insertContentControl: Mock;
+  getReviewedText: Mock;
+  parentContentControlOrNullObject: MockParentControl;
 };
 
-/** Mocked Word range collection returned from search helpers. */
-export type RangeCollection = {
-  items: MockRange[];
-  load: ReturnType<typeof vi.fn>;
+/** The control around the target before the command runs: none, or an existing one. */
+export type MockParentControl = {
+  isNullObject: boolean;
+  tag: string | null;
+  title?: string;
+  text?: string;
+  load: Mock;
+  delete: Mock;
+  getRange?: Mock;
 };
 
-/** Installed fake Word context and key ranges for ApplySuggestionCommand tests. */
-export type ApplyCommandTestContext = {
-  context: {
-    document: {
-      body: MockRange & { search: ReturnType<typeof vi.fn>; text: string };
-      load: ReturnType<typeof vi.fn>;
-      changeTrackingMode: string;
-    };
-    sync: ReturnType<typeof vi.fn>;
-  };
-  bodyRange: MockRange;
-  anchorRange: MockRange;
-  insertedRange: {
-    text: string;
-    font: { italic: boolean; bold: boolean };
-    getReviewedText: ReturnType<typeof vi.fn>;
-    paragraphs: {
-      getFirst: ReturnType<typeof vi.fn>;
-    };
-    search: ReturnType<typeof vi.fn>;
-    insertContentControl: ReturnType<typeof vi.fn>;
-    insertComment: ReturnType<typeof vi.fn>;
-  };
-  cc: {
-    tag: string;
-    title: string;
-    appearance: string;
-    cannotDelete: boolean;
-  };
-  operationalWrapper: {
-    tag: string;
-    title: string;
-    appearance: string;
-    cannotDelete: boolean;
-    getRange: ReturnType<typeof vi.fn>;
-  };
-  operationalWrapperRange: MockRange;
+/** The operational wrapper the command creates around the target. */
+export type MockWrapper = MockControl & {
+  text: string;
+  load: Mock;
+  delete: Mock;
+  getRange: Mock;
 };
 
-/** Partial suggestion fixture override accepted by test helpers. */
-export type ApplySuggestionFixtureOverride = Partial<Suggestion>;
+/** The fake document and handles to everything the command may touch. */
+export type ApplyEnvironment = {
+  context: Word.RequestContext;
+  sync: Mock;
+  target: AddressedSuggestion;
+
+  /** The range `applyAt` is given: exactly the target. */
+  range: MockRange;
+
+  /** The range `insertText` returns: the inserted side of a replace. */
+  inserted: MockRange;
+
+  /** The range of the wrapper, where a delete-only is annotated. */
+  wrapperRange: MockRange;
+
+  /** The wrapper Word creates when the target has no operational wrapper. */
+  createdWrapper: MockWrapper;
+
+  /** The control the annotation is written on. */
+  annotation: MockControl;
+};
+
+/** What a test may vary about the document around the target. */
+export type ApplyEnvironmentOptions = {
+  suggestion?: Suggestion;
+
+  /** The text of the target range; defaults to the suggestion's anchor. */
+  targetText?: string;
+
+  /** An existing control around the target. */
+  parent?: { tag: string | null; title?: string; text?: string };
+
+  /** What the wrapper Word creates holds; defaults to the target text. */
+  wrapperText?: string;
+
+  /** How the range `insertText` returns reads in the current and original reading. */
+  insertedReading?: { current: string; original: string };
+
+  /** Fails `insertText` with this error. */
+  insertError?: Error;
+};

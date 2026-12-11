@@ -12,7 +12,6 @@ const REPORT = {
   reason: "not-found" as const,
   stage: "context" as const,
   message: "Anchor no encontrado en el contexto",
-  observedText: "El reloj y los audífonos fueron un regalo.",
 };
 
 describe("HubApplyFailureDiagnosticsAdapter", () => {
@@ -61,43 +60,31 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
     });
   });
 
-  it("sends the rebased context, the unavailable-text reason and the earlier applied ids", async () => {
+  it("sends the earlier applied ids", async () => {
     fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-    const { observedText: _observedText, ...withoutObservedText } = REPORT;
 
     await makeAdapter().reportApplyFailure({
-      ...withoutObservedText,
-      rebasedContext: "El reloj y audífonos fueronfue un regalo.",
-      observedTextUnavailable: "anchor-not-found",
+      ...REPORT,
       appliedBefore: ["1111111111111111", "2222222222222222"],
     });
 
     expect(sentBody()).toEqual({
-      ...withoutObservedText,
-      rebasedContext: "El reloj y audífonos fueronfue un regalo.",
-      observedTextUnavailable: "anchor-not-found",
+      ...REPORT,
       appliedBefore: ["1111111111111111", "2222222222222222"],
       addinVersion: "1.2.0",
       host: { platform: "PC", version: "16.0.19127" },
     });
   });
 
-  it("keeps the rebased context within the limit and the most recent 200 applied ids", async () => {
+  it("keeps the most recent 200 applied ids", async () => {
     fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
     const ids = Array.from({ length: 250 }, (_unused, index) =>
       index.toString(16).padStart(16, "0")
     );
 
-    await makeAdapter().reportApplyFailure({
-      ...REPORT,
-      rebasedContext: "r".repeat(5000),
-      appliedBefore: ids,
-    });
+    await makeAdapter().reportApplyFailure({ ...REPORT, appliedBefore: ids });
 
-    expect(sentBody()).toMatchObject({
-      rebasedContext: "r".repeat(4000),
-      appliedBefore: ids.slice(50),
-    });
+    expect(sentBody()).toMatchObject({ appliedBefore: ids.slice(50) });
   });
 
   it("omits an empty list of earlier applied ids", async () => {
@@ -106,15 +93,6 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
     await makeAdapter().reportApplyFailure({ ...REPORT, appliedBefore: [] });
 
     expect(sentBody()).not.toHaveProperty("appliedBefore");
-  });
-
-  it("omits observedText when the add-in observed nothing", async () => {
-    fetchImpl.mockResolvedValueOnce(new Response(null, { status: 202 }));
-    const { observedText: _observedText, ...withoutObservedText } = REPORT;
-
-    await makeAdapter().reportApplyFailure(withoutObservedText);
-
-    expect(sentBody()).not.toHaveProperty("observedText");
   });
 
   it("truncates every field to the hub's limits and fills blank ones", async () => {
@@ -127,12 +105,10 @@ describe("HubApplyFailureDiagnosticsAdapter", () => {
     await adapter.reportApplyFailure({
       ...REPORT,
       message: "m".repeat(600),
-      observedText: "o".repeat(5000),
     });
 
     expect(sentBody()).toMatchObject({
       message: "m".repeat(500),
-      observedText: "o".repeat(4000),
       addinVersion: "v".repeat(64),
       host: { platform: "p".repeat(64), version: "unknown" },
     });

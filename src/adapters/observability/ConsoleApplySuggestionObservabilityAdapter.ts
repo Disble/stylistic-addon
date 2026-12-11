@@ -1,32 +1,9 @@
 /* global console */
 
-import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
-import type {
-  ApplySuggestionPreMutationScopeDiagnostics,
-  ApplySuggestionRangeCandidateDiagnostics,
-} from "./ConsoleApplySuggestionObservabilityAdapter.types";
+import type { ApplySuggestionRangeCandidateDiagnostics } from "./ConsoleApplySuggestionObservabilityAdapter.types";
 
 /** Best-effort console diagnostics for apply-suggestion Word mutations. */
 export class ConsoleApplySuggestionObservabilityAdapter {
-  /** Emits the prepared application order for a batch. */
-  logPreparedApplicationOrder(suggestions: Array<Pick<Suggestion, "id" | "type">>): void {
-    console.log(
-      "📝 [BatchApplyOrchestrator] Orden de aplicación preparado",
-      suggestions.map((suggestion) => ({
-        id: suggestion.id,
-        type: suggestion.type,
-      }))
-    );
-  }
-
-  /** Emits the pre-mutation Word scope for one suggestion. */
-  logPreMutationScope(
-    commandId: string,
-    diagnostics: ApplySuggestionPreMutationScopeDiagnostics
-  ): void {
-    console.log(`🔎 [ApplySuggestionCommand] "${commandId}": pre-mutation scope`, diagnostics);
-  }
-
   /** Emits that Word `insertText` was issued and resolver diagnostics follow. */
   logInsertTextIssued(commandId: string): void {
     console.log(

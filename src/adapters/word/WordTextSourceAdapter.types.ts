@@ -1,6 +1,5 @@
-/** Paragraph snapshot required to reconstruct structured document text. */
-export type ParagraphSnapshot = {
-  text?: string;
+/** The paragraph formatting that decides whether its indentation is marked. */
+export type IndentedParagraph = {
   styleBuiltIn?: string;
   firstLineIndent?: number;
   leftIndent?: number;

@@ -1,10 +1,16 @@
-import type { CommandResult } from "../../../domain/DocumentApplication.types";
+import type { AddressedSuggestion } from "../../../domain/addressing/DocumentSnapshot.types";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
-import type { WordRunCallback } from "./WordAdapterTestHelper.types";
+import type { ApplySuggestionCommandResult } from "../ApplySuggestionCommand.types";
+import type {
+  FakeDocumentOptions,
+  FakeDocumentParagraph,
+  WordRunCallback,
+} from "./WordAdapterTestHelper.types";
 
 const hoistedCommandMocks = vi.hoisted(() => ({
-  constructor: vi.fn<(suggestion: Suggestion) => void>(),
-  execute: vi.fn<(suggestion: Suggestion) => Promise<CommandResult>>(),
+  constructor: vi.fn<(target: AddressedSuggestion) => void>(),
+  applyAt:
+    vi.fn<(target: AddressedSuggestion, range: unknown) => Promise<ApplySuggestionCommandResult>>(),
 }));
 
 const hoistedCleanupMocks = vi.hoisted(() => ({
@@ -28,15 +34,15 @@ export function getCleanupMocks() {
 
 vi.mock("../ApplySuggestionCommand", () => ({
   ApplySuggestionCommand: class {
-    private readonly suggestion: Suggestion;
+    private readonly target: AddressedSuggestion;
 
-    constructor(suggestion: Suggestion) {
-      this.suggestion = suggestion;
-      hoistedCommandMocks.constructor(suggestion);
+    constructor(target: AddressedSuggestion) {
+      this.target = target;
+      hoistedCommandMocks.constructor(target);
     }
 
-    execute() {
-      return hoistedCommandMocks.execute(this.suggestion);
+    applyAt(_context: unknown, range: unknown) {
+      return hoistedCommandMocks.applyAt(this.target, range);
     }
   },
 }));
@@ -172,21 +178,56 @@ export function installOfficeDocumentSettings(
 }
 
 /**
- * Builds a paragraph snapshot compatible with `getTextToAnalyze()` tests.
+ * Builds the fake Word context the text source reads: the selection, the body
+ * and, for paragraphs that have a reviewed reading, the tracked changes that
+ * say which paragraphs have pending changes. Every handle the adapter calls is
+ * a spy, so a test can tell which scope it loaded and read.
  */
-export function makeParagraph(
-  text: string,
-  overrides: Partial<{
-    styleBuiltIn: string;
-    firstLineIndent: number;
-    leftIndent: number;
-  }> = {}
-) {
+export function createFakeDocument(options: FakeDocumentOptions) {
+  const selection = {
+    load: vi.fn(),
+    text: options.selection?.text ?? "",
+    paragraphs: createParagraphCollection(options.selection?.paragraphs ?? []),
+  };
+  const body = { paragraphs: createParagraphCollection(options.body) };
+  const context = {
+    document: { getSelection: vi.fn(() => selection), body },
+    sync: vi.fn().mockResolvedValue(undefined),
+  };
+  return { context, selection, body };
+}
+
+function createParagraphCollection(paragraphs: FakeDocumentParagraph[]) {
+  const changes = {
+    load: vi.fn(),
+    items: paragraphs
+      .filter((paragraph) => paragraph.reviewedReading !== undefined)
+      .map((paragraph) => ({
+        getRange: () => ({
+          paragraphs: { load: vi.fn(), items: [{ uniqueLocalId: paragraph.key }] },
+        }),
+      })),
+  };
+  const expanded = { getTrackedChanges: vi.fn(() => changes) };
+  const items = paragraphs.map((paragraph) => {
+    const whole = { expandTo: vi.fn(() => expanded) };
+    return {
+      uniqueLocalId: paragraph.key,
+      text: paragraph.text,
+      styleBuiltIn: paragraph.styleBuiltIn ?? "Normal",
+      firstLineIndent: paragraph.firstLineIndent ?? 0,
+      leftIndent: paragraph.leftIndent ?? 0,
+      getReviewedText: vi.fn(() => ({ value: paragraph.reviewedReading })),
+      getRange: vi.fn(() => whole),
+      whole,
+    };
+  });
+
   return {
-    text,
-    styleBuiltIn: "Normal",
-    firstLineIndent: 0,
-    leftIndent: 0,
-    ...overrides,
+    items,
+    load: vi.fn(),
+    getFirst: vi.fn(() => items[0]),
+    getLast: vi.fn(() => items[items.length - 1]),
+    expanded,
   };
 }

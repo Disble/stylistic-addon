@@ -1,11 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplySuggestionCommand } from "../ApplySuggestionCommand";
-import { WordTextLocatorAdapter } from "../WordTextLocatorAdapter";
-import { installWordContext, makeSuggestion } from "./ApplySuggestionCommandTestHelper";
+import {
+  createApplyEnvironment,
+  makeSuggestion,
+  rangeOf,
+} from "./ApplySuggestionCommandTestHelper";
+import type { ApplyEnvironment } from "./ApplySuggestionCommandTestHelper.types";
 
-const textLocator = new WordTextLocatorAdapter();
+/** Gives the environment a document that records every read and write of its tracking mode. */
+function watchTrackingMode(env: ApplyEnvironment, initialMode: string) {
+  const assignments: string[] = [];
+  let mode = initialMode;
+  const document = {
+    load: vi.fn(),
+    get changeTrackingMode() {
+      return mode;
+    },
+    set changeTrackingMode(next: string) {
+      assignments.push(next);
+      mode = next;
+    },
+  };
+  Object.assign(env.context, { document });
+  return { document, assignments };
+}
 
-describe("ApplySuggestionCommand tracking-mode guards", () => {
+describe("ApplySuggestionCommand.applyAt tracking-mode guards", () => {
   beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -16,74 +36,20 @@ describe("ApplySuggestionCommand tracking-mode guards", () => {
     vi.unstubAllGlobals();
   });
 
-  it("rejects insert-only suggestions without touching Word", async () => {
-    const env = installWordContext();
+  it.each([
+    ["replace", makeSuggestion()],
+    ["delete-only", makeSuggestion({ suggestedText: "" })],
+    ["formatting", makeSuggestion({ suggestedText: "*texto original*" })],
+    ["comment-only", makeSuggestion({ type: "comment-only", suggestedText: undefined })],
+  ])("never loads or changes Track Changes for a %s suggestion", async (_name, suggestion) => {
+    const env = createApplyEnvironment({ suggestion });
+    const { document, assignments } = watchTrackingMode(env, "trackMine");
 
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({ anchor: "", context: "", suggestedText: "texto sugerido" }),
-      textLocator
-    ).execute();
-
-    expect(result).toEqual({
-      success: false,
-      commandId: "s1",
-      error: "Insert-only suggestions require anchor text",
-    });
-    expect(env.context.document.body.search).not.toHaveBeenCalled();
-  });
-
-  it("returns insertion errors without forcing Track Changes off during wrapper creation", async () => {
-    const env = installWordContext({
-      initialTrackingMode: "trackAll",
-      insertError: new Error("insert failed"),
-    });
-    const trackingAssignments: string[] = [];
-    let trackingMode = env.context.document.changeTrackingMode;
-    Object.defineProperty(env.context.document, "changeTrackingMode", {
-      configurable: true,
-      get: () => trackingMode,
-      set: (nextMode: string) => {
-        trackingAssignments.push(nextMode);
-        trackingMode = nextMode;
-      },
-    });
-
-    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
-
-    expect(result).toEqual({
-      success: false,
-      commandId: "s1",
-      error: "insert failed",
-    });
-    expect(env.context.document.changeTrackingMode).toBe("trackAll");
-    expect(trackingAssignments).toEqual([]);
-    expect(env.context.document.load).toHaveBeenCalledWith("changeTrackingMode");
-  });
-
-  it("does not load or read changeTrackingMode for non-replace track-change suggestions", async () => {
-    const env = installWordContext({ initialTrackingMode: "trackMine" });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({ suggestedText: "" }),
-      textLocator
-    ).execute();
+    const result = await new ApplySuggestionCommand(env.target).applyAt(env.context, rangeOf(env));
 
     expect(result).toMatchObject({ success: true, commandId: "s1" });
-    expect(env.context.document.load).not.toHaveBeenCalledWith("changeTrackingMode");
-    expect(env.context.document.changeTrackingMode).toBe("trackMine");
-    expect(env.anchorRange.insertContentControl).toHaveBeenCalledOnce();
-  });
-
-  it("does not load or mutate changeTrackingMode for comment-only suggestions", async () => {
-    const env = installWordContext({ initialTrackingMode: "trackMine" });
-
-    const result = await new ApplySuggestionCommand(
-      makeSuggestion({ type: "comment-only", suggestedText: undefined }),
-      textLocator
-    ).execute();
-
-    expect(result).toMatchObject({ success: true, commandId: "s1" });
-    expect(env.context.document.load).not.toHaveBeenCalledWith("changeTrackingMode");
-    expect(env.context.document.changeTrackingMode).toBe("trackMine");
+    expect(document.load).not.toHaveBeenCalled();
+    expect(assignments).toEqual([]);
+    expect(document.changeTrackingMode).toBe("trackMine");
   });
 });

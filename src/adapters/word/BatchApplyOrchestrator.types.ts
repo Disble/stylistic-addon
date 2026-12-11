@@ -7,20 +7,10 @@ import type {
 export type BatchApplyDependencies = {
   /** Enables Track Changes lazily; returns `true` when newly activated. */
   ensureTrackChangesActive: () => Promise<boolean>;
+
   /** Returns the current document-derived review state. */
   getDocumentReviewState: () => Promise<DocumentReviewState>;
+
   /** Derives the explicit UI state from a review snapshot. */
   deriveDocumentState: (state: DocumentReviewState) => DocumentReviewUiState;
-  /** Reads the document body text, used to apply suggestions last context first. */
-  readDocumentText?: () => Promise<string>;
-};
-
-/** Where one applied change sits in a paragraph, before and after it. */
-export type ChangeSite = {
-  /** Start offset of the changed anchor, the same before and after. */
-  start: number;
-  /** End offset of the anchor in the paragraph before the change. */
-  endBefore: number;
-  /** End offset of the text that took its place in the paragraph after. */
-  endAfter: number;
 };
