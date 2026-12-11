@@ -73,12 +73,12 @@ What S4 calls "tiritas". Each is kept, replaced or deleted by evidence, not by o
 | 6 | Context ordering | `BatchApplyOrchestrator.helpers.ts:28-46` | needed while targets are searched in mutated text; gone when they are not |
 | 7 | Position hints. **Deleted (L5)** | `BatchApplyOrchestrator.ts`, `WordAdapter.ts:108-155`, `Suggestion.types.ts:14-32` | proven dead statically (F7): deletable with no behavior change |
 | 8 | Context rebase and post-mutation re-read | `BatchApplyOrchestrator.helpers.ts:79-190`, `ApplySuggestionCommand.ts:353-368` | how many locates the rebased context rescues |
-| 9 | In-wrapper anchor re-search | `ApplySuggestionOperationalWrapperResolver.ts:123-133` | how often the wrapper is reused instead of created (the only case that needs it) |
+| 9 | In-wrapper anchor re-search. **Kept: it has one use no other code covers (M7)** | `ApplySuggestionOperationalWrapperResolver.ts:123-133` | how often the wrapper is reused instead of created (the only case that needs it) |
 | 10 | Replace-range resolver, three candidates. **Reduced to the one that ran (L10)** | `ApplySuggestionReplaceRangeResolver.ts` | which candidate is selected, per run |
 | 11 | Wrapper reuse, `chunkN-M` tags (**tags deleted, L17**: no current writer, none in the 2,653 tags of 27 old copies), comment-only delete-and-relocate | F16 | whether any fires on current documents |
-| 12 | Guard by anchor text | `GuardAppliedHandler.ts:38` | drops per analysis, and how many were true duplicates |
-| 13 | Deduplication by `context:anchor` | `DeduplicateHandler.ts:62-77` | duplicates per analysis, and how many were distinct targets |
-| 14 | Failure reason from message text (**the three strings nobody produces deleted, L17**; the `content control` match stays until results are typed) | `BatchApplyOrchestrator.helpers.ts:51-70` | replaced by typed results; no measurement needed |
+| 12 | Guard by anchor text. **Measured (M7): it serves and it can drop valid suggestions; its rule is Q5** | `GuardAppliedHandler.ts:38` | drops per analysis, and how many were true duplicates |
+| 13 | Deduplication by `context:anchor`. **Measured (M7): never fired in the corpus; its rule is Q6** | `DeduplicateHandler.ts:62-77` | duplicates per analysis, and how many were distinct targets |
+| 14 | Failure reason from message text. **Replaced by a typed field (L18)** | `BatchApplyOrchestrator.helpers.ts:51-70` | replaced by typed results; no measurement needed |
 | 15 | Diagnostic read by body-wide anchor search | `SuggestionTextRangeLocator.ts:177-205` | it reported unrelated paragraphs for both drift failures (L1) |
 | 16 | One `Word.run` per suggestion, end-first order | `BatchApplyOrchestrator.ts:11-15` | host check: do ranges survive sibling mutations (H2) |
 | 17 | Text fallback in navigation (**its plain-string form deleted, L17**: no caller) | `docs/architecture.md:458-462` | how often navigation reaches it |
@@ -333,6 +333,37 @@ Static evidence for the rest, which no replay can exercise:
 
 What M6 decides: all of it was dead weight on this corpus and host. The limits of M4 apply, and navigation has still not been run in Word.
 
+### M7. Row 9 deleted and restored; rows 12 and 13 counted (2026-12-10)
+
+Question: is the in-wrapper anchor search still needed now that the wrapper is always created on the range just located?
+
+Method: as M6, with one addition to the lab: after each analysis the replay records the structure the apply left (every content control of the analysis with its text, the control around it and the tracked changes inside it, plus every tracked change of the body). Before: `3d3caf2`. Candidate: the located range is changed directly and the in-wrapper search is gone.
+
+| | Scratch document | Copy of the manuscript |
+|---|---|---|
+| Applied / failed, before | 364 / 20 | 301 / 18 |
+| Applied / failed, candidate | 365 / 19 | 302 / 17 |
+| Word searches, before → candidate | 1,130 → 804 | 935 → 665 |
+| Seconds spent in apply, before → candidate | 68 → 55 | 276 → 258 |
+| Suggestions whose outcome changed | 1 (`09525ac7`) | 1 (`09525ac7`) |
+| Analyses whose structure changed, reproducibly | 1 of 20 | 1 of 15 |
+
+The one suggestion: `09525ac7`, whose anchor is a comma and two spaces. Word wraps only the comma: the wrapper it creates holds 1 of the 3 characters. Today the search inside the wrapper does not find the anchor and the apply fails. In the candidate the apply succeeds and the text is the one suggested, but the deletion of the two spaces is a tracked change outside the wrapper, where accept and reject from the card do not act.
+
+A first candidate run on the scratch document also showed two analyses with a `Formatted` tracked change on an unrelated paragraph and one `Added` change missing from its wrapper's list. A second run of the same code did not show them, so they are noise of the host and not an effect of the change. One run is therefore not enough to read a structure difference.
+
+What M7 decides for row 9:
+
+- **The search is what keeps a change inside its wrapper when Word wraps less than the anchor.** Nothing else checks that. It stays, written plainly (the unreachable fallback and the constant log line are gone), with the test it never had.
+- It costs 29% of the Word searches of an apply. An exact binding (I3) would give the same guarantee without it.
+- 2 of 384 anchors begin or end with whitespace.
+
+Counted on the stored analyses, without Word, for rows 12 and 13 (each stored analysis is one chunk; the largest text is 12,283 characters against a chunk size of 100,000):
+
+- Row 13: no analysis holds two suggestions with the same `context:anchor` key (0 of 384). Two suggestions share an anchor text with different contexts; the key keeps both.
+- Row 12: one text was analysed twice, 13 hours apart (`57f90ad6`, `76ab632c`): 11 of the second run's suggestions repeat an anchor and context of the first, 10 with the same proposal. That is the case the guard exists for. In the same order of arrival, 11 other suggestions (2.9%) carry an anchor text that an earlier analysis of the same document used with a different context (anchors of 4 to 17 characters). If the earlier ones are still pending, the guard drops those 11 valid suggestions, and says so only in the console.
+- Neither is deleted: the corpus has no multi-chunk run and no re-analysis with pending artifacts in Word, and what counts as "the same suggestion" is Q5 and Q6.
+
 ## Target design
 
 One principle: **the location is fixed once, against text that does not change; Word is then asked only for exact things.** Matching model text to document text is still text matching. The difference is that it happens once, in pure code, against an immutable snapshot, where a second match is visible.
@@ -437,7 +468,7 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 | ID | Stage | Depends on | Outcome | Status |
 |---|---|---|---|---|
 | P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline; M1 done (L6), M2 done (L8), M3 done (L9); rows 9, 11, 12, 16, 17 unmeasured |
-| P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); rows 1, 4 and 10's unused candidates authorized (L10), inline, done (L10); rows 2 and 3 authorized (L13, L14), inline, done (L14); row 5 and the statically dead code, inline, done (L17, M6); remaining rows continue under L17 |
+| P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); rows 1, 4 and 10's unused candidates authorized (L10), inline, done (L10); rows 2 and 3 authorized (L13, L14), inline, done (L14); row 5 and the statically dead code, inline, done (L17, M6); row 14 replaced and rows 9, 12, 13 measured and kept, inline, done (L18, M7); what is left (6, 8, 9, 11, 12, 13, 15, 16, 17) needs P2 or a decision |
 | P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question | not authorized |
 | P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss | not authorized |
 | P4 | Docs: rewrite `docs/architecture.md` §4 and §7 around the result | P3 | one description of how locating works | not authorized |
@@ -461,3 +492,4 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 - L15 (2026-12-10): Independent verification of `b53da4a` (read-only, against `105f756`): no blocker. Every difference in `locate` is "a range before, nothing now", in the shapes M5 names. No caller depends on a located range being shorter than, or spaced differently from, the text searched. `bun run test` 770 of 770, `bunx tsc --noEmit` and `node scripts/checkArchitectureRails.mjs` clean, run by the verifier. Acted on: the rejected-text test made `search()` throw, while Word reports the rejection at `sync()`; it now fails at sync. The import rails still named `domain/text-search` and `core/text-search`; those alternatives are gone. M5 said Word "rejects" the 259-character text; the replay only shows it was not found, and M5 now says so. Left as it is: row 5's code and log lines, unreachable in the corpus. Not verified by anyone: what Word does with a text over its limit beyond "not found", and navigation in Word.
 - L16 (2026-12-10): Native review of `105f756..7ae7069` (assessed high by escalation, item 3; the user chose "Revisar este cambio"; lenses resilience and reliability; lineage `review-deeda69b04d44e63`): approved and acknowledged, no correction opened. Advisory findings, none blocking, left as later work: (1) both lenses: a text over Word's limit is now sent to Word, where the old code never sent it. It comes back as not found only if Word fails the sync with an error that names `SearchStringInvalidOrTooLong` (or returns nothing); a host that reports it another way would make `locate` throw. The evidence is one 259-character case on one host, where it was not found and the batch went on. (2) A rejected text and a plain miss both return nothing with no log line, so the two cannot be told apart in diagnostics.
 - L17 (2026-12-10): Asked whether to delete row 5 with the same method, the user answered: "Este tipo de preguntas no aportan mucho. Continúa a menos que de que te choques con una decisión que las métricas no puedan resolver". Reading (mine): the cleanup goes on row by row without asking, and a question is due only when something that works would be lost, for a product decision, or outside the cleanup; pushing, publishing and the review's own consent stay with the user. Deleted, in one batch: row 5 (the anchor is searched only inside the located context; on a miss the paragraph is read for the diagnosis, as before); the plain-string form of `navigateToText` with `searchWithFallback` and the `plain-text-not-found` reason; the text locator passed through `ResolveSuggestionCommand` to an observer that never read it; the bare `chunkN-M` tag in the wrapper resolver and the comment-only path; the failure strings nobody produces; the unused exports listed in M6. Tests: one added for the rule kept (the anchor is never searched in the paragraph; RED observed on the old locator), four of the string navigation deleted, one of the legacy tag deleted, one of the unused exports deleted, the failure fixtures rewritten to the messages and `locateFailure` the code really produces. `bun run validate` exit 0; `bun run test` 96 files, 765 of 765. Before and after: M6, no difference. Docs: `docs/architecture.md` no longer says resolution searches text or that the anchor is searched in the paragraph; one bullet removed from `docs/TELEMETRY.md`. Route: inline. Risk: item 3 (the navigation port narrows to a suggestion; the locator is shared with navigation, which was not run in Word).
+- L18 (2026-12-10): Continued under L17. Row 9: deleted, measured, restored (M7). The measurement found the one thing it does that nothing else does, so it stays; kept from the attempt: the unreachable `: range` fallback and the constant "mutation target resolved" log line are gone, the test helper lost the mocks of the paragraph search and its unused hooks, and one test now pins the guard (it failed on the code without the search). Row 14: a failed command now says `coveredByExistingContentControl` itself; the orchestrator no longer reads the reason from the message, where any Word error naming a content control was reported as "covered" (test added, RED observed; three expectations of the covered abort now include the field). Rows 12 and 13: counted on the stored analyses (M7), left as they are. `bun run validate` exit 0; `bun run test` 96 files, 767 of 767. Replays of the final state against `3d3caf2`: no difference in outcome, message, locate sequence, resulting text or structure, in either document; undo 15 of 15. Lab: the structure snapshot is a new uncommitted change of `reject-word-testing`. Route: inline. Risk: item 3 (the failure reason is read by the review ledger and the hub diagnostics; its values do not change, only how "covered" is decided).
