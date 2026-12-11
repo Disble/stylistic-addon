@@ -389,6 +389,27 @@ What M8 decides:
 - H7 is new and is not a design choice: any code that reads the inserted side through `range.getTrackedChanges()` sees it only for the first change of the document. The operation is not affected the same way: `rejectAll()` on the list of the second wrapper removed all of its changes from the body, the unlisted insertion included (one case; the wrapper went too, because its own insertion is a tracked change; `acceptAll()` was not reached). That is how the resolve path works today: it takes `wrapper.getRange().getTrackedChanges()` and calls `acceptAll()` or `rejectAll()` on it (`SuggestionResolutionObserver.ts`, `ResolveSuggestionOperationalExecutor.ts`). What it counts or inspects from that list is where H7 bites; that was not examined.
 - Not checked: text boxes, other hosts (Word on the web, Mac), a document with tables or footnotes of its own.
 
+### M9. Paragraph edits as tracked changes (2026-12-10)
+
+Asked by the user's objection to D3 (L24): can Word join two paragraphs, move a piece to the previous one, and split one, as tracked changes that reject takes back? Method: lab probe `runParagraphEditsProbe` (autorun action `paragraph-edits`, uncommitted in `reject-word-testing`), on the scratch copy of M8, change tracking on. Two runs, two Word sessions, identical line by line. One host, one document.
+
+| Edit | Without a content control | With the range wrapped first (what the add-in does) |
+|---|---|---|
+| Replace a span that crosses the break (join) | Works: `Added` + `Deleted`; reject restores the body; accept leaves one paragraph fewer | `insertContentControl` throws `GeneralException` |
+| Delete what lies between the two paragraphs (join) | Works: one `Deleted`; reject restores; accept joins | `GeneralException` on the wrap |
+| A content control over a span that crosses the break | | `GeneralException`. This is the failure of the two cross-paragraph suggestions of M3 |
+| Move the head of a paragraph to the end of the previous one (insert there, delete here) | Works: `Added` + `Deleted`; reject restores | Works (the control holds only the deleted piece; the insertion is outside it) |
+| Split: insert `"\n"` or `"\r"` after a word | Works: one paragraph more, one `Added` of length 1; reject restores; accept keeps the split | The body ends with 3 paragraphs more, and deleting the control plus reject does **not** restore it |
+| Split with `insertParagraph("", "After")` | Adds two paragraphs (an empty one between): not the edit wanted | same damage as above |
+| `insertBreak(line)` | A line break inside the paragraph, not a split | same damage as above |
+
+What M9 decides:
+
+- Word can do the three edits as tracked changes, and reject and accept behave as an author expects.
+- What cannot hold them is the add-in's artifact: one content control around the anchor. A control cannot cross a paragraph break, and a paragraph break inserted next to a wrapped range damages the document in a way the probe's undo did not repair.
+- So D3 is not "a search problem": supporting these suggestions means an identity for a suggestion that is not one control around its anchor (I4), for these cases at least.
+- Not measured: how the model expresses such suggestions today (the corpus has 2 anchors across a break and no count of suggested texts that hold a break), comments on such a change, other hosts.
+
 ## Target design
 
 One principle: **the location is fixed once, against text that does not change; Word is then asked only for exact things.** Matching model text to document text is still text matching. The difference is that it happens once, in pure code, against an immutable snapshot, where a second match is visible.
@@ -524,3 +545,4 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 - L21 (2026-12-10): Continued under L17 into the host checks of P2, which only measure (no change to the add-in). H1 to H6 answered on one host (M8). One finding nobody was looking for, H7: a per-range list of tracked changes omits every insertion that has a tracked change before it in the document. Not done: what the resolve path counts or inspects from a list H7 makes incomplete, `acceptAll()` under H7, text boxes, other hosts. What P2 still needs is not measurable: D1 to D5 and the design questions that follow from them.
 - L22 (2026-12-10): D2 decided. Asked: "cuando un párrafo tiene cambios pendientes, ¿el análisis debe leer el texto «actual» (como si estuvieran aceptados) o el texto crudo con ambos lados, que es lo que lee hoy? Recomiendo el «actual»". User, verbatim: "Ok". Read as acceptance of the recommendation: the snapshot holds the current reading. Consequence for the design (not yet built): Word's search works on the raw text (M8, H6), so binding a target in a paragraph with pending changes cannot be a plain search of the snapshot text.
 - L23 (2026-12-10): D1 decided. User, verbatim: "sí, marquemos como conflicto, pero esto del solapamiento debería reducirse en backend, no es algo solo de nosotros". The add-in applies the first and shows the second as a conflict. The second half is outside this feature: the 10 overlapping suggestions of M1 (2.6%) each overlap another one of the same analysis, and an analysis is one chunk, so they come from one model response. Reducing them belongs to the analysis workflow (backend / hub side). Not raised with that team yet.
+- L24 (2026-12-10): D3 asked with the recommendation "no soportarla". User, verbatim: "pero eso significa que perderíamos casos como una corrección de estilo donde se recomienda unir dos párrafos, o mover un fragmento de un parrafo (generalmente inicio) al anterior, o incluso separar dos párrafos (típicamente párrafos largos)". The objection is right about the value and changed the question: measured in M9. Today neither cross-paragraph suggestion works, so nothing working is at stake; Word supports the edits; the add-in's wrapper does not. D3 stays open, now as: support paragraph edits with an artifact that is not a wrapper around the anchor, or report them as unsupported.
