@@ -15,6 +15,7 @@ import {
   CheckmarkCircleFilled,
   CheckmarkRegular,
   CommentRegular,
+  DeleteRegular,
   DismissCircleFilled,
   DismissRegular,
   ErrorCircleFilled,
@@ -29,6 +30,7 @@ import { useResultSuggestionCard } from "./ResultSuggestionCard.hooks";
 export function ResultSuggestionCard({
   card,
   onAccept,
+  onDiscard,
   onFeedbackCommentChange,
   onNavigate,
   onReject,
@@ -96,17 +98,16 @@ export function ResultSuggestionCard({
     </button>
   );
 
-  const notes =
-    !card.navigationNote && !card.resolutionNote ? null : (
-      <>
-        {card.navigationNote ? (
-          <Caption1 className={classes.note}>{card.navigationNote}</Caption1>
-        ) : null}
-        {card.resolutionNote ? (
-          <Caption1 className={classes.note}>{card.resolutionNote}</Caption1>
-        ) : null}
-      </>
-    );
+  const notes = (
+    <>
+      {card.navigationNote ? (
+        <Caption1 className={classes.note}>{card.navigationNote}</Caption1>
+      ) : null}
+      {card.resolutionNote ? (
+        <Caption1 className={classes.note}>{card.resolutionNote}</Caption1>
+      ) : null}
+    </>
+  );
 
   const confirming =
     card.isResolving && card.hideActions ? (
@@ -114,6 +115,26 @@ export function ResultSuggestionCard({
         <Spinner size="extra-tiny" label="Confirmando en Word…" labelPosition="after" />
       </div>
     ) : null;
+
+  const discard = card.isFailed ? (
+    <div className={classes.footer}>
+      <div className={classes.actions}>
+        <Button
+          appearance="subtle"
+          aria-label="Descartar sugerencia no aplicada"
+          data-action="discard"
+          data-suggestion-id={card.suggestion.id}
+          icon={<DeleteRegular aria-hidden="true" />}
+          onClick={() => {
+            onDiscard(card.suggestion.id);
+          }}
+          type="button"
+        >
+          Descartar
+        </Button>
+      </div>
+    </div>
+  ) : null;
 
   const actions = card.hideActions ? null : (
     <div className={classes.footer}>
@@ -219,6 +240,7 @@ export function ResultSuggestionCard({
 
         {confirming}
         {actions}
+        {discard}
       </Card>
     </li>
   );

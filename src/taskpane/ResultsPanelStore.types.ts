@@ -8,7 +8,7 @@ import type { SuggestionProgressSummaryModel } from "./SuggestionProgressSummary
 import type { ResultsPanelFilter } from "./ResultsPanelFilters.types";
 
 /** High-level lifecycle group used to order result cards. */
-export type ResultsCardGroup = "active" | "processed" | "not-found";
+export type ResultsCardGroup = "active" | "processed" | "failed";
 
 /** Presentation state for one rendered suggestion card. */
 export type ResultsPanelCardState = Readonly<{
@@ -26,11 +26,25 @@ export type ResultsPanelCardState = Readonly<{
   suggestion: Suggestion;
 }>;
 
+/** A button on a toast, such as "Deshacer". */
+export type ResultsPanelToastAction = Readonly<{
+  label: string;
+  run: () => void;
+}>;
+
+/** A temporary floating notice. A new `id` is a new notice, even with the same text. */
+export type ResultsPanelToast = Readonly<{
+  id: number;
+  message: string;
+  action?: ResultsPanelToastAction;
+}>;
+
 /** Root Zustand state for the taskpane results panel. */
 export type ResultsPanelState = Readonly<{
   activeFilter: ResultsPanelFilter;
   cards: readonly ResultsPanelCardState[];
   summaryText: string;
+  toast?: ResultsPanelToast;
   visible: boolean;
 }>;
 

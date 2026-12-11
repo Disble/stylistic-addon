@@ -19,7 +19,7 @@ export function getSeverityLabel(severity: SuggestionSeverity): string {
 
 /** Resolves the visual state used to color the stripe and background tint. */
 export function resolveCardVisualState(card: ResultsPanelCardState): CardVisualState {
-  if (card.cardGroup === "not-found") return "not-found";
+  if (card.isNotFoundFailure) return "not-found";
   if (card.isFailed) return "failed";
   if (card.state === "accepted") return "accepted";
   if (card.state === "rejected") return "rejected";

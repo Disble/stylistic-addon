@@ -18,6 +18,7 @@
 import type { IPendingArtifactsPort, IReviewLedgerPort } from "../ports";
 import { ReviewLedger } from "./ReviewLedger";
 import type {
+  DiscardedLedgerEntry,
   RecordedAnalysis,
   RecordedResolution,
   RecordedResolutionRequest,
@@ -86,6 +87,30 @@ export class ReviewLedgerRepository {
   /** Records the outcome of an Accept/Reject attempt. */
   recordResolution(resolution: RecordedResolution): Promise<void> {
     return this.mutate((ledger) => ledger.recordResolution(resolution));
+  }
+
+  /**
+   * Removes the not-applied entries the author discarded and resolves with what
+   * was removed (empty when nothing was discardable or the ledger is blocked).
+   */
+  discard(suggestionIds: readonly string[]): Promise<readonly DiscardedLedgerEntry[]> {
+    return this.enqueue<readonly DiscardedLedgerEntry[]>([], async () => {
+      const state = await this.loaded();
+      if (state.status === "blocked") {
+        console.warn(`[ReviewLedger] Not recording: stored ledger is ${state.reason}.`);
+        return [];
+      }
+      const { ledger, discarded } = state.ledger.discard(suggestionIds);
+      if (discarded.length > 0) {
+        await this.persist(ledger);
+      }
+      return discarded;
+    });
+  }
+
+  /** Puts back entries removed by `discard`, unchanged, when the author undoes it. */
+  reinstate(discarded: readonly DiscardedLedgerEntry[]): Promise<void> {
+    return this.mutate((ledger) => ledger.reinstate(discarded));
   }
 
   /** Whether any recorded suggestion still waits for the author. */

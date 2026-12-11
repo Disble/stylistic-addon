@@ -37,6 +37,8 @@ function makeMediatorResult(
 function createResultsPanelDeps(overrides: Partial<ResultsPanelDeps> = {}): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue(makeMediatorResult()),
     rejectSuggestion: vi.fn().mockResolvedValue(
       makeMediatorResult({

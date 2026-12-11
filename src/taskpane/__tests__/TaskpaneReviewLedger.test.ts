@@ -404,6 +404,76 @@ describe("taskpane review ledger wiring", () => {
     expect(state.summaryText).toMatch(/^Sobre selección — /);
   });
 
+  function storedWithFailures(): ReviewLedgerSnapshot {
+    const failedIds = ["f-1", "f-2"];
+    return ReviewLedger.empty()
+      .recordAnalysis({
+        analysisId: "a1",
+        isSelection: false,
+        recordedAt: "2026-12-08T09:00:00.000Z",
+        suggestions: ["ok", ...failedIds].map((id) => makeSuggestion({ id })),
+        failures: failedIds.map((id) => ({
+          suggestion: makeSuggestion({ id }),
+          reason: "not-found" as const,
+          message: "anchor no encontrado",
+        })),
+      })
+      .toSnapshot();
+  }
+
+  it("removes a discarded not-applied card from the document memory, and puts it back on undo", async () => {
+    mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot: storedWithFailures() });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["ok"]));
+    const { discardResultsPanelSuggestion, getResultsPanelState } = await openTaskpane();
+    const savesBefore = mocks.ledgerSave.mock.calls.length;
+
+    discardResultsPanelSuggestion("f-1");
+    await flushTaskpaneWork(40);
+
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["ok", "f-2"]);
+    expect(lastSavedIds(mocks)).toEqual(["a1/ok:pending", "a1/f-2:apply-failed"]);
+
+    getResultsPanelState().toast?.action?.run();
+    await flushTaskpaneWork(40);
+
+    expect(getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual([
+      "ok",
+      "f-1",
+      "f-2",
+    ]);
+    expect(lastSavedIds(mocks)).toEqual([
+      "a1/ok:pending",
+      "a1/f-1:apply-failed",
+      "a1/f-2:apply-failed",
+    ]);
+    expect(mocks.ledgerSave.mock.calls.length - savesBefore).toBe(2);
+  });
+
+  it("does not bring discarded cards back when the document is reopened", async () => {
+    mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot: storedWithFailures() });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["ok"]));
+    const first = await openTaskpane();
+
+    first.discardResultsPanelFailures();
+    await flushTaskpaneWork(40);
+    const saved = mocks.ledgerSave.mock.calls[
+      mocks.ledgerSave.mock.calls.length - 1
+    ][0] as ReviewLedgerSnapshot;
+    expect(first.getResultsPanelState().toast?.message).toBe("2 sugerencias descartadas");
+
+    teardownTaskpaneHarness();
+    resetTaskpaneHarness();
+    const officeHarness = createOffice();
+    (globalThis as any).document = createTaskpaneDocument();
+    (globalThis as any).Office = officeHarness.office;
+    (globalThis as any).triggerReady = officeHarness.triggerReady;
+    mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot: saved });
+    mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["ok"]));
+    const reopened = await openTaskpane();
+
+    expect(reopened.getResultsPanelState().cards.map((card) => card.suggestion.id)).toEqual(["ok"]);
+  });
+
   it("keeps the panel hidden when there is no ledger to restore", async () => {
     const { getResultsPanelState, getTaskpaneShellState } = await openTaskpane();
 

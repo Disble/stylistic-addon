@@ -7,7 +7,7 @@ import type {
 
 /** Returns the chip bucket that a card contributes to. */
 export function getResultsPanelCardBucket(card: ResultsPanelCardState): ResultsPanelCardBucket {
-  if (card.isFailed || card.cardGroup === "not-found") {
+  if (card.isFailed) {
     return "failed";
   }
   if (card.isResolving) {

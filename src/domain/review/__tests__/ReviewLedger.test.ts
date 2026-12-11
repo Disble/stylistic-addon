@@ -280,3 +280,48 @@ describe("ReviewLedger snapshots", () => {
     expect(ReviewLedger.empty().isEmpty()).toBe(true);
   });
 });
+
+describe("ReviewLedger.discard and reinstate", () => {
+  function ledgerWithFailures(): ReviewLedger {
+    const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => suggestion(id));
+    return record(ReviewLedger.empty(), "analysis-1", [a, b, c, d], [notFound(b), notFound(d)]);
+  }
+
+  it("removes the discarded not-applied entries and returns them with their position", () => {
+    const ledger = ledgerWithFailures();
+
+    const { ledger: next, discarded } = ledger.discard(["b", "d"]);
+
+    expect(next.entries.map((entry) => entry.suggestion.id)).toEqual(["a", "c"]);
+    expect(discarded.map(({ index, entry }) => `${index}:${entry.suggestion.id}`)).toEqual([
+      "1:b",
+      "3:d",
+    ]);
+  });
+
+  it("never discards an entry that is not an apply failure", () => {
+    const ledger = ledgerWithFailures();
+
+    const { ledger: next, discarded } = ledger.discard(["a", "c", "missing"]);
+
+    expect(next).toBe(ledger);
+    expect(discarded).toEqual([]);
+  });
+
+  it("reinstates discarded entries unchanged and in their original order", () => {
+    const ledger = ledgerWithFailures();
+    const { ledger: next, discarded } = ledger.discard(["b", "d"]);
+
+    const restored = next.reinstate(discarded);
+
+    expect(restored.toSnapshot()).toEqual(ledger.toSnapshot());
+  });
+
+  it("skips a discarded entry whose suggestion is already in the ledger", () => {
+    const ledger = ledgerWithFailures();
+    const { ledger: next, discarded } = ledger.discard(["b"]);
+    const again = next.reinstate(discarded);
+
+    expect(again.reinstate(discarded)).toBe(again);
+  });
+});

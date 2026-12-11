@@ -39,6 +39,8 @@ function clickAcceptAndHold(): { release: () => void; events: string[] } {
   });
   const deps: ResultsPanelDeps = {
     navigateToText: vi.fn(),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockReturnValue(answer),
     rejectSuggestion: vi.fn(),
   };

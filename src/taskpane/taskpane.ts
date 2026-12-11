@@ -133,6 +133,8 @@ const cardRendererDeps: ResultsPanelDeps = {
   navigateToText: (target) => documentPort.navigateToText(target),
   acceptSuggestion: (s, comment) => recordingResolver.acceptSuggestion(s, comment),
   rejectSuggestion: (s, comment) => recordingResolver.rejectSuggestion(s, comment),
+  discardSuggestions: (ids) => reviewLedgerRepository.discard(ids),
+  reinstateSuggestions: (discarded) => reviewLedgerRepository.reinstate(discarded),
 };
 
 /** Shared runtime injected into extracted taskpane analysis handlers. */

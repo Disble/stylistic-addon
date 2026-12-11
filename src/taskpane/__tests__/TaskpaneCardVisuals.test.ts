@@ -16,6 +16,8 @@ import { makeSuggestion } from "./TaskpaneTestHelper";
 function createDeps(overrides?: Partial<ResultsPanelDeps>): ResultsPanelDeps {
   const deps: ResultsPanelDeps = {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue({
       status: "accepted",
       taskpaneState: { showDisableTrackChangesCta: false, showCleanupSection: false },
@@ -37,6 +39,7 @@ function renderCard(cardId: string): string {
     React.createElement(ResultSuggestionCard, {
       card,
       onAccept: async () => {},
+      onDiscard: () => {},
       onFeedbackCommentChange: () => {},
       onNavigate: async () => {},
       onReject: async () => {},

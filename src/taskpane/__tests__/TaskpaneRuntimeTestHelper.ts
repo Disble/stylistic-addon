@@ -38,6 +38,8 @@ export async function importTaskpaneRuntime() {
 
   return {
     acceptResultsPanelSuggestion: resultsPanelStore.acceptResultsPanelSuggestion,
+    discardResultsPanelFailures: resultsPanelStore.discardResultsPanelFailures,
+    discardResultsPanelSuggestion: resultsPanelStore.discardResultsPanelSuggestion,
     getResultsPanelState: resultsPanelStore.getResultsPanelState,
     resetResultsPanelState: resultsPanelStore.resetResultsPanelState,
     getTaskpaneShellState: taskpaneShellStore.getTaskpaneShellState,

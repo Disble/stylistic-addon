@@ -31,6 +31,8 @@ function entry(
 function makeDeps(): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue({
       status: "accepted",
       trackedChangesAffected: 1,
@@ -93,7 +95,7 @@ describe("restoreResultsPanel", () => {
     }
   });
 
-  it("shows an apply-failed entry exactly like a failed apply: not-found group only for not-found", () => {
+  it("shows an apply-failed entry exactly like a failed apply: every failure sits in the failed group", () => {
     restoreResultsPanel(
       [
         entry("nf", {
@@ -108,7 +110,7 @@ describe("restoreResultsPanel", () => {
     );
 
     expect(cardOf("nf")).toMatchObject({
-      cardGroup: "not-found",
+      cardGroup: "failed",
       hideActions: true,
       isFailed: true,
       isNotFoundFailure: true,
@@ -121,7 +123,7 @@ describe("restoreResultsPanel", () => {
       },
     });
     expect(cardOf("ce")).toMatchObject({
-      cardGroup: "active",
+      cardGroup: "failed",
       hideActions: true,
       isFailed: true,
       isNotFoundFailure: false,

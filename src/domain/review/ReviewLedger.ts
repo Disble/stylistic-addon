@@ -19,6 +19,8 @@ import {
   toResolutionReviewRecord,
 } from "./ReviewLedger.helpers";
 import type {
+  DiscardedLedgerEntry,
+  LedgerDiscard,
   LedgerEntry,
   LedgerReconciliation,
   LedgerReviewRecord,
@@ -89,6 +91,44 @@ export class ReviewLedger {
   /** Records the outcome of an Accept/Reject attempt. */
   recordResolution(resolution: RecordedResolution): ReviewLedger {
     return this.withReview(resolution.suggestionId, toResolutionReviewRecord(resolution));
+  }
+
+  /**
+   * Removes the not-applied entries the author discarded. Only apply failures
+   * can be discarded: every other entry still has marks in Word or a history
+   * the author has not closed.
+   */
+  discard(suggestionIds: readonly string[]): LedgerDiscard<ReviewLedger> {
+    const ids = new Set(suggestionIds);
+    const discarded: DiscardedLedgerEntry[] = [];
+    const kept: LedgerEntry[] = [];
+    this.items.forEach((entry, index) => {
+      if (entry.review.kind === "apply-failed" && ids.has(entry.suggestion.id)) {
+        discarded.push({ index, entry });
+      } else {
+        kept.push(entry);
+      }
+    });
+    return { ledger: discarded.length > 0 ? new ReviewLedger(kept) : this, discarded };
+  }
+
+  /**
+   * Puts discarded entries back, unchanged, at the positions they held. An entry
+   * whose suggestion is already in the ledger is skipped.
+   */
+  reinstate(discarded: readonly DiscardedLedgerEntry[]): ReviewLedger {
+    const present = new Set(this.items.map((entry) => entry.suggestion.id));
+    const missing = discarded
+      .filter(({ entry }) => !present.has(entry.suggestion.id))
+      .sort((left, right) => left.index - right.index);
+    if (missing.length === 0) {
+      return this;
+    }
+    const entries = [...this.items];
+    for (const { index, entry } of missing) {
+      entries.splice(Math.min(index, entries.length), 0, entry);
+    }
+    return new ReviewLedger(entries);
   }
 
   /**

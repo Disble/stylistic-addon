@@ -290,3 +290,76 @@ describe("ReviewLedgerRepository", () => {
     await expect(repository.hasPendingSuggestions()).resolves.toBe(false);
   });
 });
+
+describe("ReviewLedgerRepository discard", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function failedAnalysis(analysisId: string, ids: string[], failedIds: string[]) {
+    const base = analysis(analysisId, ids);
+    return {
+      ...base,
+      failures: failedIds.map((id) => ({
+        suggestion: suggestion(id),
+        reason: "not-found" as const,
+        message: "anchor no encontrado",
+      })),
+    };
+  }
+
+  it("persists the ledger without the discarded entries, so they do not return on reopen", async () => {
+    const port = new FakeLedgerPort();
+    const repository = new ReviewLedgerRepository(port, artifacts(["a", "c"]));
+    await repository.recordAnalysis(failedAnalysis("analysis-1", ["a", "b", "c"], ["b"]));
+
+    const discarded = await repository.discard(["b"]);
+
+    expect(discarded.map(({ entry }) => entry.suggestion.id)).toEqual(["b"]);
+    expect(savedIds(port)[savedIds(port).length - 1]).toEqual(["a:pending", "c:pending"]);
+
+    const reopened = new ReviewLedgerRepository(port, artifacts(["a", "c"]));
+    const restored = await reopened.restore();
+    expect(
+      restored.status === "restored" && restored.ledger.entries.map((e) => e.suggestion.id)
+    ).toEqual(["a", "c"]);
+  });
+
+  it("reinstates the same entries unchanged when the author undoes the discard", async () => {
+    const port = new FakeLedgerPort();
+    const repository = new ReviewLedgerRepository(port, artifacts(["a", "c"]));
+    await repository.recordAnalysis(failedAnalysis("analysis-1", ["a", "b", "c"], ["b"]));
+    const before = port.saved[port.saved.length - 1];
+
+    const discarded = await repository.discard(["b"]);
+    await repository.reinstate(discarded);
+
+    expect(port.saved[port.saved.length - 1]).toEqual(before);
+  });
+
+  it("writes nothing when nothing was discardable", async () => {
+    const port = new FakeLedgerPort();
+    const repository = new ReviewLedgerRepository(port, artifacts(["a"]));
+    await repository.recordAnalysis(analysis("analysis-1", ["a"]));
+    const writes = port.saved.length;
+
+    const discarded = await repository.discard(["a", "missing"]);
+    await repository.reinstate(discarded);
+
+    expect(discarded).toEqual([]);
+    expect(port.saved).toHaveLength(writes);
+  });
+
+  it("resolves with nothing and writes nothing when the stored ledger is blocked", async () => {
+    const port = new FakeLedgerPort({ status: "unsupported", schemaVersion: 9 });
+    const repository = new ReviewLedgerRepository(port, artifacts([]));
+
+    expect(await repository.discard(["b"])).toEqual([]);
+    expect(port.saved).toEqual([]);
+  });
+});

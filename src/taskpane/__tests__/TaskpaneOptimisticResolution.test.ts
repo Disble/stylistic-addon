@@ -88,6 +88,7 @@ function renderCard(id: string): string {
     React.createElement(ResultSuggestionCard, {
       card: card(id),
       onAccept: async () => {},
+      onDiscard: () => {},
       onFeedbackCommentChange: () => {},
       onNavigate: async () => {},
       onReject: async () => {},
@@ -112,6 +113,8 @@ describe("optimistic suggestion resolution", () => {
     const pending = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn().mockReturnValue(pending.promise),
       rejectSuggestion: vi.fn(),
     };
@@ -145,6 +148,8 @@ describe("optimistic suggestion resolution", () => {
   it("sends the card back to the pending group with its actions and a note when Word does not confirm", async () => {
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi
         .fn()
         .mockResolvedValue(
@@ -167,6 +172,8 @@ describe("optimistic suggestion resolution", () => {
   it("sends the card back with a note when the resolution throws", async () => {
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn(),
       rejectSuggestion: vi.fn().mockRejectedValue(new Error("Word falló")),
     };
@@ -186,6 +193,8 @@ describe("optimistic suggestion resolution", () => {
     const calls: string[] = [];
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn((suggestion) => {
         calls.push(`accept:${suggestion.id}`);
         return first.promise;
@@ -218,6 +227,8 @@ describe("optimistic suggestion resolution", () => {
     const pending = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn().mockReturnValue(pending.promise),
       rejectSuggestion: vi.fn(),
     };
@@ -236,6 +247,8 @@ describe("optimistic suggestion resolution", () => {
   it("captures the feedback comment at click time", async () => {
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn().mockResolvedValue(result()),
       rejectSuggestion: vi.fn(),
     };
@@ -253,6 +266,8 @@ describe("optimistic suggestion resolution", () => {
     const pending = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn().mockReturnValue(pending.promise),
       rejectSuggestion: vi.fn(),
     };
@@ -276,6 +291,8 @@ describe("optimistic suggestion resolution", () => {
     const pending = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn().mockReturnValue(pending.promise),
       rejectSuggestion: vi.fn(),
     };
@@ -296,6 +313,8 @@ describe("optimistic suggestion resolution", () => {
     const pending = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn().mockReturnValue(pending.promise),
       rejectSuggestion: vi.fn(),
     };
@@ -317,6 +336,8 @@ describe("optimistic suggestion resolution", () => {
     const first = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(result()),
       rejectSuggestion: vi.fn(),
     };
@@ -339,6 +360,8 @@ describe("optimistic suggestion resolution", () => {
     const second = deferred();
     const deps: ResultsPanelDeps = {
       navigateToText: vi.fn(),
+      discardSuggestions: vi.fn().mockResolvedValue([]),
+      reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
       acceptSuggestion: vi
         .fn()
         .mockReturnValueOnce(first.promise)

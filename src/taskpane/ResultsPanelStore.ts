@@ -16,24 +16,35 @@ import {
   setTaskpaneDisableTrackChangesCtaVisible,
   showTaskpaneStatus,
 } from "./TaskpaneShellStore";
-import { INITIAL_RESULTS_PANEL_STATE } from "./ResultsPanelStore.constants";
+import {
+  INITIAL_RESULTS_PANEL_STATE,
+  RESULTS_PANEL_TOAST_DURATION_MS,
+  UNDO_DISCARD_LABEL,
+} from "./ResultsPanelStore.constants";
 import { enqueueWordTask, whenWordTasksIdle } from "./ResolutionQueueStore";
 import type { ResultsPanelFilter } from "./ResultsPanelFilters.types";
 import {
+  buildDiscardToastMessage,
   createCardsFromLedger,
   createInitialCards,
   getResolutionNote,
+  restoreDiscardedCards,
+  returnToOrigin,
+  shiftFailedCounts,
   sortCards,
 } from "./ResultsPanelStore.helpers";
 import type {
   ResultsPanelCardState,
   ResultsPanelContext,
   ResultsPanelState,
+  ResultsPanelToastAction,
   ResolutionOrigin,
   RestoreResultsPanelOptions,
 } from "./ResultsPanelStore.types";
 
 let context: ResultsPanelContext = { isSelection: false };
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let toastCounter = 0;
 
 /** Zustand store holding the reactive results-panel state. */
 export const useResultsPanelStore = create<ResultsPanelState>()(() => INITIAL_RESULTS_PANEL_STATE);
@@ -55,6 +66,7 @@ export function setResultsPanelData(
   const cards = createInitialCards(suggestions, result.failedSuggestions);
 
   context = { deps, isSelection, summaryModel };
+  clearToastTimer();
   useResultsPanelStore.setState(
     {
       activeFilter: "all",
@@ -92,6 +104,7 @@ export function restoreResultsPanel(
   );
 
   context = { deps, isSelection, summaryModel };
+  clearToastTimer();
   useResultsPanelStore.setState(
     {
       activeFilter: "all",
@@ -110,6 +123,7 @@ export function restoreResultsPanel(
 /** Clears the panel back to its initial hidden state. */
 export function resetResultsPanelState(): void {
   context = { isSelection: false };
+  clearToastTimer();
   useResultsPanelStore.setState(INITIAL_RESULTS_PANEL_STATE, true);
 }
 
@@ -137,6 +151,43 @@ export function setResultsPanelFeedbackComment(cardId: string, feedbackComment: 
   updateResultsPanelCards((cards) =>
     cards.map((card) => (card.suggestion.id === cardId ? { ...card, feedbackComment } : card))
   );
+}
+
+/**
+ * Shows a temporary floating notice, replacing any on screen. With an action
+ * the author can answer it (for example "Deshacer") until it disappears.
+ */
+export function showResultsPanelToast(message: string, action?: ResultsPanelToastAction): void {
+  clearToastTimer();
+  toastCounter += 1;
+  useResultsPanelStore.setState({
+    toast: { id: toastCounter, message, ...(action ? { action } : {}) },
+  });
+  toastTimer = setTimeout(dismissResultsPanelToast, RESULTS_PANEL_TOAST_DURATION_MS);
+}
+
+/** Removes the notice on screen, if any. */
+export function dismissResultsPanelToast(): void {
+  clearToastTimer();
+  if (useResultsPanelStore.getState().toast) {
+    useResultsPanelStore.setState({ toast: undefined });
+  }
+}
+
+/** Discards one not-applied card: gone from the list and the review memory, undoable for a few seconds. */
+export function discardResultsPanelSuggestion(cardId: string): void {
+  discardResultsPanelCards([cardId]);
+}
+
+/** Discards every not-applied card at once. */
+export function discardResultsPanelFailures(): void {
+  const failedIds: string[] = [];
+  for (const card of useResultsPanelStore.getState().cards) {
+    if (card.cardGroup === "failed") {
+      failedIds.push(card.suggestion.id);
+    }
+  }
+  discardResultsPanelCards(failedIds);
 }
 
 /** Handles safe navigation feedback for one suggestion card. */
@@ -181,6 +232,57 @@ export function whenResultsPanelResolutionsIdle(): Promise<void> {
  */
 export function queueResultsPanelWordTask(task: () => Promise<void>): Promise<void> {
   return enqueueWordTask(task);
+}
+
+function clearToastTimer(): void {
+  if (toastTimer !== undefined) {
+    clearTimeout(toastTimer);
+    toastTimer = undefined;
+  }
+}
+
+function discardResultsPanelCards(cardIds: readonly string[]): void {
+  const wanted = new Set(cardIds);
+  const cardsBefore = useResultsPanelStore.getState().cards;
+  const discarded = cardsBefore.filter(
+    (card) => wanted.has(card.suggestion.id) && card.cardGroup === "failed"
+  );
+  if (discarded.length === 0) {
+    return;
+  }
+
+  const panel = context;
+  const deps = panel.deps;
+  const removing = new Set(discarded.map((card) => card.suggestion.id));
+  const removed = (deps?.discardSuggestions([...removing]) ?? Promise.resolve([])).catch(() => []);
+  if (panel.summaryModel) {
+    shiftFailedCounts(panel.summaryModel, discarded, -1);
+  }
+  updateResultsPanelCards((cards) => cards.filter((card) => !removing.has(card.suggestion.id)));
+
+  let undone = false;
+  showResultsPanelToast(buildDiscardToastMessage(discarded.length), {
+    label: UNDO_DISCARD_LABEL,
+    run: () => {
+      // The panel was replaced meanwhile: these cards belong to a review that no longer shows.
+      if (undone || context !== panel) {
+        return;
+      }
+      undone = true;
+      if (panel.summaryModel) {
+        shiftFailedCounts(panel.summaryModel, discarded, 1);
+      }
+      updateResultsPanelCards((cards) =>
+        restoreDiscardedCards(
+          cards,
+          discarded,
+          cardsBefore.map((card) => card.suggestion.id)
+        )
+      );
+      dismissResultsPanelToast();
+      void removed.then((entries) => deps?.reinstateSuggestions(entries)).catch(() => undefined);
+    },
+  });
 }
 
 function findResultsPanelCard(cardId: string): ResultsPanelCardState | undefined {
@@ -320,47 +422,6 @@ async function certifyResolution(
         : entry
     )
   );
-}
-
-/**
- * Puts a card that Word did not confirm back where it was: before the nearest
- * card that followed it at click time and is still in that group. Followers
- * clicked after it may have left the group meanwhile.
- */
-function returnToOrigin(
-  cards: readonly ResultsPanelCardState[],
-  cardId: string,
-  origin: ResolutionOrigin
-): ResultsPanelCardState[] {
-  const moving = cards.find((entry) => entry.suggestion.id === cardId);
-  if (!moving) {
-    return [...cards];
-  }
-  const rest = cards.filter((entry) => entry.suggestion.id !== cardId);
-  const followerIndex = findNearestFollowerIndex(rest, origin);
-  if (followerIndex < 0) {
-    return [...rest, moving];
-  }
-  return [...rest.slice(0, followerIndex), moving, ...rest.slice(followerIndex)];
-}
-
-function findNearestFollowerIndex(
-  cards: readonly ResultsPanelCardState[],
-  origin: ResolutionOrigin
-): number {
-  const indexById = new Map<string, number>();
-  cards.forEach((entry, index) => {
-    if (entry.cardGroup === origin.previousGroup) {
-      indexById.set(entry.suggestion.id, index);
-    }
-  });
-  for (const followerId of origin.followerIds) {
-    const index = indexById.get(followerId);
-    if (index !== undefined) {
-      return index;
-    }
-  }
-  return -1;
 }
 
 function showResolutionStatus(

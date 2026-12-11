@@ -94,6 +94,20 @@ export interface LedgerReconciliation<TLedger> {
   changed: boolean;
 }
 
+/** An entry the author discarded, with the position it held so an undo restores it in place. */
+export interface DiscardedLedgerEntry {
+  /** Index of the entry in the ledger it was removed from. */
+  index: number;
+  entry: LedgerEntry;
+}
+
+/** Result of discarding not-applied suggestions from the ledger. */
+export interface LedgerDiscard<TLedger> {
+  ledger: TLedger;
+  /** The removed entries, oldest first; empty when nothing was discardable. */
+  discarded: DiscardedLedgerEntry[];
+}
+
 /**
  * What the document holds when the ledger is read.
  *

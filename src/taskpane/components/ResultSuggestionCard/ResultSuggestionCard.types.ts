@@ -14,6 +14,7 @@ export type ResultSuggestionCardStyles = ReturnType<typeof useResultSuggestionCa
 export type ResultSuggestionCardProps = Readonly<{
   card: ResultsPanelCardState;
   onAccept: (cardId: string) => Promise<void>;
+  onDiscard: (cardId: string) => void;
   onFeedbackCommentChange: (cardId: string, feedbackComment: string) => void;
   onNavigate: (cardId: string) => Promise<void>;
   onReject: (cardId: string) => Promise<void>;

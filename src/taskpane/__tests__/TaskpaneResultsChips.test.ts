@@ -22,6 +22,8 @@ import type { Suggestion, SuggestionSeverity } from "../../domain/suggestion/Sug
 function createResultsPanelDeps(): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue({
       status: "accepted",
       trackedChangesAffected: 1,

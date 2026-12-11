@@ -1,5 +1,7 @@
 import {
   acceptResultsPanelSuggestion,
+  discardResultsPanelFailures,
+  discardResultsPanelSuggestion,
   navigateResultsPanelSuggestion,
   rejectResultsPanelSuggestion,
   setResultsPanelFeedbackComment,
@@ -12,6 +14,7 @@ import {
   selectResultsPanelVisibleCards,
 } from "../../ResultsPanelFilters";
 import { useResolutionQueueStore } from "../../ResolutionQueueStore";
+import { buildResultsPanelSections } from "./ResultsPanel.helpers";
 import { useResultsPanelStyles } from "./ResultsPanel.styles";
 import type { ResultsPanelClasses } from "./ResultsPanel.types";
 
@@ -23,6 +26,9 @@ function useResultsPanelClasses(): ResultsPanelClasses {
     list: styles.list,
     empty: styles.empty,
     wordSlow: styles.wordSlow,
+    sectionHeader: styles.sectionHeader,
+    sectionTitle: styles.sectionTitle,
+    sectionCount: styles.sectionCount,
   };
 }
 
@@ -41,12 +47,16 @@ export function useResultsPanel() {
     cards: state.cards,
     classes,
     counts,
+    discardFailures: discardResultsPanelFailures,
+    discardSuggestion: discardResultsPanelSuggestion,
     isWordSlow,
     navigateToSuggestion: navigateResultsPanelSuggestion,
     rejectSuggestion: rejectResultsPanelSuggestion,
     setFeedbackComment: setResultsPanelFeedbackComment,
+    sections: buildResultsPanelSections(visibleCards),
     setFilter: setResultsPanelFilter,
     summaryText: state.summaryText,
+    toast: state.toast,
     toggleFeedback: toggleResultsPanelFeedback,
     visible: state.visible,
     visibleCards,
