@@ -18,6 +18,14 @@ export type AppProps = Readonly<{
   onMount?: () => void;
 }>;
 
+/** The mutually exclusive full-viewport surfaces the workflow can show. */
+export type AppSurfaces = Readonly<{
+  isHeroError: boolean;
+  isHeroProgress: boolean;
+  isIdle: boolean;
+  isRestoringReview: boolean;
+}>;
+
 /** Griffel class slots consumed by the App component. */
 export type AppClasses = Readonly<{
   workflow: string;

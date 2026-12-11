@@ -66,3 +66,8 @@ export function selectIsReviewFinished(
     state.cards.every((card) => card.cardGroup !== "active" && !card.isResolving)
   );
 }
+
+/** Whether any card is already processed or not applied, so a new analysis would drop it. */
+export function selectHasSettledCards(cards: readonly ResultsPanelCardState[]): boolean {
+  return cards.some((card) => card.cardGroup !== "active");
+}

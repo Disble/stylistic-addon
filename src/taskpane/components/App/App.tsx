@@ -5,7 +5,6 @@ import { AnalyzeSection } from "../AnalyzeSection";
 import { CleanupSection } from "../CleanupSection";
 import { DisableTrackChangesSection } from "../DisableTrackChangesSection";
 import { HeroEmptyState } from "../HeroEmptyState";
-import { ProgressPanel } from "../ProgressPanel";
 import { ResultsPanel } from "../ResultsPanel";
 import { ReviewRestoringSkeleton } from "../ReviewRestoringSkeleton";
 import { SelectionPreview, useSelectionPreview } from "../SelectionPreview";
@@ -23,9 +22,9 @@ import { useApp, useAppClasses } from "./App.hooks";
  * Picks one of five workflow surfaces based on shell state:
  * - `isRestoringReview` → `ReviewRestoringSkeleton` while the saved review is read on open
  * - `isIdle` → `HeroEmptyState` with the analyze CTA
- * - `isHeroProgress` → `AnalysisProgressHero` while analyzing and no cards exist
+ * - `isHeroProgress` → `AnalysisProgressHero` while analyzing, with or without earlier cards
  * - `isHeroError` → `AnalysisErrorState` when an analysis attempt failed
- * - otherwise → analyze CTA + compact progress strip + results list
+ * - otherwise → analyze CTA + results list
  *
  * Preserves the legacy `#app-body` DOM anchor so `taskpane.css` can keep owning the
  * outer flex layout (height chain + padding) without a port through Griffel.
@@ -110,11 +109,6 @@ export function App({
           <>
             {analyzeSection}
             {selectionPreviewSection}
-            <ProgressPanel
-              onCancelAnalysis={onCancelAnalysis}
-              onRetryAnalysisQuery={onRetryAnalysisQuery}
-              progress={shellState.progress}
-            />
             <ResultsPanel />
           </>
         )}

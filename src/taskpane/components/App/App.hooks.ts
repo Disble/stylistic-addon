@@ -3,6 +3,7 @@ import { selectIsReviewFinished } from "../../ResultsPanelFilters";
 import { useResultsPanelStore } from "../../ResultsPanelStore";
 import { useTaskpaneShellStore } from "../../TaskpaneShellStore";
 import { setTaskpaneView, useTaskpaneViewStore } from "../../TaskpaneViewStore";
+import { resolveAppSurfaces } from "./App.helpers";
 import { useAppStyles } from "./App.styles";
 import type { AppClasses } from "./App.types";
 
@@ -18,8 +19,7 @@ export function useAppClasses(): AppClasses {
 /**
  * Aggregates the reactive state and callbacks consumed by the App shell:
  * shell flags, active top-level view, and view-toggle handlers.
- * Computes mutually-exclusive surface flags (`isIdle`, `isHeroError`,
- * `isHeroProgress`) so the App template chooses one fullscreen surface at a
+ * Computes mutually-exclusive surface flags (`resolveAppSurfaces`) so the App template chooses one fullscreen surface at a
  * time and avoids stacking the compact analyze CTA on top of a hero state.
  */
 export function useApp() {
@@ -27,27 +27,10 @@ export function useApp() {
   const viewState = useTaskpaneViewStore();
   const resultsVisible = useResultsPanelStore((state) => state.visible);
   const isReviewFinished = useResultsPanelStore(selectIsReviewFinished);
-  const hasResultCards = useResultsPanelStore((state) => state.cards.length > 0);
-
-  const isHeroError =
-    shellState.analysisError.visible &&
-    !shellState.isAnalyzeLoading &&
-    !shellState.progress.visible &&
-    !resultsVisible;
-
-  const isHeroProgress =
-    !shellState.analysisError.visible &&
-    (shellState.progress.visible || shellState.isAnalyzeLoading) &&
-    !hasResultCards;
-
-  const isIdle =
-    !shellState.isAnalyzeLoading &&
-    !shellState.progress.visible &&
-    !shellState.analysisError.visible &&
-    !resultsVisible;
-
-  // The saved review is still unread: the empty home screen would flash before its cards.
-  const isRestoringReview = isIdle && shellState.isRestoringReview;
+  const { isHeroError, isHeroProgress, isIdle, isRestoringReview } = resolveAppSurfaces(
+    shellState,
+    resultsVisible
+  );
 
   const handleOpenSettings = React.useCallback(() => {
     setTaskpaneView("settings");

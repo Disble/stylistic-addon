@@ -11,6 +11,10 @@ export const INITIAL_RESULTS_PANEL_STATE: ResultsPanelState = {
 /** How long a toast stays on screen before it disappears by itself. */
 export const RESULTS_PANEL_TOAST_DURATION_MS = 6000;
 
+/** Notice shown when a new analysis replaced the settled cards of an earlier review. */
+export const NEW_REVIEW_NOTICE =
+  "Empezó una revisión nueva. La anterior se cerró y su historial ya no se guarda.";
+
 /** Label of the toast button that brings discarded cards back. */
 export const UNDO_DISCARD_LABEL = "Deshacer";
 

@@ -7,12 +7,17 @@ import type { PipelineContext } from "../domain/pipeline/PipelineContext";
 import type { PipelineObserver } from "../domain/pipeline/PipelineEvents.types";
 import { PipelineEventEmitter } from "../domain/pipeline/PipelineEvents";
 import { DEFAULT_MAX_CHUNK_SIZE, POLL_INTERVAL_MS } from "../infrastructure/config";
+import { selectHasSettledCards } from "./ResultsPanelFilters";
 import {
+  getResultsPanelState,
   hideResultsPanel,
   queueResultsPanelWordTask,
   restoreResultsPanel,
+  revealResultsPanel,
+  showResultsPanelToast,
   whenResultsPanelResolutionsIdle,
 } from "./ResultsPanelStore";
+import { NEW_REVIEW_NOTICE } from "./ResultsPanelStore.constants";
 import { buildApplyStatusMessage, renderResultsPanel } from "./SuggestionCardRenderer";
 import type {
   PublishedAnalysis,
@@ -109,6 +114,9 @@ async function publishAnalysisResults(
   analysis: PublishedAnalysis
 ): Promise<void> {
   try {
+    // Recording drops the earlier review's processed and not-applied entries; the
+    // cards still on screen are that review, read before the panel is replaced.
+    const dropsSettledCards = selectHasSettledCards(getResultsPanelState().cards);
     const ledger = await recordAnalysisInLedger(runtime, analysis);
 
     if (ledger) {
@@ -117,6 +125,10 @@ async function publishAnalysisResults(
         disableTrackChangesCtaVisible:
           analysis.applyResult.documentState === "ready-to-disable-track-changes",
       });
+      if (dropsSettledCards) {
+        // After the restore: replacing the panel clears any toast.
+        showResultsPanelToast(NEW_REVIEW_NOTICE);
+      }
     } else {
       renderResultsPanel(
         analysis.suggestions,
@@ -249,7 +261,7 @@ export async function handleCancelAnalysis(
   }
 
   showTaskpaneStatus("Análisis cancelado en backend.", "success");
-  hideResultsPanel();
+  revealResultsPanel();
 }
 
 /** Reads a retryable analysis again and waits for it to finish, without starting a new one. */
@@ -329,6 +341,7 @@ export async function handleRetryAnalysisQuery(
 
   if (outcome.kind === "canceled-locally" || outcome.snapshot.status === "canceled") {
     showTaskpaneStatus("Análisis cancelado por el usuario.", "success");
+    revealResultsPanel();
     return;
   }
 
@@ -343,10 +356,12 @@ export async function handleRetryAnalysisQuery(
     clearTaskpaneProgress();
     showTaskpaneAnalysisError(reason, "full-retry");
     showTaskpaneStatus(reason, "error");
+    revealResultsPanel();
     return;
   }
 
   showTaskpaneStatus(reason, "success");
+  revealResultsPanel();
 }
 
 /** Runs the main analysis pipeline and republishes state through the taskpane stores. */
@@ -403,6 +418,10 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
       } else {
         clearTaskpaneAnalysisError();
       }
+      // A query retry is offered on the error screen, which the cards would cover.
+      if (retryKind !== "retry-query") {
+        revealResultsPanel();
+      }
 
       const hasAbortError = Boolean(retryKind) || (ctx.chunkErrors?.length ?? 0) > 0;
       const statusType: "success" | "error" = hasAbortError ? "error" : "success";
@@ -442,6 +461,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
     const message = toTaskpaneUserMessage(error);
     showTaskpaneAnalysisError(message, "full-retry");
     showTaskpaneStatus(message, "error");
+    revealResultsPanel();
   } finally {
     if (!resultsPublished && ctx.result) {
       // Apply ran but the results were never shown: its suggestions still need their comments.

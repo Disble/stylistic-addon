@@ -132,6 +132,13 @@ export function hideResultsPanel(): void {
   useResultsPanelStore.setState({ visible: false });
 }
 
+/** Shows the panel again with the cards it held, if it held any (an analysis ended without results). */
+export function revealResultsPanel(): void {
+  if (useResultsPanelStore.getState().cards.length > 0) {
+    useResultsPanelStore.setState({ visible: true });
+  }
+}
+
 /** Selects which chip filter the user wants applied to the visible cards. */
 export function setResultsPanelFilter(filter: ResultsPanelFilter): void {
   useResultsPanelStore.setState({ activeFilter: filter });

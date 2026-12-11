@@ -124,13 +124,15 @@ surfaces are mutually exclusive at the App level:
 - **`view === "main"`** → analysis workflow (analyze CTA,
   selection preview, progress, results, cleanup CTAs, status bar) plus a
   persistent bottom `SettingsToolbar` exposing the gear icon. The workflow
-  itself has two presentational modes derived from runtime state: an **idle
+  itself has three presentational modes derived from runtime state
+  (`resolveAppSurfaces`): an **analysis** mode (`AnalysisProgressHero`, the one
+  full waiting screen, shown for every analysis whether or not cards were on
+  screen; the earlier cards come back when it ends without results); an **idle
   hero** mode (`HeroEmptyState` wrapping the analyze CTA and selection chip
   around a brand illustration) when no analysis is running, no progress is
   visible, and no results have been rendered; and an **active** mode (flat
-  `AnalyzeSection` → `SelectionPreview` → `ProgressPanel` → `ResultsPanel`
-  layout) once the user has triggered analysis or there are results on
-  screen. The branch is owned by the `App` shell via an `isIdle` selector
+  `AnalyzeSection` → `SelectionPreview` → `ResultsPanel`
+  layout) while there are results on screen. The branch is owned by the `App` shell via an `isIdle` selector
   composed from `TaskpaneShellStore` and `ResultsPanelStore`. While the pane
   opens, an idle workflow shows `ReviewRestoringSkeleton` instead of the hero
   until the bootstrap has read the review saved in the document
