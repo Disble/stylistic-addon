@@ -2,6 +2,7 @@ import type { SuggestionApplicationFailure } from "../../../domain/DocumentAppli
 import type { SuggestionSeverity } from "../../../domain/suggestion/Suggestion.types";
 import type { ResultsPanelCardState } from "../../ResultsPanelStore.types";
 import {
+  FAILURE_REASON_TEXT,
   RESULT_SUGGESTION_CARD_DIACRITIC_PATTERN,
   RESULT_SUGGESTION_CARD_SEVERITY_LABEL,
 } from "./ResultSuggestionCard.constants";
@@ -117,4 +118,13 @@ export function resolveStatusIconClass(
   if (state === "failed") return styles.statusIconFailed;
   if (state === "not-found") return styles.statusIconNotFound;
   return "";
+}
+
+/**
+ * The detail line under a failed card: nothing for a real not-found (its label
+ * already says it), the fixed text for a reason with one, else the message.
+ */
+export function getFailureDetail(failure: SuggestionApplicationFailure): string | null {
+  if (failure.reason === "not-found") return null;
+  return FAILURE_REASON_TEXT[failure.reason] ?? failure.message;
 }

@@ -191,4 +191,37 @@ describe("taskpane suggestion presentation", () => {
     ]);
     expect(renderCardMarkup("s-missing")).toContain("No encontrado: &quot;faltante&quot;");
   });
+
+  it.each([
+    ["paragraph-changed", "El párrafo cambió. Vuelve a analizarlo."],
+    ["conflict", "En conflicto con otra sugerencia del mismo texto."],
+    ["ambiguous", "El texto aparece varias veces en el párrafo."],
+    ["unsupported-paragraph-edit", "Los cambios entre párrafos aún no se pueden aplicar."],
+  ] as const)("shows the exact text of the %s failure on the card", (reason, text) => {
+    const suggestion = makeSuggestion({ id: "s-fail", anchor: "texto" });
+
+    setResultsPanelData(
+      [suggestion],
+      {
+        successCount: 0,
+        failedSuggestions: [{ suggestion, reason, message: "internal message" }],
+        pendingAfter: {
+          pendingStylisticArtifacts: 0,
+          hasPendingStylisticArtifacts: false,
+          trackChangesActive: true,
+        },
+        documentState: "pending-review",
+        trackChangesActivatedForBatch: true,
+        pendingComments: [],
+      },
+      [],
+      false,
+      createResultsPanelDeps()
+    );
+
+    const markup = renderCardMarkup("s-fail");
+
+    expect(markup).toContain(text);
+    expect(markup).not.toContain("internal message");
+  });
 });

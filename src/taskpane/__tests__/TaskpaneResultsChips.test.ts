@@ -192,4 +192,45 @@ describe("results panel chip filter", () => {
     expect(markup).toContain('data-active="true"');
     expect(markup).toContain('aria-pressed="true"');
   });
+
+  it("labels the failed chip as not applied, counting every suggestion that was not applied", () => {
+    const counts = { all: 3, high: 0, medium: 0, low: 0, accepted: 0, rejected: 0, failed: 3 };
+
+    const markup = renderToStaticMarkup(
+      React.createElement(ResultsSummaryChips, {
+        activeFilter: "all",
+        counts,
+        onFilterChange: () => {},
+        summaryText: "Resumen accesible",
+      })
+    );
+
+    expect(markup).toContain("No aplicadas");
+    expect(markup).toContain("Mostrar sugerencias no aplicadas (3)");
+    expect(markup).not.toContain("No encontradas");
+  });
+
+  it("counts a card failed for a new reason in the failed bucket", () => {
+    const suggestion = suggestionWithSeverity("cf", "high");
+    setResultsPanelData(
+      [suggestion],
+      {
+        successCount: 0,
+        failedSuggestions: [{ suggestion, reason: "conflict", message: "conflict" }],
+        pendingAfter: {
+          pendingStylisticArtifacts: 0,
+          hasPendingStylisticArtifacts: false,
+          trackChangesActive: true,
+        },
+        documentState: "pending-review",
+        trackChangesActivatedForBatch: true,
+        pendingComments: [],
+      },
+      [],
+      false,
+      createResultsPanelDeps()
+    );
+
+    expect(computeResultsPanelChipCounts(getResultsPanelState().cards).failed).toBe(1);
+  });
 });

@@ -21,7 +21,7 @@ import {
   SearchInfoFilled,
 } from "@fluentui/react-icons";
 import { STATUS_ICON_LABEL } from "./ResultSuggestionCard.constants";
-import { getFailedSuggestionCopy } from "./ResultSuggestionCard.helpers";
+import { getFailedSuggestionCopy, getFailureDetail } from "./ResultSuggestionCard.helpers";
 import type { CardVisualState, ResultSuggestionCardProps } from "./ResultSuggestionCard.types";
 import { useResultSuggestionCard } from "./ResultSuggestionCard.hooks";
 
@@ -60,7 +60,7 @@ export function ResultSuggestionCard({
       return <></>;
     }
 
-    const failureDetail = failure?.reason === "not-found" ? null : failure?.message;
+    const failureDetail = getFailureDetail(failure);
 
     return (
       <>

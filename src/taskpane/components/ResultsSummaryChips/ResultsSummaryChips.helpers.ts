@@ -66,9 +66,9 @@ export function buildResultsSummaryChips(
   if (counts.failed > 0) {
     chips.push({
       filter: "failed",
-      label: "No encontradas",
+      label: "No aplicadas",
       count: counts.failed,
-      ariaLabel: `Mostrar sugerencias no encontradas (${counts.failed})`,
+      ariaLabel: `Mostrar sugerencias no aplicadas (${counts.failed})`,
       tone: "warning",
     });
   }
