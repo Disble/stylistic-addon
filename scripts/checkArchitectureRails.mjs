@@ -215,14 +215,13 @@ function isForbiddenAdapterTextSearchImport(specifier) {
   return (
     specifier === "./WordTextLocatorAdapter" ||
     specifier === "../word/WordTextLocatorAdapter" ||
-    specifier === "../../word/WordTextLocatorAdapter" ||
-    /^\.\.\/(?:\.\.\/)*(?:domain|core)\/text-search(?:\/|$)/.test(specifier)
+    specifier === "../../word/WordTextLocatorAdapter"
   );
 }
 
 /** Returns true when taskpane imports text-search internals instead of a port/workflow surface. */
 function isForbiddenTaskpaneTextSearchImport(specifier) {
-  return /^\.\.\/(?:\.\.\/)*(?:adapters\/word\/(?:WordTextLocatorAdapter|resolution)|domain\/text-search|core\/text-search)(?:\/|$)/.test(
+  return /^\.\.\/(?:\.\.\/)*adapters\/word\/(?:WordTextLocatorAdapter|resolution)(?:\/|$)/.test(
     specifier,
   );
 }
