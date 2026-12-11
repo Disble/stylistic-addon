@@ -1,7 +1,7 @@
 # Suggestion addressing (architecture analysis)
 
 Objective: find the architectural causes behind the "No encontrada" family and the 259-character apply failure, and replace the accumulated compensations with one simple, validated design.
-Status: revision 2 of the analysis. Authorized so far: P0 (measure) and, in P1, rows 7 (L4), 1, 4 and the unused candidates of 10 (L10). Branch `refactor/suggestion-addressing`. Nothing else is authorized. Revision 1 (sha256 `7b6505a3…`) was judged (see `## Judgment Day`); revision 2 folds in the confirmed findings and S4, and has not been re-judged. Test runner for any later work: `bun run test` (Vitest), `bun run validate`.
+Status: revision 2 of the analysis. Authorized so far: P0 (measure) and, in P1, rows 7 (L4), 1, 4 and the unused candidates of 10 (L10), and rows 2 and 3 (L13; measured in M5, the deletion of row 2 waits for the user's decision). Branch `refactor/suggestion-addressing`. Nothing else is authorized. Revision 1 (sha256 `7b6505a3…`) was judged (see `## Judgment Day`); revision 2 folds in the confirmed findings and S4, and has not been re-judged. Test runner for any later work: `bun run test` (Vitest), `bun run validate`.
 
 ## Specs
 
@@ -66,10 +66,10 @@ What S4 calls "tiritas". Each is kept, replaced or deleted by evidence, not by o
 | # | Mechanism | Where | Evidence to decide |
 |---|---|---|---|
 | 1 | Relaxed search (`ignorePunct`, `ignoreSpace`). **Deleted (L10)** | `WordTextLocatorAdapter.ts` | how many locates it resolves, and whether the range it returns is the exact text |
-| 2 | Whitespace-insensitive scan, quote and diacritic normalization | `TextSearchCore.ts:21-103` | how many locates need it; which normalization actually differed |
-| 3 | Locator shortening to a unique prefix | `TextSearchCore.ts:108-129` | how many contexts and anchors exceed 256 characters |
+| 2 | Whitespace-insensitive scan, quote and diacritic normalization. **Measured (M5): one correct use, one harmful; decision open (L13)** | `TextSearchCore.ts:21-103` | how many locates need it; which normalization actually differed |
+| 3 | Locator shortening to a unique prefix. **Measured (M5): serves nothing; deletion authorized (L13), not committed yet** | `TextSearchCore.ts:108-129` | how many contexts and anchors exceed 256 characters |
 | 4 | First-alphanumeric retry. **Deleted (L10)** | `WordTextLocatorAdapter.ts` | whether it ever resolves a locate |
-| 5 | Paragraph expansion and retry-in-paragraph | `SuggestionTextRangeLocator.ts:120-164` | how often; how often the paragraph holds the anchor more than once |
+| 5 | Paragraph expansion and retry-in-paragraph. **Unreachable in the corpus once row 3 is gone (M5)** | `SuggestionTextRangeLocator.ts:120-164` | how often; how often the paragraph holds the anchor more than once |
 | 6 | Context ordering | `BatchApplyOrchestrator.helpers.ts:28-46` | needed while targets are searched in mutated text; gone when they are not |
 | 7 | Position hints. **Deleted (L5)** | `BatchApplyOrchestrator.ts`, `WordAdapter.ts:108-155`, `Suggestion.types.ts:14-32` | proven dead statically (F7): deletable with no behavior change |
 | 8 | Context rebase and post-mutation re-read | `BatchApplyOrchestrator.helpers.ts:79-190`, `ApplySuggestionCommand.ts:353-368` | how many locates the rebased context rescues |
@@ -260,6 +260,51 @@ Navigation (row 17) uses the same locator through the same context-then-anchor p
 
 Limits: one host (Word for Windows desktop, this machine's build). Row 10's other candidates existed for a range that Word returns holding both sides of a replace; it did not happen in 591 replaces. If a host does that, the apply now fails with "No se pudo aislar el texto insertado de la sugerencia" instead of searching for another range. No analysed text crossed a change of character formatting.
 
+### M5. Before and after deleting rows 2 and 3 (2026-12-10)
+
+Question: what does the apply path lose and gain without the scan and the prefix shortening?
+
+Method: as M4, on the same corpus (20 analyses, 384 suggestions) and a scratch copy of the same old copy of the manuscript (same hash before and after; all scratch data deleted afterwards). Three code states were run in both documents:
+
+- before: `01e8e7f`;
+- full deletion: `locate` is one exact Word search and nothing else (local branch `tmp/candidate-full-deletion`, `0604d50`, validated: `bun run validate` exit 0, `bun run test` 96 files, 770 of 770);
+- only row 3: the scan stays, and a slice longer than Word's limit is not found (measured only, no tests written).
+
+| | Scratch document | Copy of the manuscript |
+|---|---|---|
+| Suggestions | 384 | 319 |
+| Applied / failed, before | 367 / 17 | 302 / 17 |
+| Applied / failed, full deletion | 364 / 20 | 301 / 18 |
+| Applied / failed, only row 3 | 367 / 17 | 302 / 17 |
+| Outcome or message changed, full deletion | 4 | 3 |
+| Outcome or message changed, only row 3 | 1 | 1 |
+| Analyses whose resulting text changed, full deletion | 2 of 20 | 1 of 15 |
+| Analyses whose resulting text changed, only row 3 | 0 of 20 | 0 of 15 |
+| Reads of the whole body text, before → full deletion | 61 → 0 | 49 → 0 |
+| Word searches, before → full deletion | 1,136 → 1,130 | 939 → 935 |
+
+The undo restored the body text of the copy 15 of 15 times in each of the three runs.
+
+The suggestions that change under the full deletion:
+
+| Suggestion | Shape | Before | Full deletion |
+|---|---|---|---|
+| `aec7a38e` (scratch run only: its analysis is not in the copy) | the context runs into the next paragraph; the anchor sits inside one paragraph | applied, correctly: the scan found the context | "Anchor no encontrado en el contexto" |
+| `3c6f9861` | comment-only; the anchor crosses two paragraph breaks | scratch: applied; copy: `GeneralException` | not found, in both |
+| `09525ac7` | the anchor is a comma and two spaces; Word's exact search finds it in the context and does not find it inside the wrapper just created around it | the scan returned 1 of its 3 characters and the apply reported success | "No se pudo re-localizar el anchor dentro del wrapper operacional" |
+| `e838ba27` | 259 characters, context equal to anchor | a wrapper was created on a prefix, then "No se pudo re-localizar el anchor…" | not found; no wrapper is created |
+
+`656ac4d0` fails the same way in every run; only its diagnostic anchor search changes. "Only row 3" changes `e838ba27` alone, as above.
+
+What M5 decides:
+
+- **Row 3 serves nothing.** Removing it alone changes one failure into an earlier, cleaner one. Word rejects the 259-character text; the rejection is caught, and the rest of the batch runs as before.
+- **Row 2 has one correct use.** The read boundary writes a paragraph break as two line feeds (plus the paragraph's tab); Word has a paragraph mark there. A context that crosses a break is therefore never found by the exact search, and the scan is what finds it. 3 of the 384 contexts cross a break. In 1 the anchor stays inside one paragraph, and that suggestion applies today (it is not among the 17 reported failures). Without the scan it is not found.
+- **Row 2 has one harmful use**: `09525ac7`, a wrong extent reported as success. 2 of the 384 anchors begin or end with whitespace.
+- **M3's "rows 2 and 3 placed nothing correctly" was true of the copy only.** The copy does not hold `aec7a38e`'s analysis. The scratch run did, and M2 counted it among the scan's placements without separating it from the two whose anchor also crosses the break.
+- **Row 5 did not fire** once row 3 was gone, in either candidate: its only trigger in the corpus was the shortened match of the 259-character text.
+- The limits of M4 apply: one host, and no analysed text crosses a change of character formatting.
+
 ## Target design
 
 One principle: **the location is fixed once, against text that does not change; Word is then asked only for exact things.** Matching model text to document text is still text matching. The difference is that it happens once, in pure code, against an immutable snapshot, where a second match is visible.
@@ -364,7 +409,7 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 | ID | Stage | Depends on | Outcome | Status |
 |---|---|---|---|---|
 | P0 | Measure: counters per apply path and a replay corpus on a copy | — | a number for every row of the inventory | authorized (L4), inline; M1 done (L6), M2 done (L8), M3 done (L9); rows 9, 11, 12, 16, 17 unmeasured |
-| P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); rows 1, 4 and 10's unused candidates authorized (L10), inline, done (L10); other rows not authorized |
+| P1 | Clean: delete what is proven unused (row 7 now; other rows as P0 shows), with their tests | P0 for all but row 7 | less code, same behavior, proven by replay | row 7 authorized (L4), inline, done (L5); rows 1, 4 and 10's unused candidates authorized (L10), inline, done (L10); rows 2 and 3 authorized (L13), measured (M5), not committed: row 2's deletion costs one working case and waits for the user; other rows not authorized |
 | P2 | Validate: lab checks H1 to H6 on a copy; answer Q1 to Q10 and D1 to D5 | P0 | a design with no open question | not authorized |
 | P3 | Replace the locate path with the target design in one apply entry point; delete the old path in the same change | P1, P2 | both root causes fixed; replay shows no unintended loss | not authorized |
 | P4 | Docs: rewrite `docs/architecture.md` §4 and §7 around the result | P3 | one description of how locating works | not authorized |
@@ -383,3 +428,4 @@ Order follows S4: measure, clean, validate, then replace. Only the rows marked a
 - L10 (2026-12-10): To "¿borro ya la búsqueda relajada, el reintento alfanumérico y los dos candidatos sin uso del resolver, con sus tests, repitiendo ambas pruebas antes y después?" the user answered "Ok, que sigue? Porque me voy a ocupar", taken as yes. Deleted: the relaxed search and the first-alphanumeric retry in `WordTextLocatorAdapter` (with `findFirstAlphanumericOffset` and its tests), and the wrapper and paragraph candidates of `ApplySuggestionReplaceRangeResolver` (with its unused `isCurrentOnlyReviewedRange`, the locator dependency and two log methods). Tests: three locator tests rewritten for "exact search, then the scan" (RED first), the two resolver tests replaced by one that expects a failure without a second search (RED first), one navigation test changed from a sync count to the search it issues. `docs/architecture.md` and `docs/TELEMETRY.md` no longer describe the deleted steps. `bun run validate` exit 0; `bun run test` 97 files, 781 of 781. M4: both replays identical before and after. Route: inline. Risk: item 3 (the locator is shared by apply and navigation; navigation was reasoned, not run).
 - L11 (2026-12-10): Independent verification of `5426ee7` (read-only, against its parent): no blocker. `locate` is equivalent to the old one except where the relaxed search or the retry returned a range; the replace resolver is equivalent whenever the range Word returned passed, and a failure leaves the same state as the old three-candidate failure. `bun run test` 781 of 781 and `bunx tsc --noEmit` clean, run by the verifier. One leftover fixed here: two sentences of `docs/architecture.md` still named `findFirstAlphanumericOffset`. `docs/word-search-refactor-task-list.md` also names it and stays as it is: it declares itself a historical planning artifact. Two findings for the inventory, not acted on: `navigateToText` with a plain string has no caller in `src` (`ResultsPanelStore` always passes the suggestion), and `SuggestionResolutionObserver` receives a text locator it never uses. Not verified by anyone: navigation in Word.
 - L12 (2026-12-10): Native review of `5426ee7` and `a621249` together (assessed high by escalation, item 3; the user chose "Revisar este cambio"; lenses resilience and reliability; lineage `review-b53ef678fcd39242`): approved and acknowledged, no correction opened. Five advisory findings, none blocking, left as later work: (1) and (2), both lenses: if a host returns a replace range that still holds the original side, the apply now fails after the replace was issued, with the tracked change in the document and no annotation, where the old code tried two more ranges first; the evidence that it does not happen (591 replaces) is from one host. (3) If Word rejects the locator the scan derived, `locate` returns nothing, with the same one-host caveat; navigation shares it and was not run. (4) Any counter keyed on the removed "resolver selected" console line would read zero (the lab probe's is the only one known). (5) The resolver test's title says "without searching for another" but asserts only the failure and that the other range got no content control. Open for the user: whether a failed isolation should undo the replace it has already issued; that was already true when all three candidates failed.
+- L13 (2026-12-10): The user answered "Claro" to: "El siguiente paso que recomiendo es borrar el escaneo ignorando espacios y el acortado a prefijo. En la copia real no ubicaron nada bien, y su único 'éxito' es el anchor de 3 caracteres marcado con 1. Al quitarlos, ese caso pasaría a ser un fallo visible, y los textos de más de 256 caracteres o que cruzan párrafos seguirían fallando, con otro mensaje. ¿Los borro con el mismo método de antes y después?" The before and after (M5) showed a loss that question did not state: a context that runs into the next paragraph, with its anchor inside one paragraph, applies today through the scan and would stop applying (1 of 384). The question said cross-paragraph texts "seguirían fallando"; that holds for the two whose anchor crosses the break, not for this one. So the full deletion was written, validated and measured, and parked on the local branch `tmp/candidate-full-deletion` (`0604d50`) instead of this branch; the alternative that deletes only row 3 was measured too. The choice between them goes back to the user. The lab probe now records the locator's internal steps only when the locator has them (uncommitted in the lab repository). Route: inline. Risk: item 3 (the locator is shared by apply and navigation; navigation was not run).
