@@ -143,6 +143,7 @@ export class ApplySuggestionCommand {
             success: false,
             commandId: this.id,
             error: operationalWrapperResult.error,
+            coveredByExistingContentControl: true,
           };
         }
 

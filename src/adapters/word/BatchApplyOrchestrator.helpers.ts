@@ -34,7 +34,7 @@ export function sortByContextPosition(
     .map(({ suggestion }) => suggestion);
 }
 
-/** Infers a stable failure reason from a failed command result. */
+/** Names the failure reason a failed command result carries. */
 export function inferApplicationFailureReason(
   commandResult: CommandResult
 ): SuggestionApplicationFailureReason {
@@ -42,13 +42,7 @@ export function inferApplicationFailureReason(
     return "not-found";
   }
 
-  const message = commandResult.error?.toLowerCase() ?? "";
-
-  if (message.includes("content control")) {
-    return "covered-by-existing-cc";
-  }
-
-  return "command-error";
+  return commandResult.coveredByExistingContentControl ? "covered-by-existing-cc" : "command-error";
 }
 
 /**

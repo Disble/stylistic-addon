@@ -267,6 +267,7 @@ describe("ApplySuggestionCommand search behavior", () => {
       success: false,
       commandId: "s1",
       error: "Anchor cubierto por un Content Control existente",
+      coveredByExistingContentControl: true,
     });
     expect(env.anchorRange.insertText).not.toHaveBeenCalled();
   });

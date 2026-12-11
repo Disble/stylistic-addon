@@ -140,6 +140,9 @@ export interface CommandResult {
 
   /** Locate diagnosis when the command failed because its text was not found. */
   locateFailure?: LocateFailureDiagnosis;
+
+  /** Set when the command refused because an existing content control covers its target. */
+  coveredByExistingContentControl?: true;
 }
 
 /** A reversible document operation (Command pattern). */

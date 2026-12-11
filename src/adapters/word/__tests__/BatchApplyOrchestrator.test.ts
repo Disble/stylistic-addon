@@ -152,6 +152,26 @@ describe("BatchApplyOrchestrator", () => {
     expect(result.trackChangesActivatedForBatch).toBe(true);
   });
 
+  it("reports a Word error as a command error even when its text names a content control", async () => {
+    const orchestrator = makeOrchestrator();
+    const suggestion = makeSuggestion("s-word-error");
+    hoistedCommandMocks.execute.mockResolvedValueOnce({
+      success: false,
+      commandId: "s-word-error",
+      error: "GeneralException: the content control cannot be modified",
+    });
+
+    const result = await orchestrator.run([suggestion]);
+
+    expect(result.failedSuggestions).toEqual([
+      {
+        suggestion,
+        reason: "command-error",
+        message: "GeneralException: the content control cannot be modified",
+      },
+    ]);
+  });
+
   it("carries the locate diagnosis of a command into its not-found failure", async () => {
     const orchestrator = makeOrchestrator();
     const suggestion = makeSuggestion("s-stale");
@@ -241,6 +261,7 @@ describe("BatchApplyOrchestrator", () => {
         success: false,
         commandId: "s-covered",
         error: "Anchor cubierto por un Content Control existente",
+        coveredByExistingContentControl: true,
       })
       .mockResolvedValueOnce({
         success: true,

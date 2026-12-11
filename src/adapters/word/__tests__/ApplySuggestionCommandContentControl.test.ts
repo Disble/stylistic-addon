@@ -99,7 +99,12 @@ describe("ApplySuggestionCommand content-control recovery", () => {
 
     const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
 
-    expect(result).toMatchObject({ success: false, commandId: "s1" });
+    expect(result).toEqual({
+      success: false,
+      commandId: "s1",
+      error: "Anchor cubierto por un Content Control existente",
+      coveredByExistingContentControl: true,
+    });
     expect(coveredParentCC.delete).not.toHaveBeenCalled();
     expect(env.context.document.body.search).toHaveBeenCalledTimes(1);
     expect(freshAnchor.insertText).not.toHaveBeenCalled();
@@ -240,6 +245,7 @@ describe("ApplySuggestionCommand content-control recovery", () => {
       success: false,
       commandId: "replace-dup",
       error: "Anchor cubierto por un Content Control existente",
+      coveredByExistingContentControl: true,
     });
     expect(coveredAnchor.insertText).not.toHaveBeenCalled();
   });
