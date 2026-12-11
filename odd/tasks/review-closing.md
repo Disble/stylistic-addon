@@ -22,7 +22,7 @@ Approved mockup: https://claude.ai/artifact/1t9ZqNoM6sJmgyVrN5niGC (screens 1-5 
 |---|---|---|---|---|
 | T1 | S1, S2, S9 | delegated (context backstop) | done: RED 8 domain + 12 store + 3 component files + 2 wiring tests, GREEN 804/804, validate exit 0 | 99bd5ab |
 | T2 | S3, S4, S7, S9 | delegated (context backstop) | done: RED finished-state, dialog, closing and memory tests, GREEN 824/824, validate exit 0 | 0a0b3d9 |
-| T3 | S5, S6, S8 | delegated (context backstop) | done: RED 5 outcome tests + App.helpers module, GREEN 838/838, validate exit 0 | this commit |
+| T3 | S5, S6, S8 | delegated (context backstop) | done: RED 5 outcome tests + App.helpers module, GREEN 838/838, validate exit 0 | cc2cfd1 |
 
 Route evidence: the parent session is past the long-session context backstop, so each task goes to one bounded writer, one after another (they share `ResultsPanelStore` and `App`, so they cannot run in parallel). The parent owns git and commits each task.
 
