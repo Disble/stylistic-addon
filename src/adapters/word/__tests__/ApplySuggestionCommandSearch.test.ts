@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApplySuggestionCommand } from "../ApplySuggestionCommand";
 import {
   createRange,
+  createSearchMock,
   installWordContext,
   makeSuggestion,
 } from "./ApplySuggestionCommandTestHelper";
@@ -191,6 +192,30 @@ describe("ApplySuggestionCommand search behavior", () => {
       error: "Anchor no encontrado en el contexto",
       locateFailure: { stage: "anchor", observedText: "Contexto con texto original." },
     });
+  });
+
+  it("searches the anchor only inside the located context, never in its paragraph", async () => {
+    const anchorInParagraph = createRange({ text: "texto original" });
+    const partialContext = createRange({
+      text: "Contex",
+      paragraphText: "Contexto con texto original.",
+      searchSequence: [[]],
+    });
+    const paragraphSearch = createSearchMock([[anchorInParagraph]]);
+    Object.assign(paragraphOf(partialContext), { search: paragraphSearch });
+    installWordContext({ contextSearchSequence: [[partialContext]] });
+
+    const result = await new ApplySuggestionCommand(makeSuggestion(), textLocator).execute();
+
+    expect(result).toEqual({
+      success: false,
+      commandId: "s1",
+      error: "Anchor no encontrado en el contexto",
+      locateFailure: { stage: "anchor", observedText: "Contexto con texto original." },
+    });
+    expect(partialContext.search).toHaveBeenCalledTimes(1);
+    expect(paragraphSearch).not.toHaveBeenCalled();
+    expect(anchorInParagraph.insertText).not.toHaveBeenCalled();
   });
 
   it("uses body search for context and context search for anchor before replacing text", async () => {

@@ -1,6 +1,6 @@
 import type { LocateFailureDiagnosis } from "../../../domain/DocumentApplication.types";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
-import type { TextLocator, WordSearchContainer } from "../WordTextLocatorContext.types";
+import type { TextLocator } from "../WordTextLocatorContext.types";
 import type {
   SuggestionTextLocation,
   SuggestionTextRangeLocatorOptions,
@@ -12,8 +12,8 @@ import type {
  * This is the shared textual fallback for workflows that need to localize a
  * suggestion from backend text. It is strict by design: the context must be
  * found before the anchor is searched, and the anchor is searched only inside
- * the localized context or its containing paragraph. It never performs a global
- * body-wide anchor search.
+ * the localized context. It never performs a global body-wide anchor search to
+ * choose a range.
  */
 export class SuggestionTextRangeLocator {
   constructor(private readonly textLocator: TextLocator) {}
@@ -105,68 +105,19 @@ export class SuggestionTextRangeLocator {
       return this.resolveContextMiss(context, body, suggestion, options, readObservedText);
     }
 
-    contextRange.load("text");
-    const containingParagraph = contextRange.paragraphs.getFirst().getRange("Whole");
-    containingParagraph.load("text");
-    await context.sync();
-
-    const matchText = contextRange.text;
-    const containingParagraphText = containingParagraph.text;
-    this.log(
-      options,
-      `contextMatchLen=${matchText.length}, paragraphLen=${containingParagraphText.length}, anchorIndexInMatch=${matchText.indexOf(suggestion.anchor)}, anchorIndexInParagraph=${containingParagraphText.indexOf(suggestion.anchor)}`
-    );
-
-    const shouldExpandToParagraph =
-      !matchText.includes(suggestion.anchor) && matchText.length < suggestion.context.length - 20;
-    const shouldRetryInParagraphAfterMiss =
-      !shouldExpandToParagraph &&
-      matchText.length < suggestion.context.length - 20 &&
-      containingParagraphText.length > matchText.length;
-
-    const searchContainer: WordSearchContainer = shouldExpandToParagraph
-      ? containingParagraph
-      : contextRange;
-
-    if (shouldExpandToParagraph) {
-      this.log(
-        options,
-        `context match (${matchText.length} chars) does not contain anchor — expanding to paragraph (${containingParagraphText.length} chars)`
-      );
-    }
-
     const anchorRange = await this.textLocator.locate({
       context,
-      container: searchContainer,
+      container: contextRange,
       searchText: suggestion.anchor,
     });
-
     if (anchorRange) {
       return { range: anchorRange };
     }
 
-    if (!shouldRetryInParagraphAfterMiss) {
-      return this.anchorStageMiss(containingParagraphText);
-    }
-
-    this.log(
-      options,
-      `anchor not found inside partial context match (${matchText.length} chars) — retrying in paragraph (${containingParagraphText.length} chars)`
-    );
-
-    const paragraphAnchorRange = await this.textLocator.locate({
-      context,
-      container: containingParagraph,
-      searchText: suggestion.anchor,
-    });
-    return paragraphAnchorRange
-      ? { range: paragraphAnchorRange }
-      : this.anchorStageMiss(containingParagraphText);
-  }
-
-  /** Builds the miss for an anchor absent from its located context. */
-  private anchorStageMiss(paragraphText: string): SuggestionTextLocation {
-    return { range: null, failure: { stage: "anchor", observedText: paragraphText } };
+    const containingParagraph = contextRange.paragraphs.getFirst().getRange("Whole");
+    containingParagraph.load("text");
+    await context.sync();
+    return { range: null, failure: { stage: "anchor", observedText: containingParagraph.text } };
   }
 
   /**

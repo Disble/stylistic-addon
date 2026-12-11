@@ -118,7 +118,6 @@ Text search bugs in this add-in have shown that Word may:
 
 For search-heavy workflows, telemetry SHOULD capture:
 
-- whether search escalated from context to paragraph or full body,
 - whether multiple candidates existed,
 - how the final candidate was disambiguated.
 

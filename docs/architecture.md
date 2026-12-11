@@ -758,9 +758,10 @@ Current implementation status:
 Owns suggestion-level textual localization:
 
 - find the backend-provided `context` in the Word body,
-- load the localized context and containing paragraph,
-- find `anchor` only inside the localized context or its paragraph,
-- return `null` instead of widening to a global body-wide anchor search.
+- find `anchor` only inside the localized context,
+- on a miss, read the containing paragraph for the failure diagnosis,
+- return `null` instead of widening to the paragraph or to a global body-wide
+  anchor search.
 
 This locator is shared by apply and navigation. Apply uses the resulting range as
 a mutation target; navigation uses it only as a fallback selection target when no
