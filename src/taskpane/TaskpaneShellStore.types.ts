@@ -40,6 +40,8 @@ export type TaskpaneShellState = Readonly<{
   isAnalyzeLoading: boolean;
   /** Whether the review saved in the document is still being read after the pane opened. */
   isRestoringReview: boolean;
+  /** Whether the author just closed the review; the home screen says so until the next analysis. */
+  isReviewClosed: boolean;
   selectedGenero: AnalysisProfileId;
   /** Whether apply failures are reported to the hub; mirrors the stored choice. */
   reportApplyFailures: boolean;

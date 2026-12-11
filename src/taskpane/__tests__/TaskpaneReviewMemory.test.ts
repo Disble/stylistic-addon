@@ -102,4 +102,84 @@ describe("taskpane review memory handlers", () => {
 
     await expect(appProps.onClearReviewMemory()).resolves.toBe(false);
   });
+  describe("with a review on screen", () => {
+    async function openWithCards() {
+      mocks.ledgerLoad.mockResolvedValue({ status: "loaded", snapshot: snapshotWith("s1", "s2") });
+      mocks.getPendingSuggestionIds.mockResolvedValue(new Set(["s1", "s2"]));
+      const runtime = await importTaskpaneRuntime();
+      (globalThis as any).triggerReady({ host: "Word" });
+      await flushTaskpaneWork(40);
+      expect(runtime.getResultsPanelState().cards).toHaveLength(2);
+      const { closeReview } = await import("../TaskpaneReviewClosing");
+      return { runtime, appProps: getRenderedAppProps(reactMocks), closeReview };
+    }
+
+    it("clears the cards on screen together with the memory", async () => {
+      const { runtime, appProps } = await openWithCards();
+
+      await expect(appProps.onClearReviewMemory()).resolves.toBe(true);
+
+      expect(mocks.ledgerClear).toHaveBeenCalledOnce();
+      expect(runtime.getResultsPanelState().cards).toEqual([]);
+      expect(runtime.getResultsPanelState().visible).toBe(false);
+    });
+
+    it("keeps the cards when the memory could not be removed", async () => {
+      mocks.ledgerClear.mockRejectedValue(new Error("no part"));
+      const { runtime, appProps } = await openWithCards();
+
+      await expect(appProps.onClearReviewMemory()).resolves.toBe(false);
+
+      expect(runtime.getResultsPanelState().cards).toHaveLength(2);
+      expect(runtime.getResultsPanelState().visible).toBe(true);
+    });
+
+    it("keeps the cards when the clear is refused because an analysis is running", async () => {
+      const running = deferred<void>();
+      const { runtime, appProps } = await openWithCards();
+      mocks.run.mockImplementationOnce(async () => {
+        await running.promise;
+      });
+      const analysis = appProps.onAnalyze();
+      await flushTaskpaneWork();
+
+      await expect(appProps.onClearReviewMemory()).resolves.toBe(false);
+      expect(runtime.getResultsPanelState().cards).toHaveLength(2);
+
+      running.resolve();
+      await analysis;
+    });
+
+    it("drops the closed-review status when a new analysis starts", async () => {
+      const { runtime, appProps, closeReview } = await openWithCards();
+      await closeReview(appProps.onClearReviewMemory);
+      expect(runtime.getTaskpaneShellState().isReviewClosed).toBe(true);
+
+      await appProps.onAnalyze();
+      await flushTaskpaneWork(40);
+
+      expect(runtime.getTaskpaneShellState().isReviewClosed).toBe(false);
+    });
+
+    it("closing the review clears the memory and the cards and shows the status", async () => {
+      const { runtime, appProps, closeReview } = await openWithCards();
+
+      await expect(closeReview(appProps.onClearReviewMemory)).resolves.toBe(true);
+
+      expect(mocks.ledgerClear).toHaveBeenCalledOnce();
+      expect(runtime.getResultsPanelState().cards).toEqual([]);
+      expect(runtime.getTaskpaneShellState().isReviewClosed).toBe(true);
+    });
+
+    it("closing a review that cannot be cleared keeps the cards and reports the failure", async () => {
+      mocks.ledgerClear.mockRejectedValue(new Error("no part"));
+      const { runtime, appProps, closeReview } = await openWithCards();
+
+      await expect(closeReview(appProps.onClearReviewMemory)).resolves.toBe(false);
+
+      expect(runtime.getResultsPanelState().cards).toHaveLength(2);
+      expect(runtime.getTaskpaneShellState().isReviewClosed).toBe(false);
+      expect(runtime.getTaskpaneShellState().status.type).toBe("error");
+    });
+  });
 });

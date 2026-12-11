@@ -12,6 +12,8 @@ import { SelectionPreview, useSelectionPreview } from "../SelectionPreview";
 import { SettingsToolbar } from "../SettingsToolbar";
 import { SettingsView } from "../SettingsView";
 import { StatusBar } from "../StatusBar";
+import { closeReview } from "../../TaskpaneReviewClosing";
+import { REVIEW_CLOSED_MESSAGE } from "./App.constants";
 import type { AppProps } from "./App.types";
 import { useApp, useAppClasses } from "./App.hooks";
 
@@ -46,6 +48,7 @@ export function App({
     viewState,
     isIdle,
     isRestoringReview,
+    isReviewFinished,
     isHeroError,
     isHeroProgress,
     handleOpenSettings,
@@ -82,7 +85,7 @@ export function App({
       <div className={classes.workflow}>
         {isRestoringReview && <ReviewRestoringSkeleton />}
         {isIdle && !isRestoringReview && (
-          <HeroEmptyState>
+          <HeroEmptyState statusMessage={shellState.isReviewClosed ? REVIEW_CLOSED_MESSAGE : undefined}>
             {analyzeSection}
             {selectionPreviewSection}
           </HeroEmptyState>
@@ -128,7 +131,13 @@ export function App({
         <StatusBar status={shellState.status} />
       </div>
       <div className={classes.toolbar}>
-        <SettingsToolbar onOpenSettings={handleOpenSettings} />
+        <SettingsToolbar
+          isReviewFinished={isReviewFinished}
+          onCloseReview={() => {
+            void closeReview(onClearReviewMemory);
+          }}
+          onOpenSettings={handleOpenSettings}
+        />
       </div>
     </main>
   );

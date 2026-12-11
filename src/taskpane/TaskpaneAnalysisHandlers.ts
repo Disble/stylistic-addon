@@ -31,6 +31,7 @@ import {
   getTaskpaneShellState,
   hideTaskpaneProgress,
   setTaskpaneAnalyzeLoading,
+  setTaskpaneReviewClosed,
   showTaskpaneAnalysisError,
   showTaskpaneStatus,
   syncTaskpaneAsyncAnalysisProgressSession,
@@ -356,6 +357,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
   }
 
   clearTaskpaneAnalysisError();
+  setTaskpaneReviewClosed(false);
   setTaskpaneAnalyzeLoading(true);
   // Queued Accept/Reject clicks reach Word before the new analysis does. The
   // flag covers this wait; once it ends, the state machine starts running

@@ -22,6 +22,7 @@ export const INITIAL_TASKPANE_SHELL_STATE: TaskpaneShellState = {
   isAnalyzeLoading: false,
   // The pane opens while the saved review is unread; the bootstrap clears this.
   isRestoringReview: true,
+  isReviewClosed: false,
   selectedGenero: "narrativa-literaria",
   reportApplyFailures: isApplyFailureReportingEnabled(undefined),
   // On until the user turns it off: today's documents keep their comments.

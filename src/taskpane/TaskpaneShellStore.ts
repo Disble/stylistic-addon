@@ -74,6 +74,11 @@ export function setTaskpaneRestoringReview(isRestoringReview: boolean): void {
   useTaskpaneShellStore.setState({ isRestoringReview });
 }
 
+/** Sets whether the home screen reports that the review was closed. */
+export function setTaskpaneReviewClosed(isReviewClosed: boolean): void {
+  useTaskpaneShellStore.setState({ isReviewClosed });
+}
+
 /** Sets the cleanup CTA visibility. */
 export function setTaskpaneCleanupVisible(cleanupVisible: boolean): void {
   useTaskpaneShellStore.setState({ cleanupVisible });

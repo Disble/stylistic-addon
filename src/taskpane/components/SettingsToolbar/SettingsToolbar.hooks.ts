@@ -6,6 +6,8 @@ export function useSettingsToolbar(): SettingsToolbarClasses {
   const styles = useSettingsToolbarStyles();
   return {
     root: styles.root,
+    finished: styles.finished,
+    finishedLabel: styles.finishedLabel,
     button: styles.button,
   };
 }

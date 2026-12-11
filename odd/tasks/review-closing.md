@@ -20,8 +20,8 @@ Approved mockup: https://claude.ai/artifact/1t9ZqNoM6sJmgyVrN5niGC (screens 1-5 
 
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1, S2, S9 | delegated (context backstop) | done: RED 8 domain + 12 store + 3 component files + 2 wiring tests, GREEN 804/804, validate exit 0 | this commit |
-| T2 | S3, S4, S7, S9 | delegated (context backstop) | pending | |
+| T1 | S1, S2, S9 | delegated (context backstop) | done: RED 8 domain + 12 store + 3 component files + 2 wiring tests, GREEN 804/804, validate exit 0 | 99bd5ab |
+| T2 | S3, S4, S7, S9 | delegated (context backstop) | done: RED finished-state, dialog, closing and memory tests, GREEN 824/824, validate exit 0 | this commit |
 | T3 | S5, S6, S8 | delegated (context backstop) | pending | |
 
 Route evidence: the parent session is past the long-session context backstop, so each task goes to one bounded writer, one after another (they share `ResultsPanelStore` and `App`, so they cannot run in parallel). The parent owns git and commits each task.
@@ -33,3 +33,4 @@ Route evidence: the parent session is past the long-session context backstop, so
 - **L3** (user, approval): "solo el 3b que no he visto la transición a loading normal, pero supongo que ya lo tienes en mente, del resto queda aprobado"
 - **L4** (study, code facts): `ReviewLedger.recordAnalysis` keeps only open entries (`isOpenReview`), so a new analysis already drops processed and failed entries; `handleClearReviewMemory` (`src/taskpane/taskpane.ts`) deliberately leaves the cards on screen; `isHeroProgress` (`App.hooks.ts`) requires no cards, otherwise the compact `ProgressPanel` shows; `handleAnalyze` calls `hideResultsPanel()` and a cancelled or failed run never shows the cards again; failed cards with reasons other than not-found stay in the active group today.
 - **L5** (T1): discard removes `apply-failed` ledger entries, undo re-inserts them at their positions (no stored format change); all failed cards move to one `failed` group; toast `ReviewToast` is a fixed overlay 64 px above the bottom (offset to check in Word); discard/reinstate wired through `ResultsPanelDeps` after a first version opened a second wiring channel. With a blocked ledger, discard works on screen only.
+- **L6** (T2): `selectIsReviewFinished` (no "Por revisar" card and none confirming in Word); `SettingsToolbar` shows "Revisión terminada" + primary "Cerrar revisión"; `CloseReviewDialog` (Fluent Dialog) confirms through `TaskpaneReviewClosing.closeReview`, which reuses `handleClearReviewMemory`; that handler now also resets the panel (S7); hero shows "Revisión cerrada." only after closing from the footer. Fluent's dialog portal is not rendered in tests: open/close needs a look in Word.

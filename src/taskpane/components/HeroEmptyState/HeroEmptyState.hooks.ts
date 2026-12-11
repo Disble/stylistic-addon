@@ -13,6 +13,7 @@ export function useHeroEmptyState(): HeroEmptyStateClasses {
     sparkle3: styles.sparkle3,
     title: styles.title,
     subtitle: styles.subtitle,
+    status: styles.status,
     actions: styles.actions,
   };
 }

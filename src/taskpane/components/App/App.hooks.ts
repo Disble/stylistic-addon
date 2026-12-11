@@ -1,4 +1,5 @@
 import * as React from "react";
+import { selectIsReviewFinished } from "../../ResultsPanelFilters";
 import { useResultsPanelStore } from "../../ResultsPanelStore";
 import { useTaskpaneShellStore } from "../../TaskpaneShellStore";
 import { setTaskpaneView, useTaskpaneViewStore } from "../../TaskpaneViewStore";
@@ -25,6 +26,7 @@ export function useApp() {
   const shellState = useTaskpaneShellStore();
   const viewState = useTaskpaneViewStore();
   const resultsVisible = useResultsPanelStore((state) => state.visible);
+  const isReviewFinished = useResultsPanelStore(selectIsReviewFinished);
   const hasResultCards = useResultsPanelStore((state) => state.cards.length > 0);
 
   const isHeroError =
@@ -60,6 +62,7 @@ export function useApp() {
     viewState,
     isIdle,
     isRestoringReview,
+    isReviewFinished,
     isHeroError,
     isHeroProgress,
     handleOpenSettings,

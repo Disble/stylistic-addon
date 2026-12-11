@@ -13,7 +13,10 @@ import { useHeroEmptyState } from "./HeroEmptyState.hooks";
  * brand foreground token. Sparkle classes are wired in from the parent
  * Griffel hook so animation timings live next to the rest of the styles.
  */
-export function HeroEmptyState({ children }: HeroEmptyStateProps): React.JSX.Element {
+export function HeroEmptyState({
+  children,
+  statusMessage,
+}: HeroEmptyStateProps): React.JSX.Element {
   const classes = useHeroEmptyState();
 
   return (
@@ -98,6 +101,11 @@ export function HeroEmptyState({ children }: HeroEmptyStateProps): React.JSX.Ele
           <p className={classes.subtitle}>
             Analiza el documento completo o selecciona un fragmento para empezar.
           </p>
+          {statusMessage ? (
+            <p className={classes.status} data-testid="hero-status" role="status">
+              {statusMessage}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className={classes.actions}>{children}</div>

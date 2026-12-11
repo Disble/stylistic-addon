@@ -15,7 +15,7 @@
 
 /* global Office, __ADDIN_VERSION__ */
 
-import { whenResultsPanelResolutionsIdle } from "./ResultsPanelStore";
+import { resetResultsPanelState, whenResultsPanelResolutionsIdle } from "./ResultsPanelStore";
 import { HubAnalysisAdapter } from "../adapters/hub/HubAnalysisAdapter";
 import { HubFeedbackAdapter } from "../adapters/hub/HubFeedbackAdapter";
 import { HubApplyFailureDiagnosticsAdapter } from "../adapters/hub/HubApplyFailureDiagnosticsAdapter";
@@ -220,9 +220,11 @@ function isAnalysisRunning(): boolean {
 
 /**
  * Removes only the review memory (the ledger's custom XML part). Never touches
- * content controls, comments, tracked changes or the document UUID, nor the
- * cards on screen. Resolves true when the memory was removed. Refuses while an
- * analysis runs, whose results the memory is about to record.
+ * content controls, comments, tracked changes or the document UUID. The cards
+ * on screen go with the memory they came from.
+ * Resolves true when the memory was removed. Refuses while an analysis runs,
+ * whose results the memory is about to record. Settings and closing the review
+ * both go through here.
  */
 export async function handleClearReviewMemory(): Promise<boolean> {
   if (isAnalysisRunning()) {
@@ -234,7 +236,11 @@ export async function handleClearReviewMemory(): Promise<boolean> {
   if (isAnalysisRunning()) {
     return false;
   }
-  return reviewLedgerRepository.clear();
+  const cleared = await reviewLedgerRepository.clear();
+  if (cleared) {
+    resetResultsPanelState();
+  }
+  return cleared;
 }
 
 // ---------------------------------------------------------------------------

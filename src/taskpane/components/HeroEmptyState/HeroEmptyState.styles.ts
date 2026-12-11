@@ -75,6 +75,13 @@ export const useHeroEmptyStateStyles = makeStyles({
     color: tokens.colorNeutralForeground1,
     lineHeight: tokens.lineHeightBase400,
   },
+  status: {
+    margin: 0,
+    textAlign: "center",
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
+  },
   subtitle: {
     margin: 0,
     textAlign: "center",
