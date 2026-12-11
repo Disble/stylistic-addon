@@ -226,11 +226,13 @@ Phase 3 is now complete.
   `WordTextLocationRequest`, `WordSearchContainer`) plus the temporary default
   locator composition helper.
 - `WordTextLocatorAdapter.ts` exists, is covered by dedicated tests, and owns
-  the approved exact / relaxed / pure-core fallback strategy.
-- `ApplySuggestionCommand.ts` no longer owns its own fallback search pipeline;
-  it now depends on `TextLocator` by injection.
-- `BatchApplyOrchestrator.ts` is the current apply composition point for the
-  default locator.
+  one exact Word search. The relaxed and pure-core fallbacks it was approved
+  with were deleted before 2026-12-10.
+- Since 2026-12-10 apply does not use the locator at all:
+  `ApplySuggestionCommand.ts` locates nothing, and `BatchApplyOrchestrator.ts`
+  binds ranges through `location/ParagraphTargetLocator.ts` from the addresses
+  of the analysis snapshot (see [architecture.md](architecture.md#41-robust-path-apply)).
+  The locator now serves only navigation's fallback.
 - Navigation no longer calls the injected `TextLocator` as a loose fallback by
   itself. It routes suggestion fallback through `SuggestionTextRangeLocator`,
   which composes the same `TextLocator` but enforces `context -> anchor` scope

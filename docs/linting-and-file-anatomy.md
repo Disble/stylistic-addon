@@ -189,10 +189,10 @@ constants, and class files must not also declare top-level helper functions or
 sibling-file re-exports.
 
 ```txt
-BatchApplyOrchestrator.ts              ✅ class only
-BatchApplyOrchestrator.types.ts        ✅ contracts
-BatchApplyOrchestrator.constants.ts    ✅ semantic constants when needed
-BatchApplyOrchestrator.helpers.ts      ✅ pure top-level helpers when needed
+ParagraphTargetLocator.ts              ✅ class only
+ParagraphTargetLocator.types.ts        ✅ contracts
+ParagraphTargetLocator.constants.ts    ✅ semantic constants when needed
+ParagraphTargetLocator.helpers.ts      ✅ pure top-level helpers when needed
 chunker.ts                             ✅ exported runtime function only
 chunker.constants.ts                   ✅ semantic constants when needed
 ```

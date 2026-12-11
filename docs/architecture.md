@@ -172,6 +172,9 @@ The current architecture already has several strong decisions in place:
 
 - analysis is modeled as a Chain of Responsibility pipeline,
 - Word document operations are hidden behind `IDocumentPort`,
+- every suggestion is addressed against an in-memory `DocumentSnapshot` by a
+  pure domain function before Word is touched, and the Word adapter binds each
+  address to an exact range instead of searching for it (section 4.1),
 - Track Changes lifecycle is owned by `BatchApplyOrchestrator`, not by each
   apply command,
 - apply-time operational wrapper creation never disables Track Changes; wrappers
@@ -206,7 +209,8 @@ flowchart LR
   subgraph DOMAIN["Domain / Application"]
     PORTS["ports.ts\nIDocumentPort / IAnalysisPort / IFeedbackPort"]
     PIPE["PipelineOrchestrator"]
-    HANDLERS["Read / Check / Chunk / Analyze / Guard / Apply Handlers"]
+    HANDLERS["Read / Check / Chunk / Analyze / Apply Handlers"]
+    ADDR["applyAnalysisSuggestions\naddressSuggestions (pure)"]
     MED["ReviewSessionMediator"]
     WF["SuggestionResolutionWorkflow"]
     SM["DocumentReviewStateMachine"]
@@ -217,7 +221,8 @@ flowchart LR
     BAO["BatchApplyOrchestrator"]
     ASC["ApplySuggestionCommand"]
     RSC["ResolveSuggestionCommand\nCurrent hotspot"]
-    WTLA["WordTextLocatorAdapter\nOffice.js search adapter"]
+    PTL["ParagraphTargetLocator\nbinds addresses to ranges"]
+    WTLA["WordTextLocatorAdapter\nnavigation fallback search"]
     CLEAN["CommentCleanup"]
   end
 
@@ -244,7 +249,8 @@ flowchart LR
   TP --> PREF
   PIPE --> HANDLERS
   HANDLERS --> PORTS
-  HANDLERS --> WA
+  HANDLERS --> ADDR
+  ADDR --> WA
   HANDLERS --> RETRY
   RETRY --> MA
   MA --> MCF
@@ -259,8 +265,8 @@ flowchart LR
   WF --> FB
 
   WA --> BAO
+  BAO --> PTL
   BAO --> ASC
-  ASC --> WTLA
   WA --> RSC
   WA --> WTLA
   WA --> CLEAN
@@ -283,6 +289,11 @@ src/
 │   │   └── AuthSession.types.ts
 │   ├── types.ts
 │   ├── ports.ts
+│   ├── addressing/
+│   │   ├── DocumentSnapshot.types.ts
+│   │   ├── buildAnalysisText.ts
+│   │   ├── addressSuggestions.ts
+│   │   └── applyAnalysisSuggestions.ts
 │   ├── pipeline/
 │   │   ├── PipelineContext.ts
 │   │   ├── PipelineStateMachine.ts
@@ -293,8 +304,6 @@ src/
 │   │       ├── CheckConnectionHandler.ts
 │   │       ├── ChunkTextHandler.ts
 │   │       ├── AnalyzeChunksHandler.ts
-│   │       ├── DeduplicateHandler.ts
-│   │       ├── GuardAppliedHandler.ts
 │   │       └── ApplySuggestionsHandler.ts
 │   ├── review/
 │   │   ├── DocumentReviewStateMachine.ts
@@ -304,10 +313,16 @@ src/
 ├── adapters/
 │   ├── word/
 │   │   ├── WordAdapter.ts
+│   │   ├── WordTextSourceAdapter.ts
+│   │   ├── BatchApplyOrchestrator.ts
 │   │   ├── ApplySuggestionCommand.ts
 │   │   ├── ResolveSuggestionCommand.ts
 │   │   ├── WordTextLocatorAdapter.ts
 │   │   ├── WordTextLocatorContext.ts
+│   │   ├── location/
+│   │   │   ├── ParagraphTargetLocator.ts
+│   │   │   ├── SuggestionArtifactLocator.ts
+│   │   │   └── SuggestionTextRangeLocator.ts
 │   │   ├── resolution/
 │   │   │   ├── ResolutionContext.ts
 │   │   │   ├── DocumentReviewStateInspector.ts
@@ -370,46 +385,60 @@ issue was unsafe localization boundaries:
 
 ### 4.1 Robust path: apply
 
-`ApplySuggestionCommand` locates its text through `WordTextLocatorAdapter`, which
-issues one exact, case-sensitive `Word.search()` per request. A text Word does
-not find, or rejects as invalid or too long (its limit is about 256
-characters), is not found: the adapter does not rewrite the text and does not
-try a weaker match. The earlier relaxed search, whitespace-insensitive scan and
-prefix shortening were deleted after replaying the stored analyses in Word
-(`odd/tasks/suggestion-addressing.md`, M4 and M5).
+Apply never searches the document for a context or an anchor. It places each
+suggestion in three steps (replaced on 2026-12-10, see
+`odd/tasks/suggestion-addressing.md`):
 
-#### Context drift inside one batch
+1. **Snapshot.** `ReadTextHandler` calls `IDocumentPort.getTextToAnalyze()`,
+   which returns the analysis text and a `DocumentSnapshot`: the paragraphs in
+   scope (the selection's, else the body's), each with `key` (Word
+   `uniqueLocalId`), `text`, `indented` and `pendingChanges`. A paragraph with
+   pending tracked changes is read as the reviewed ("Current") text; the others
+   as `paragraph.text`. The analysis text is built from the snapshot
+   (`buildAnalysisText`). The snapshot lives in memory only, with the pipeline
+   context and, for the retry query, with the pending analysis
+   (`retryableSnapshot` in `TaskpaneAnalysisHandlers.ts`).
+2. **Addressing (pure).** `addressSuggestions(snapshot, suggestions)` finds each
+   suggestion's `context` in the analysis text, then its `anchor` inside that
+   context (each matched exactly, else ignoring whitespace), and returns an `address` (paragraph key, offset, length) and the
+   `targetText` it covers. It refuses a suggestion with one of these reasons:
+   - `command-error`: empty anchor (insert-only suggestions are not supported),
+   - `not-found`: the context or the anchor is not in the text,
+   - `ambiguous`: the context or the anchor matches more than once,
+   - `unsupported-paragraph-edit`: the span is not inside one paragraph, or a
+     track-change `suggestedText` holds a line break,
+   - `conflict`: the span intersects one addressed before it.
 
-A tracked replace changes the text Word exposes: the paragraph then holds the
-inserted and the deleted side (`fueronfue`). A suggestion still waiting in the
-same sentence carries a context written for the old text, so its context search
-misses. Ordering alone cannot prevent this when two suggestions share a
-sentence. The batch therefore rebases pending contexts:
+   `applyAnalysisSuggestions` is the single entry point for the pipeline and the
+   retry query: it addresses, calls `IDocumentPort.applySuggestions`, and
+   returns both failure lists merged.
 
-1. After a successful text mutation, `ApplySuggestionCommand` re-reads the
-   paragraph and returns it as `mutationPatch.observedText` when it differs
-   from the text before. A failed read never fails the apply.
-2. `rebasePendingContexts` (`BatchApplyOrchestrator.helpers.ts`) computes, for
-   each pending suggestion whose context contains the changed span, that
-   context as Word now exposes it. The caller's `Suggestion` objects are never
-   modified; the batch keeps the rebased contexts in its own map.
-3. `SuggestionTextRangeLocator` searches the suggestion's own context first,
-   exactly as before, and tries the rebased context only after that misses.
-   Navigation never receives a rebased context.
+3. **Binding and apply.** `BatchApplyOrchestrator` runs one `Word.run` per
+   paragraph. `ParagraphTargetLocator` first binds every target of the
+   paragraph, then `ApplySuggestionCommand.applyAt(context, range)` applies them
+   last first, so no change moves a range that is still unapplied. Binding:
+   - the paragraph is fetched by key; if it is gone or its text differs from
+     the snapshot, every target of the paragraph fails with
+     `paragraph-changed`,
+   - a target is the n-th hit of a case-sensitive `paragraph.search`, n being
+     its place among the occurrences of the text in the snapshot; hits that read
+     empty inside deleted text are dropped, and if Word finds a different count
+     the target fails with `ambiguous`,
+   - a target longer than 255 characters is bound as head and tail searches
+     joined with `expandTo`, and the joined text must equal the target,
+   - a text Word rejects as invalid or too long is a `command-error`.
 
-The rebase fails closed, and the suggestion stays "No encontrado", when:
+Because every target is bound before any is changed, an earlier suggestion
+cannot move the text a later one needs, and paragraphs do not depend on each
+other. There is no context ordering and no rebase of contexts after a change.
+The command locates nothing: the operational wrapper it creates or reuses must
+hold exactly the target text, otherwise a wrapper this apply created is removed
+and the suggestion fails.
 
-- the paragraph after the change is not the paragraph before with exactly one
-  occurrence of the applied anchor replaced by text that contains the
-  suggested text,
-- the changed span is not fully inside the pending context,
-- the pending anchor overlaps the changed anchor (two suggestions on the same
-  words), or
-- the change puts a copy of the pending anchor inside the changed text.
-
-When the rebased context misses too, the failure carries it as
-`rebasedContext`, and every failure lists the ids the batch applied before it
-(`appliedBefore`), so the apply-failure log shows which change moved the text
+Failures reach the hub's diagnostics only for `not-found` (also sent for
+`ambiguous` and `paragraph-changed`), `covered-by-existing-cc` and
+`command-error`; `conflict` and `unsupported-paragraph-edit` are not reported.
+Every failure lists the ids the batch applied before it (`appliedBefore`)
 ([api-contract.md](api-contract.md#apply-failure-diagnostics)).
 
 For native Track Changes suggestions, apply creates or reuses an operational
@@ -480,9 +509,10 @@ its target through the persisted artifact identity.
 ```mermaid
 flowchart TB
   subgraph APPLY["Apply path"]
-    A1["ApplySuggestionCommand"] --> A0["SuggestionTextRangeLocator"]
-    A0 --> A2["WordTextLocatorAdapter"]
-    A2 --> A3["exact search"]
+    A0["addressSuggestions\n(pure, snapshot)"] --> A1["BatchApplyOrchestrator"]
+    A1 --> A2["ParagraphTargetLocator"]
+    A2 --> A3["paragraph by key + n-th exact hit"]
+    A1 --> A4["ApplySuggestionCommand.applyAt"]
   end
 
   subgraph NAV["Navigation path"]
@@ -491,6 +521,7 @@ flowchart TB
     N2 --> N4["missing artifact only"]
     N4 --> N5["SuggestionTextRangeLocator"]
     N5 --> N6["context -> anchor"]
+    N5 --> N8["WordTextLocatorAdapter"]
     N2 --> N7["ambiguous / identity-lost => no navigation"]
   end
 
@@ -502,8 +533,11 @@ flowchart TB
   end
 ```
 
-The key rule is: reuse localization services, not complete workflows. Navigation
-selects only; apply inserts text; resolution accepts/rejects tracked changes.
+The key rule is: reuse localization services, not complete workflows. Apply binds
+addresses taken from the snapshot and shares no search with the other two;
+navigation and resolution share the artifact locator, and only navigation's
+fallback searches text. Navigation selects only; apply inserts text; resolution
+accepts/rejects tracked changes.
 
 ---
 
@@ -519,16 +553,18 @@ flowchart TD
   H1 --> H2["CheckConnectionHandler"]
   H2 --> H3["ChunkTextHandler"]
   H3 --> H4["AnalyzeChunksHandler"]
-  H4 --> H5["DeduplicateHandler"]
-  H5 --> H6["GuardAppliedHandler"]
-  H6 --> H7["ApplySuggestionsHandler"]
-  H7 --> WA["WordAdapter.applySuggestions"]
+  H4 --> H5["ApplySuggestionsHandler"]
+  H5 --> AD["applyAnalysisSuggestions\naddressSuggestions on the snapshot"]
+  AD --> WA["WordAdapter.applySuggestions"]
   WA --> BAO["BatchApplyOrchestrator"]
   BAO --> ASC["ApplySuggestionCommand"]
 ```
 
 This flow is already well aligned with the project architecture. Each phase owns
 one concern, partial success is intentional, and the apply boundary is explicit.
+`ReadTextHandler` keeps the `DocumentSnapshot` in the pipeline context, and the
+apply phase addresses against it; nothing else reads the document between the
+read and the apply.
 
 ### 5.2 Resolution flow
 
@@ -582,7 +618,7 @@ handler still queues those comments, so applied suggestions do not lose them.
 The per-user setting "Insertar comentarios en Word" (on by default, stored by
 `IUserPreferencesPort.getWordComments`) turns this insertion off: nothing is
 queued, while the cards, the review memory and the content controls stay the
-same. Nothing locates, guards or reconciles suggestions through comments, and
+same. Nothing locates or reconciles suggestions through comments, and
 resolution already tolerates a missing comment, so Accept and Reject still
 delete a comment left by an earlier analysis and skip the delete when there is
 none.
@@ -708,6 +744,8 @@ src/
 │       ├── ApplySuggestionCommand.ts
 │       ├── ResolveSuggestionCommand.ts
 │       ├── WordTextLocatorAdapter.ts
+│       ├── BatchApplyOrchestrator.ts
+│       ├── location/ParagraphTargetLocator.ts
 │       ├── ReplaceIdentityParser.ts
 │       └── resolution/
 │           ├── types.ts
@@ -739,12 +777,11 @@ Current implementation status:
 
 - `WordTextLocatorAdapter.ts` owns the location strategy: one exact Word
   search.
-- `ApplySuggestionCommand.ts` now consumes the narrow `TextLocator` contract by
-  injection instead of owning its own fallback search implementation.
-- `BatchApplyOrchestrator.ts` currently composes the default locator for apply
-  flows through `WordTextLocatorContext.ts`.
-- `WordAdapter.ts` now routes navigation fallback search through the same
-  locator, leaving only higher-level fallback orchestration in the adapter.
+- Apply does not use it. `ApplySuggestionCommand.ts` locates nothing; the batch
+  binds ranges through `location/ParagraphTargetLocator.ts`, which runs its own
+  exact, case-sensitive `paragraph.search` inside one paragraph.
+- `WordAdapter.ts` routes navigation fallback search through the locator,
+  leaving only higher-level fallback orchestration in the adapter.
 - `ResolveSuggestionCommand.ts` does not use the locator: resolution works from
   the persisted artifact identity. Apply and navigation share the one
   Word-facing search path.
@@ -757,13 +794,27 @@ Owns suggestion-level textual localization:
 
 - find the backend-provided `context` in the Word body,
 - find `anchor` only inside the localized context,
-- on a miss, read the containing paragraph for the failure diagnosis,
 - return `null` instead of widening to the paragraph or to a global body-wide
   anchor search.
 
-This locator is shared by apply and navigation. Apply uses the resulting range as
-a mutation target; navigation uses it only as a fallback selection target when no
-persisted artifact exists.
+This locator is read-only and is used only by navigation, as a fallback
+selection target when no persisted artifact exists. It diagnoses nothing and
+rebases nothing. Apply does not use it: its ranges come from
+`ParagraphTargetLocator` (section 4.1).
+
+#### `ParagraphTargetLocator`
+
+Owns the binding of an address to a Word range (`location/`):
+
+- fetch the paragraph by its snapshot key and compare its text with the
+  snapshot (`paragraph-changed` on a mismatch or a missing key),
+- bind each target as the n-th exact hit of a search inside that paragraph,
+  checking that Word finds as many occurrences as the snapshot holds
+  (`ambiguous` otherwise),
+- bind targets over 255 characters as a head and a tail joined with
+  `expandTo`,
+- change nothing in the document, so every target of the paragraph is bound
+  before any is applied.
 
 #### `SuggestionArtifactLocator`
 
@@ -826,9 +877,9 @@ Current Phase 4 status:
 
 - `SuggestionResolutionObserver.ts` now exists and owns tracked-change evidence
   gathering from subtype-aware operational wrappers.
-- Resolution search now routes through the shared `TextLocator` contract,
-  eliminating the weaker fallback path that used to live inside
-  `ResolveSuggestionCommand.ts`.
+- Resolution does not search text: it works from the persisted artifact
+  identity, so the weaker fallback search that used to live inside
+  `ResolveSuggestionCommand.ts` is gone.
 
 #### `SuggestionResolutionCleanup`
 
@@ -1021,6 +1072,10 @@ The architecture is only real if the tests match it.
 
 `WordTextLocatorAdapter` should have focused tests proving the search it sends
 to Word and what it returns when Word finds nothing or rejects the text.
+`ParagraphTargetLocator` should have focused tests proving the paragraph check,
+the n-th-hit rule, the occurrence-count check and the head/tail binding of long
+targets. `addressSuggestions` is pure and is tested without Word, one test per
+refusal reason.
 
 ### 10.2 Resolution collaborator tests
 
