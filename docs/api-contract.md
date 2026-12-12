@@ -56,6 +56,7 @@ not ready, with the transport error as the reason.
 POST /documents/11111111-1111-4111-8111-111111111111/analyses
 {
   "genre": "general",
+  "title": "Chapter 3",
   "chunks": [
     { "id": "0", "text": "Básicamente, es completamente necesario..." },
     { "id": "1", "text": "Segundo fragmento..." }
@@ -67,6 +68,15 @@ POST /documents/11111111-1111-4111-8111-111111111111/analyses
   `Office.context.document.settings` (`stylistic.document.uuid.v1`).
 - `genre` is the selected analysis profile: `narrativa-literaria`,
   `ensayo-academico`, `periodismo-cultural` or `general`.
+- `title` is optional: the Word document's file name without its extension
+  ("Chapter 3.docx" is sent as `Chapter 3`), cut to 255 characters. The hub
+  shows it in its Profiles section; a title set in the hub wins over it. It is
+  left out for a document that was never saved or whose location is not a Word
+  file. A hub older than the field refuses a request that carries it, so before
+  starting the add-in reads `version` from `GET /status` and sends `title` only
+  to a hub at or above `HUB_ANALYSIS_TITLE_MIN_VERSION`
+  (`src/adapters/hub/HubAnalysisAdapter/HubAnalysisAdapter.constants.ts`), or not at all when the
+  version cannot be read.
 - Chunk ids are the add-in's chunk indexes as strings (1–64 characters), so the
   hub's per-chunk results map back to the add-in's chunks. The add-in splits the
   document at paragraph boundaries into chunks of up to 100,000 characters; the

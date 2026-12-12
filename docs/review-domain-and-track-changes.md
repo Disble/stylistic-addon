@@ -252,7 +252,7 @@ The codebase already contains strong patterns, but some concepts are mixed toget
 - State machines already exist.
 - Suggestion resolution already has meaningful lifecycle semantics.
 - Document-review UI semantics now have an explicit state machine instead of scattered boolean checks.
-- Taskpane-facing review coordination now has an explicit mediator instead of procedural glue in `taskpane.ts`.
+- Taskpane-facing review coordination now has an explicit mediator instead of procedural glue in `taskpane/taskpane.ts`.
 
 ### What was missing
 

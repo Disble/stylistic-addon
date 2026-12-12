@@ -159,7 +159,7 @@ Stylistic follows a hexagonal frontend architecture. The add-in owns Word orches
 
 | Layer            | Location                   | Responsibility                                                    | Office.js access                   |
 | ---------------- | -------------------------- | ----------------------------------------------------------------- | ---------------------------------- |
-| Composition      | `src/taskpane/taskpane.ts` | Wires ports, adapters, stores, and UI handlers                    | No                                 |
+| Composition      | `src/taskpane/taskpane/taskpane.ts` | Wires ports, adapters, stores, and UI handlers                    | No                                 |
 | Presentation     | `src/taskpane/**`          | React shell, Fluent UI components, Zustand state                  | No                                 |
 | Word adapters    | `src/adapters/word/**`     | Document reads, writes, comments, tracked changes, cleanup        | Yes                                |
 | Hub adapters     | `src/adapters/hub/**`      | Analyses, feedback, and preferences on Stylistic Hub API v1       | No                                 |

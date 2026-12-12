@@ -20,8 +20,8 @@ its dedicated anatomy file.
 | exported semantic constants | `export const SCREAMING_CASE` | `*.constants.ts` |
 | pure exported helpers | exported non-hook helper functions | `*.helpers.ts` |
 | schemas | schema declarations/exports | `*.schema.ts` |
-| tests | `*.test.ts`, `*.test.tsx` | sibling `__tests__/` directory anywhere under `src/` |
-| test helpers and mocks | `*TestHelper.ts`, `*Mocks.ts` | sibling `__tests__/` test-support modules |
+| tests | `*.test.ts`, `*.test.tsx` | `__tests__/` of the owning folder under `src/` |
+| test helpers and mocks | `*TestHelper.ts`, `*Mocks.ts` | `__tests__/` of the owning folder |
 
 The enforcement model is content-first: if a new module role appears tomorrow,
 the rules still hold because they target the mixed concern itself, not a brittle
@@ -125,102 +125,135 @@ import them from there.
 
 ## General TypeScript anatomy
 
-Outside React component folders, the same content-first rules apply.
+Outside React component folders, the same content-first rules apply, plus the
+module-folder layout below.
+
+### Module folder
+
+A module split into role files lives in its own folder named after it.
+
+```txt
+Module/
+├─ Module.ts
+├─ Module.types.ts
+├─ Module.constants.ts
+├─ Module.helpers.ts
+├─ Module.schema.ts
+├─ index.ts
+└─ __tests__/
+   └─ Module.test.ts
+```
+
+Role files are added only when their concern exists.
+
+| File | Holds |
+| --- | --- |
+| `Module.ts` | only the exported function or class |
+| `Module.types.ts` | interfaces and type aliases |
+| `Module.constants.ts` | top-level constants |
+| `Module.helpers.ts` | exported pure helpers, including former non-exported ones |
+| `Module.schema.ts` | schemas |
+| `index.ts` | barrel, re-exports only |
+| `__tests__/` | tests and the test support that the folder owns |
+
+A role file declares only what its name promises.
+
+### Imports
+
+| From | Import |
+| --- | --- |
+| outside the folder | the folder (`.../Module`), never a file inside it |
+| inside the folder | siblings directly (`./Module.types`), never `./index` |
+
+### Barrel (`index.ts`)
+
+`index.ts` only re-exports from its siblings (`export ... from "./Module"`)
+and only what other folders use. It declares nothing. A bootstrap file is not a
+barrel, so the React/Fluent bootstrap is `src/taskpane/main.tsx`, not `index.tsx`.
 
 ### Tests
 
-All tests under `src/` must live in a sibling `__tests__/` directory.
+Tests live in the `__tests__/` directory of the folder that owns the module.
 
 ```txt
 src/domain/pipeline/PipelineOrchestrator.ts
 src/domain/pipeline/__tests__/PipelineOrchestrator.test.ts
-
-src/adapters/word/WordAdapter.ts
-src/adapters/word/__tests__/WordAdapterAcceptSuggestion.test.ts
 ```
 
-This is enforced mechanically through `eslint-plugin-check-file` using
-`folder-match-with-fex`, so `src/foo/Bar.test.ts` is invalid while
-`src/foo/__tests__/Bar.test.ts` is valid.
+This is enforced through `eslint-plugin-check-file` (`folder-match-with-fex`):
+`src/foo/Bar.test.ts` is invalid, `src/foo/__tests__/Bar.test.ts` is valid.
 
-Test-only support files follow the same locality rule. If a helper, mock, or
-helper-only type exists exclusively for tests, place it inside the nearest
-sibling `__tests__/` directory instead of leaving it beside runtime modules.
-That keeps runtime anatomy clean and makes test ownership explicit.
+Shared test helpers and mocks (`*TestHelper.ts`, `*Mocks.ts`) stay in the
+`__tests__/` of the folder that owns them.
 
-### Types
+### Types, constants and helpers
 
-TypeScript contracts live in `*.types.ts`, whether they are exported or local to
-one implementation module. Local DTO shapes and private normalization contracts
-are still secondary concerns; leaving them in implementation files is a mixed
-responsibility false negative.
-
-```txt
-TaskpaneShellStore.types.ts
-ResultsPanelFilters.types.ts
-HubAnalysisAdapter.types.ts
-```
-
-### Constants
-
-Exported semantic constants live in `*.constants.ts`.
-
-```txt
-TaskpaneShellStore.constants.ts
-ApplicationConfig.constants.ts
-```
-
-Existing legacy modules such as `src/infrastructure/config.ts` may be migrated
-gradually, but new constants should use the `.constants.ts` suffix unless a
-documented exception exists.
-
-### Helpers
-
-Exported pure helper functions live in `*.helpers.ts`.
-
-Helpers must not import React, Zustand, Fluent UI, Office.js, HTTP clients, or
-other framework/host APIs. If a function needs those dependencies, it is not a
-generic helper; it belongs in a more explicit module.
+- Interfaces and type aliases, exported or local, live in `*.types.ts`.
+- Top-level constants live in `*.constants.ts`.
+- Helpers live in `*.helpers.ts`, are exported and pure. They must not import
+  React, Zustand, Fluent UI, Office.js, HTTP clients, or other framework/host
+  APIs.
 
 ### Runtime implementation files
 
-Files whose runtime export is a class or function must not also declare top-level
-constants, and class files must not also declare top-level helper functions or
-sibling-file re-exports.
-
-```txt
-ParagraphTargetLocator.ts              ✅ class only
-ParagraphTargetLocator.types.ts        ✅ contracts
-ParagraphTargetLocator.constants.ts    ✅ semantic constants when needed
-ParagraphTargetLocator.helpers.ts      ✅ pure top-level helpers when needed
-chunker.ts                             ✅ exported runtime function only
-chunker.constants.ts                   ✅ semantic constants when needed
-```
-
-This keeps class modules deterministic: the class file owns orchestration or
-behavior, while every secondary concern lives in a dedicated sibling file.
+A main module holds only its exported function or class: no interfaces, type
+aliases, top-level constants, or helper functions.
 
 Narrow, explicit exceptions:
 
-- `src/taskpane/taskpane.ts` is the composition root and may keep module-level
+- `src/taskpane/taskpane/taskpane.ts` is the composition root and may keep module-level
   collaborator wiring.
 - `*TestHelper.ts` files are test-support modules and may keep fixture/runtime
-  setup values without forcing production anatomy rules onto test scaffolding.
+  setup values.
 
 Exported runtime singletons such as Zustand stores are not treated as semantic
-constants. The rule targets auxiliary top-level constants, not the module's main
-runtime export.
+constants.
 
 ### Stores
 
-Store files such as `*Store.ts` should contain the store runtime and store actions
-only. Store state types and initial state constants should be extracted:
+Store files such as `*Store.ts` keep the store runtime and actions only. State
+types go to `*.types.ts` and initial state to `*.constants.ts`.
 
-```txt
-TaskpaneShellStore.ts
-TaskpaneShellStore.types.ts
-TaskpaneShellStore.constants.ts
-```
+## dharness rules
+
+`dharness` ESLint rules enforce the anatomy above.
+
+| Rule | Enforces |
+| --- | --- |
+| `dharness/strict-colocation` | each concern lives in its role file |
+| `dharness/folder-ownership` | role files, tests and imports follow the module folder |
+| `dharness/pure-index-barrel` | `index.ts` only re-exports |
+| `dharness/role-file-shape` | a role file declares only what its name promises |
+| `dharness/require-jsdoc` | every top-level declaration has a JSDoc |
+| `dharness/require-variable-jsdoc` | every top-level variable has a JSDoc |
+| `dharness/max-file-lines` | at most 500 counted code lines per file |
+
+JSDoc says what the declaration is for, in English, tests included. It does not
+repeat the name.
+
+## Commit gate
+
+Hooks extend `.dharness/lefthook.yml`. The pre-commit hook runs
+`dharness check`, which runs, in order:
+
+1. ESLint (on whole staged files),
+2. react-doctor,
+3. `fallow audit`,
+4. `fallow dupes`, with a 3% ceiling on the whole repository.
+
+Duplication is removed by reusing code (shared types, composition, table-driven
+machines, parameterized helpers), never by raising the ceiling or ignoring files.
+
+## Repository scripts
+
+`check:complexity` is retired: `dharness/max-file-lines` replaces it. The other
+scripts stay as complements to ESLint.
+
+| Script | Checks |
+| --- | --- |
+| `bun run check:filenames` | file and folder naming, `index.ts` barrels allowed |
+| `bun run check:architecture-rails` | layer rails, `WordTextLocator*` matched by module name |
+| `bun run check:react-rails` | component folder anatomy |
 
 ## ESLint strategy
 
@@ -233,7 +266,8 @@ Planned plugin responsibilities:
 - `eslint-plugin-sonarjs`: Sonar-aligned maintainability rules.
 - `eslint-plugin-import-x`: import/export hygiene.
 - `eslint-plugin-vitest`: Vitest-specific rules.
-- `eslint-plugin-jsdoc`: documentation comments for public functions/classes.
+- `eslint-plugin-jsdoc`: documentation comments.
+- `dharness`: anatomy, ownership, barrel, JSDoc and file-size rules (see above).
 
 `eslint-plugin-unicorn` is intentionally not part of the initial plan because the
 project is expected to align with Sonar feedback and Unicorn can add overlapping,

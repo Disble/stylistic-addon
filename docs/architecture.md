@@ -150,13 +150,13 @@ Active view is owned by `TaskpaneViewStore` (Zustand) with a single field
 `view: "main" | "settings"`. Toggling is mediated by `setTaskpaneView`.
 
 Components must follow the strict
-folder anatomy required by `checkReactComponentRails.mjs` (`index.ts`,
+folder anatomy required by `checkReactComponentRails.mjs` and dharness (`index.ts`,
 `Component.tsx`, `Component.types.ts`, optional `Component.hooks.ts`, sibling
 `__tests__/`).
 
 The analysis profile is also a **settings-owned user preference**, not a
 per-run workflow input controlled from the main screen. The canonical profile
-list lives in `src/infrastructure/config.ts` as `DEFAULT_PROFILES`; UI options
+list lives in `src/infrastructure/config/config.constants.ts` as `DEFAULT_PROFILES`; UI options
 must be derived from that single source of truth instead of duplicating labels
 in taskpane-local constants. The persisted selection is restored from
 `OfficeRuntime.storage` through `OfficeUserPreferencesAdapter` during
@@ -195,7 +195,7 @@ system.
 ### 3.1 Current component diagram
 
 Presentation is React-owned under `src/taskpane/**`. `taskpane.ts` remains the
-Office/host composition root; `index.tsx` bootstraps React with Fluent UI v9
+Office/host composition root; `main.tsx` bootstraps React with Fluent UI v9
 providers; taskpane UI state is React-facing and should use Zustand stores rather
 than hand-rolled listener registries.
 
@@ -203,13 +203,13 @@ than hand-rolled listener registries.
 flowchart LR
   subgraph PRESENTATION["Presentation"]
     TP["taskpane.ts\nOffice composition root"]
-    IDX["index.tsx\nReact + FluentProvider bootstrap"]
+    IDX["main.tsx\nReact + FluentProvider bootstrap"]
     APP["React taskpane components"]
     ZS["Zustand taskpane stores"]
   end
 
   subgraph DOMAIN["Domain / Application"]
-    PORTS["ports.ts\nIDocumentPort / IAnalysisPort / IFeedbackPort"]
+    PORTS["ports.types.ts\nIDocumentPort / IAnalysisPort / IFeedbackPort"]
     PIPE["PipelineOrchestrator"]
     HANDLERS["Read / Check / Chunk / Analyze / Apply Handlers"]
     ADDR["applyAnalysisSuggestions\naddressSuggestions (pure)"]
@@ -284,82 +284,120 @@ flowchart LR
 
 ### 3.2 Current file map
 
+Modules split into role files live in their own folder, `<dir>/<Module>/<Module>.ts`
+(see [`linting-and-file-anatomy.md`](./linting-and-file-anatomy.md)). The tree
+below lists modules by name; each folder also holds its role files
+(`.types.ts`, `.constants.ts`, `.helpers.ts`), an `index.ts` barrel and `__tests__/`.
+A few small single-file modules still sit directly in their area folder.
+
 ```text
 src/
 ├── domain/
-│   ├── auth/
-│   │   └── AuthSession.types.ts
-│   ├── types.ts
-│   ├── ports.ts
+│   ├── ports/
+│   │   └── ports.types.ts
 │   ├── addressing/
-│   │   ├── DocumentSnapshot.types.ts
+│   │   ├── addressSuggestions/
 │   │   ├── buildAnalysisText.ts
-│   │   ├── addressSuggestions.ts
 │   │   └── applyAnalysisSuggestions.ts
+│   ├── analysis/
+│   │   ├── AnalysisPoller/
+│   │   └── AnalysisRequestError.ts
+│   ├── chunking/
+│   │   └── chunker/
+│   ├── diagnostics/
+│   │   ├── PreferenceGatedApplyFailureDiagnostics.ts
+│   │   └── reportApplyFailures/
 │   ├── pipeline/
-│   │   ├── PipelineContext.ts
-│   │   ├── PipelineStateMachine.ts
-│   │   ├── PipelineEvents.ts
+│   │   ├── PipelineContext/
+│   │   ├── PipelineStateMachine/
+│   │   ├── PipelineEvents/
 │   │   ├── PipelineOrchestrator.ts
 │   │   └── handlers/
-│   │       ├── ReadTextHandler.ts
+│   │       ├── ReadTextHandler/
 │   │       ├── CheckConnectionHandler.ts
 │   │       ├── ChunkTextHandler.ts
 │   │       ├── AnalyzeChunksHandler.ts
 │   │       └── ApplySuggestionsHandler.ts
 │   ├── review/
-│   │   ├── DocumentReviewStateMachine.ts
-│   │   └── ReviewSessionMediator.ts
-│   └── suggestion/
-│       └── SuggestionResolutionWorkflow.ts
+│   │   ├── DocumentReviewStateMachine/
+│   │   ├── ReviewLedger/
+│   │   ├── ReviewLedgerRecordingResolver/
+│   │   ├── ReviewLedgerRepository/
+│   │   └── ReviewSessionMediator/
+│   ├── stateMachine/
+│   │   └── TransitionStateMachine/
+│   ├── suggestion/
+│   │   ├── SuggestionStateMachine/
+│   │   └── SuggestionResolutionWorkflow/
+│   └── user-preferences/
 ├── adapters/
 │   ├── word/
 │   │   ├── WordAdapter.ts
-│   │   ├── WordTextSourceAdapter.ts
-│   │   ├── BatchApplyOrchestrator.ts
-│   │   ├── ApplySuggestionCommand.ts
-│   │   ├── ResolveSuggestionCommand.ts
-│   │   ├── WordTextLocatorAdapter.ts
-│   │   ├── WordTextLocatorContext.ts
+│   │   ├── WordTextSourceAdapter/
+│   │   ├── BatchApplyOrchestrator/
+│   │   ├── ApplySuggestionCommand/
+│   │   ├── ReplaceIdentityParser/
+│   │   ├── StylisticCommentBuilder/
+│   │   ├── WordTextLocatorAdapter/
+│   │   ├── WordTextLocatorContext/
+│   │   ├── apply-comments/
+│   │   ├── apply-suggestion/
+│   │   ├── cleanup/
+│   │   │   └── CommentCleanup/
+│   │   ├── ledger/
 │   │   ├── location/
-│   │   │   ├── ParagraphTargetLocator.ts
-│   │   │   ├── SuggestionArtifactLocator.ts
+│   │   │   ├── ParagraphTargetLocator/
+│   │   │   ├── SuggestionArtifactLocator/
 │   │   │   └── SuggestionTextRangeLocator.ts
-│   │   ├── resolution/
-│   │   │   ├── ResolutionContext.ts
-│   │   │   ├── DocumentReviewStateInspector.ts
-│   │   │   ├── SuggestionLocator.ts
-│   │   │   ├── SuggestionResolutionObserver.ts
-│   │   │   ├── SuggestionResolutionCleanup.ts
-│   │   │   ├── TrackedChangeResolutionExecutor.ts
-│   │   │   ├── CommentOnlySuggestionResolver.ts
-│   │   │   └── ResolveSuggestionResultFactory.ts
-│   │   ├── StylisticCommentBuilder.ts
-│   │   └── cleanup/
-│   │       └── CommentCleanup.ts
+│   │   └── resolve-suggestion/
+│   │       ├── ResolveSuggestionCommand.ts
+│   │       ├── SuggestionLocator.ts
+│   │       ├── SuggestionResolutionObserver/
+│   │       ├── SuggestionResolutionCleanup/
+│   │       ├── DocumentReviewStateInspector.ts
+│   │       ├── CommentOnlySuggestionResolver.ts
+│   │       ├── ResolveSuggestionTrackChangeOrchestrator.ts
+│   │       ├── ResolveSuggestionCommentOnlyOrchestrator.ts
+│   │       ├── ResolveSuggestionOperationalExecutor.ts
+│   │       ├── ResolveSuggestionOutcomeBuilder/
+│   │       └── ResolveSuggestionResultFactory.ts
 │   ├── hub/
-│   │   ├── HubAnalysisAdapter.ts
+│   │   ├── HubAnalysisAdapter/
 │   │   ├── HubFeedbackAdapter.ts
-│   │   ├── HubApplyFailureDiagnosticsAdapter.ts
-│   │   ├── HubUserCorrectionPreferencesAdapter.ts
-│   │   └── HubProblemParser.helpers.ts
+│   │   ├── HubApplyFailureDiagnosticsAdapter/
+│   │   └── HubUserCorrectionPreferencesAdapter/
+│   ├── observability/
+│   ├── preferences/
 │   └── RetryAnalysisDecorator.ts
 ├── infrastructure/
-│   ├── config.ts
-│   ├── chunker.ts
-│   ├── http/HttpClient.ts
-│   └── hub/HubConnection.helpers.ts
+│   ├── config/
+│   │   └── config.constants.ts
+│   ├── errors/
+│   ├── http/
+│   │   └── HttpClient/
+│   └── hub/
+│       └── HubConnection.helpers.ts
 └── taskpane/
-    ├── taskpane.ts
-    ├── index.tsx
-    ├── TaskpaneShellStore.ts
-    ├── TaskpaneViewStore.ts
-    ├── ResultsPanelStore.ts
-    ├── SelectionPreviewStore.ts
+    ├── main.tsx
+    ├── taskpane/
+    │   └── taskpane.ts
+    ├── TaskpaneBootstrap/
+    ├── TaskpaneShellStore/
+    ├── TaskpaneViewStore/
+    ├── ResultsPanelStore/
+    ├── SelectionPreviewStore/
     ├── components/
     ├── taskpane.html
     └── taskpane.css
 ```
+
+`TransitionStateMachine` is the shared table-driven state machine behind
+`PipelineStateMachine`, `DocumentReviewStateMachine` and `SuggestionStateMachine`.
+The chunker lives in the domain (`src/domain/chunking/chunker/`) and the
+configuration constants in `src/infrastructure/config/config.constants.ts`.
+`AnalyzeChunksHandler` takes a required `pollIntervalMs` that the composition
+root (`src/taskpane/taskpane/`) supplies from that configuration, so
+the domain never imports infrastructure.
 
 ### 3.3 Real boundary rule for the Word host
 
@@ -738,28 +776,28 @@ flowchart LR
 ```text
 src/
 ├── domain/
-│   ├── ports.ts
-│   └── types.ts
+│   └── ports/
+│       └── ports.types.ts
 ├── adapters/
 │   └── word/
 │       ├── WordAdapter.ts
-│       ├── ApplySuggestionCommand.ts
-│       ├── ResolveSuggestionCommand.ts
-│       ├── WordTextLocatorAdapter.ts
-│       ├── BatchApplyOrchestrator.ts
-│       ├── location/ParagraphTargetLocator.ts
-│       ├── ReplaceIdentityParser.ts
-│       └── resolution/
-│           ├── types.ts
+│       ├── ApplySuggestionCommand/
+│       ├── WordTextLocatorAdapter/
+│       ├── BatchApplyOrchestrator/
+│       ├── ReplaceIdentityParser/
+│       ├── location/
+│       │   └── ParagraphTargetLocator/
+│       └── resolve-suggestion/
+│           ├── ResolveSuggestionCommand.ts
 │           ├── SuggestionLocator.ts
-│           ├── SuggestionResolutionObserver.ts
-│           ├── SuggestionResolutionCleanup.ts
-│           ├── TrackedChangeResolutionExecutor.ts
+│           ├── SuggestionResolutionObserver/
+│           ├── SuggestionResolutionCleanup/
 │           ├── DocumentReviewStateInspector.ts
 │           ├── CommentOnlySuggestionResolver.ts
 │           └── ResolveSuggestionResultFactory.ts
 └── taskpane/
-    └── taskpane.ts
+    └── taskpane/
+        └── taskpane.ts
 ```
 
 ### 7.3 Target responsibility split
