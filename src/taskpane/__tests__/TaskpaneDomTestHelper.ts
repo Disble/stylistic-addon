@@ -1,5 +1,7 @@
-import type { ReadyCallback } from "./TaskpaneTestHelper.types";
 import { vi } from "vitest";
+
+/** Callback registered through the fake `Office.onReady` harness. */
+type ReadyCallback = (info: { host: string }) => void;
 
 /**
  * Escapes user-provided text before fake DOM HTML snapshots.
@@ -29,7 +31,7 @@ function toDatasetKey(value: string): string {
 }
 
 /** Minimal DOMTokenList replacement used by taskpane tests. */
-export class FakeClassList {
+class FakeClassList {
   private readonly classes = new Set<string>();
 
   add(...names: string[]) {
@@ -64,7 +66,7 @@ export class FakeClassList {
 }
 
 /** Fake DOM element used to exercise taskpane flows without a browser. */
-export class FakeElement {
+class FakeElement {
   style = { display: "", width: "" };
   dataset: Record<string, string> = {};
 
@@ -227,6 +229,7 @@ export class FakeElement {
   }
 }
 
+/** Tells whether a fake element matches the small subset of CSS selectors the taskpane uses. */
 function matchesSelector(el: FakeElement, selector: string): boolean {
   const attrEqMatch = /^\[([^\]="]+)="([^"]+)"\]$/.exec(selector);
   if (attrEqMatch) {
@@ -259,7 +262,7 @@ function matchesSelector(el: FakeElement, selector: string): boolean {
 }
 
 /** Fake document implementation used by the taskpane harness. */
-export class FakeDocument {
+class FakeDocument {
   private readonly elements = new Map<string, FakeElement>();
 
   constructor(ids: string[]) {

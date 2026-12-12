@@ -1,4 +1,4 @@
-import type { HttpErrorPayload } from "./HttpClient.types";
+import type { HttpErrorPayload } from "./HttpClient";
 
 /**
  * Typed error raised by `HttpClient` for non-2xx responses.

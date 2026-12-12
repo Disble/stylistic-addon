@@ -2,7 +2,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ResultsSummaryChips } from "../components/ResultsSummaryChips";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import {
   acceptResultsPanelSuggestion,
   getResultsPanelState,
@@ -19,9 +19,12 @@ import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 import type { Suggestion, SuggestionSeverity } from "../../domain/suggestion/Suggestion.types";
 
+/** Builds panel dependencies whose actions are resolved doubles. */
 function createResultsPanelDeps(): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue({
       status: "accepted",
       trackedChangesAffected: 1,
@@ -59,10 +62,12 @@ function createResultsPanelDeps(): ResultsPanelDeps {
   };
 }
 
+/** Builds a suggestion of the given severity with an anchor of its own. */
 function suggestionWithSeverity(id: string, severity: SuggestionSeverity): Suggestion {
   return makeSuggestion({ id, severity, anchor: `texto-${id}` });
 }
 
+/** Fills the panel with suggestions of every severity to count the chips. */
 function seedMixedPanel(deps: ResultsPanelDeps) {
   const high1 = suggestionWithSeverity("h1", "high");
   const high2 = suggestionWithSeverity("h2", "high");
@@ -88,6 +93,7 @@ function seedMixedPanel(deps: ResultsPanelDeps) {
       },
       documentState: "pending-review",
       trackChangesActivatedForBatch: true,
+      pendingComments: [],
     },
     [],
     false,
@@ -190,5 +196,46 @@ describe("results panel chip filter", () => {
     expect(markup).not.toContain('data-testid="results-chip-failed"');
     expect(markup).toContain('data-active="true"');
     expect(markup).toContain('aria-pressed="true"');
+  });
+
+  it("labels the failed chip as not applied, counting every suggestion that was not applied", () => {
+    const counts = { all: 3, high: 0, medium: 0, low: 0, accepted: 0, rejected: 0, failed: 3 };
+
+    const markup = renderToStaticMarkup(
+      React.createElement(ResultsSummaryChips, {
+        activeFilter: "all",
+        counts,
+        onFilterChange: () => {},
+        summaryText: "Resumen accesible",
+      })
+    );
+
+    expect(markup).toContain("No aplicadas");
+    expect(markup).toContain("Mostrar sugerencias no aplicadas (3)");
+    expect(markup).not.toContain("No encontradas");
+  });
+
+  it("counts a card failed for a new reason in the failed bucket", () => {
+    const suggestion = suggestionWithSeverity("cf", "high");
+    setResultsPanelData(
+      [suggestion],
+      {
+        successCount: 0,
+        failedSuggestions: [{ suggestion, reason: "conflict", message: "conflict" }],
+        pendingAfter: {
+          pendingStylisticArtifacts: 0,
+          hasPendingStylisticArtifacts: false,
+          trackChangesActive: true,
+        },
+        documentState: "pending-review",
+        trackChangesActivatedForBatch: true,
+        pendingComments: [],
+      },
+      [],
+      false,
+      createResultsPanelDeps()
+    );
+
+    expect(computeResultsPanelChipCounts(getResultsPanelState().cards).failed).toBe(1);
   });
 });

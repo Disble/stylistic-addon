@@ -7,12 +7,13 @@ import { ChunkTextHandler } from "../ChunkTextHandler";
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** Builds a pipeline context fixture, overridable per test. */
 function makeContext(overrides: Partial<PipelineContext> = {}): PipelineContext {
   const documentPort: IDocumentPort = {
     getTextToAnalyze: vi.fn(),
     getDocumentUuid: vi.fn(),
-    getAppliedOriginalTexts: vi.fn(),
     applySuggestions: vi.fn(),
+    insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
     cleanupResolvedComments: vi.fn(),
     acceptSuggestion: vi.fn(),
@@ -298,12 +299,23 @@ describe("ChunkTextHandler", () => {
       await handler.handle(ctx, next);
 
       expect(ctx.documentPort.getTextToAnalyze).not.toHaveBeenCalled();
-      expect(ctx.documentPort.getAppliedOriginalTexts).not.toHaveBeenCalled();
       expect(ctx.documentPort.applySuggestions).not.toHaveBeenCalled();
       expect(ctx.documentPort.cleanupResolvedComments).not.toHaveBeenCalled();
       expect(ctx.analysisPort.getReadiness).not.toHaveBeenCalled();
       expect(ctx.analysisPort.startAnalysis).not.toHaveBeenCalled();
       expect(ctx.analysisPort.getAnalysis).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("ChunkTextHandler required context", () => {
+  it("throws and does not continue when the context has no text", async () => {
+    const next = vi.fn<() => Promise<void>>();
+
+    await expect(new ChunkTextHandler().handle(makeContext(), next)).rejects.toThrow(
+      "ChunkTextHandler requires ctx.text before chunking."
+    );
+
+    expect(next).not.toHaveBeenCalled();
   });
 });

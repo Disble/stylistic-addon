@@ -1,5 +1,7 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 
+import { toBorderColors } from "./ResultSuggestionCard.helpers";
+
 /** Creates Griffel classes for suggestion-card status, category, and diff visuals. */
 export const useResultSuggestionCardStyles = makeStyles({
   root: {
@@ -31,17 +33,11 @@ export const useResultSuggestionCardStyles = makeStyles({
   },
   cardStateFailed: {
     backgroundColor: tokens.colorPaletteRedBackground2,
-    borderTopColor: tokens.colorPaletteRedBorder1,
-    borderRightColor: tokens.colorPaletteRedBorder1,
-    borderBottomColor: tokens.colorPaletteRedBorder1,
-    borderLeftColor: tokens.colorPaletteRedBorder1,
+    ...toBorderColors(tokens.colorPaletteRedBorder1),
   },
   cardStateNotFound: {
     backgroundColor: tokens.colorPaletteDarkOrangeBackground2,
-    borderTopColor: tokens.colorPaletteDarkOrangeBorder1,
-    borderRightColor: tokens.colorPaletteDarkOrangeBorder1,
-    borderBottomColor: tokens.colorPaletteDarkOrangeBorder1,
-    borderLeftColor: tokens.colorPaletteDarkOrangeBorder1,
+    ...toBorderColors(tokens.colorPaletteDarkOrangeBorder1),
   },
   stripeBase: {
     position: "absolute",
@@ -98,42 +94,27 @@ export const useResultSuggestionCardStyles = makeStyles({
   categoryGrammar: {
     color: tokens.colorPaletteCornflowerForeground2,
     backgroundColor: tokens.colorPaletteCornflowerBackground2,
-    borderTopColor: tokens.colorPaletteCornflowerBorderActive,
-    borderRightColor: tokens.colorPaletteCornflowerBorderActive,
-    borderBottomColor: tokens.colorPaletteCornflowerBorderActive,
-    borderLeftColor: tokens.colorPaletteCornflowerBorderActive,
+    ...toBorderColors(tokens.colorPaletteCornflowerBorderActive),
   },
   categorySpelling: {
     color: tokens.colorPaletteLavenderForeground2,
     backgroundColor: tokens.colorPaletteLavenderBackground2,
-    borderTopColor: tokens.colorPaletteLavenderBorderActive,
-    borderRightColor: tokens.colorPaletteLavenderBorderActive,
-    borderBottomColor: tokens.colorPaletteLavenderBorderActive,
-    borderLeftColor: tokens.colorPaletteLavenderBorderActive,
+    ...toBorderColors(tokens.colorPaletteLavenderBorderActive),
   },
   categoryPunctuation: {
     color: tokens.colorPaletteLightTealForeground2,
     backgroundColor: tokens.colorPaletteLightTealBackground2,
-    borderTopColor: tokens.colorPaletteLightTealBorderActive,
-    borderRightColor: tokens.colorPaletteLightTealBorderActive,
-    borderBottomColor: tokens.colorPaletteLightTealBorderActive,
-    borderLeftColor: tokens.colorPaletteLightTealBorderActive,
+    ...toBorderColors(tokens.colorPaletteLightTealBorderActive),
   },
   categoryStyle: {
     color: tokens.colorPalettePeachForeground2,
     backgroundColor: tokens.colorPalettePeachBackground2,
-    borderTopColor: tokens.colorPalettePeachBorderActive,
-    borderRightColor: tokens.colorPalettePeachBorderActive,
-    borderBottomColor: tokens.colorPalettePeachBorderActive,
-    borderLeftColor: tokens.colorPalettePeachBorderActive,
+    ...toBorderColors(tokens.colorPalettePeachBorderActive),
   },
   categoryNeutral: {
     color: tokens.colorPaletteMinkForeground2,
     backgroundColor: tokens.colorPaletteMinkBackground2,
-    borderTopColor: tokens.colorPaletteMinkBorderActive,
-    borderRightColor: tokens.colorPaletteMinkBorderActive,
-    borderBottomColor: tokens.colorPaletteMinkBorderActive,
-    borderLeftColor: tokens.colorPaletteMinkBorderActive,
+    ...toBorderColors(tokens.colorPaletteMinkBorderActive),
   },
   severityIndicator: {
     display: "inline-flex",

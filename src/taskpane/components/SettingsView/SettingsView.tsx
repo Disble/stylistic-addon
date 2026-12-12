@@ -3,7 +3,9 @@ import { Button } from "@fluentui/react-components";
 import { ArrowLeftRegular } from "@fluentui/react-icons";
 import { AnalysisProfileSection } from "../AnalysisProfileSection";
 import { ApplyFailureReportingSection } from "../ApplyFailureReportingSection";
+import { WordCommentsSection } from "../WordCommentsSection";
 import { CorrectionInstructionsSection } from "../CorrectionInstructionsSection";
+import { ReviewMemorySection } from "../ReviewMemorySection";
 import { SettingsSaveBar } from "../SettingsSaveBar";
 import type { SettingsViewProps } from "./SettingsView.types";
 import { useSettingsView } from "./SettingsView.hooks";
@@ -13,7 +15,8 @@ import { useSettingsView } from "./SettingsView.hooks";
  *
  * Hosts user-level configuration that does not belong in the per-run flow
  * (analysis-profile selection, global correction instructions, whether apply
- * failures are reported to the hub).
+ * failures are reported to the hub) plus the immediate action that clears the
+ * document's review memory, which sits outside the draft-and-save form.
  * Uses an explicit draft-and-save model: nothing is persisted until the user
  * clicks the bottom Save bar. While an analysis run is active, the form is
  * disabled so the persisted preferences cannot diverge from the pipeline
@@ -23,6 +26,8 @@ export function SettingsView({
   loadPreferences,
   onBack,
   savePreferences,
+  onHasPendingReviewMemory,
+  onClearReviewMemory,
 }: SettingsViewProps): React.JSX.Element {
   const {
     classes,
@@ -36,6 +41,8 @@ export function SettingsView({
     onCorrectionInstructionsChange,
     reportApplyFailuresDraft,
     onReportApplyFailuresChange,
+    insertWordCommentsDraft,
+    onInsertWordCommentsChange,
     isDirty,
     isSaving,
     saveError,
@@ -75,6 +82,16 @@ export function SettingsView({
           checked={reportApplyFailuresDraft}
           isDisabled={isFormDisabled || isSaving}
           onChange={onReportApplyFailuresChange}
+        />
+        <WordCommentsSection
+          checked={insertWordCommentsDraft}
+          isDisabled={isFormDisabled || isSaving}
+          onChange={onInsertWordCommentsChange}
+        />
+        <ReviewMemorySection
+          isDisabled={isFormDisabled}
+          onClear={onClearReviewMemory}
+          onHasPending={onHasPendingReviewMemory}
         />
         <SettingsSaveBar
           isDirty={isDirty && !isFormDisabled}

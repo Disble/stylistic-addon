@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IAnalysisPort, IDocumentPort } from "../../ports";
 import type { PipelineContext } from "../PipelineContext";
 import { PipelineEventEmitter } from "../PipelineEvents";
-import type { PipelineHandler } from "../handlers/ReadTextHandler.types";
+import type { PipelineHandler } from "../handlers/ReadTextHandler";
 import { PipelineOrchestrator } from "../PipelineOrchestrator";
 
 /** Creates a minimal pipeline context with mocked ports. */
@@ -10,8 +10,8 @@ function makeContext(overrides: Partial<PipelineContext> = {}): PipelineContext 
   const documentPort: IDocumentPort = {
     getTextToAnalyze: vi.fn(),
     getDocumentUuid: vi.fn(),
-    getAppliedOriginalTexts: vi.fn(),
     applySuggestions: vi.fn(),
+    insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
     cleanupResolvedComments: vi.fn(),
     acceptSuggestion: vi.fn(),

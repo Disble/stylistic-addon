@@ -14,7 +14,7 @@
  */
 
 import type { PipelineContext } from "./PipelineContext";
-import type { PipelineHandler } from "./handlers/ReadTextHandler.types";
+import type { PipelineHandler } from "./handlers/ReadTextHandler";
 
 /**
  * Executes a list of pipeline handlers in order, passing a shared context.
@@ -25,9 +25,7 @@ import type { PipelineHandler } from "./handlers/ReadTextHandler.types";
  *   new ReadTextHandler(),
  *   new CheckConnectionHandler(),
  *   new ChunkTextHandler(),
- *   new AnalyzeChunksHandler(),
- *   new DeduplicateHandler(),
- *   new GuardAppliedHandler(),
+ *   new AnalyzeChunksHandler(POLL_INTERVAL_MS),
  *   new ApplySuggestionsHandler(applyFailureDiagnosticsPort),
  * ]);
  *

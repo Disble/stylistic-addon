@@ -32,7 +32,8 @@ export function isSettingsDraftDirty(draft: SettingsDraft, saved: SettingsDraft)
   return (
     draft.correctionInstructions !== saved.correctionInstructions ||
     draft.analysisProfile !== saved.analysisProfile ||
-    draft.reportApplyFailures !== saved.reportApplyFailures
+    draft.reportApplyFailures !== saved.reportApplyFailures ||
+    draft.insertWordComments !== saved.insertWordComments
   );
 }
 

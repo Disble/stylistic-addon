@@ -3,6 +3,7 @@ import type { AnalysisRequest, AnalysisSnapshot } from "../../domain/analysis/An
 import { AnalysisRequestError } from "../../domain/analysis/AnalysisRequestError";
 import { RetryAnalysisDecorator } from "../RetryAnalysisDecorator";
 
+/** Analysis port whose every method is a vitest stub. */
 type MockAnalysisPort = IAnalysisPort & {
   getReadiness: ReturnType<typeof vi.fn<IAnalysisPort["getReadiness"]>>;
   startAnalysis: ReturnType<typeof vi.fn<IAnalysisPort["startAnalysis"]>>;
@@ -20,6 +21,7 @@ function createMockPort(): MockAnalysisPort {
   };
 }
 
+/** Builds a one-chunk analysis request. */
 function makeRequest(): AnalysisRequest {
   return {
     documentUuid: "11111111-1111-4111-8111-111111111111",
@@ -28,6 +30,7 @@ function makeRequest(): AnalysisRequest {
   };
 }
 
+/** Builds an empty analysis snapshot in the given status. */
 function makeSnapshot(status: AnalysisSnapshot["status"] = "running"): AnalysisSnapshot {
   return { analysisId: "a1", status, chunks: [] };
 }

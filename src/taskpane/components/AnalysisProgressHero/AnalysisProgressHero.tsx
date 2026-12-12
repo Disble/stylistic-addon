@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Button, Field, ProgressBar, mergeClasses } from "@fluentui/react-components";
 import { AnalysisHeroDocumentIllustration } from "../AnalysisHeroDocumentIllustration";
+import { AnalysisHeroDocumentLines } from "../AnalysisHeroDocumentLines";
+import { AnalysisHeroMagic } from "../AnalysisHeroMagic";
 import { AnalysisHeroShell } from "../AnalysisHeroShell";
 import { ANALYSIS_PROGRESS_TITLE_ID } from "./AnalysisProgressHero.constants";
 import type { AnalysisProgressHeroProps } from "./AnalysisProgressHero.types";
@@ -30,6 +32,24 @@ export function AnalysisProgressHero({
   const canRetryQuery =
     progress.asyncSession.phase === "retryable-failure" &&
     progress.asyncSession.retryableAnalysisId !== null;
+
+  const lineClassNames = [
+    classes.illustrationLineDelay1,
+    classes.illustrationLineDelay2,
+    classes.illustrationLineDelay3,
+    classes.illustrationLineDelay4,
+    classes.illustrationLineDelay5,
+    classes.illustrationLineDelay6,
+  ].map((delay) => mergeClasses(classes.illustrationLine, delay));
+  const sparkleClassNames = [
+    classes.illustrationSparkle1,
+    classes.illustrationSparkle2,
+    classes.illustrationSparkle3,
+  ].map((variant) => mergeClasses(classes.illustrationSparkle, variant)) as [
+    string,
+    string,
+    string,
+  ];
 
   return (
     <AnalysisHeroShell
@@ -70,99 +90,11 @@ export function AnalysisProgressHero({
           documentClassName={classes.illustrationDoc}
           svgClassName={classes.illustration}
         >
-          <rect
-            className={mergeClasses(classes.illustrationLine, classes.illustrationLineDelay1)}
-            fill="currentColor"
-            height="5"
-            opacity="0.30"
-            rx="2.5"
-            width="68"
-            x="68"
-            y="54"
+          <AnalysisHeroDocumentLines lineClassNames={lineClassNames} />
+          <AnalysisHeroMagic
+            sparkleClassNames={sparkleClassNames}
+            wandClassName={classes.illustrationWand}
           />
-          <rect
-            className={mergeClasses(classes.illustrationLine, classes.illustrationLineDelay2)}
-            fill="currentColor"
-            height="5"
-            opacity="0.18"
-            rx="2.5"
-            width="92"
-            x="68"
-            y="68"
-          />
-          <rect
-            className={mergeClasses(classes.illustrationLine, classes.illustrationLineDelay3)}
-            fill="currentColor"
-            height="5"
-            opacity="0.18"
-            rx="2.5"
-            width="56"
-            x="68"
-            y="82"
-          />
-
-          <rect
-            className={mergeClasses(classes.illustrationLine, classes.illustrationLineDelay4)}
-            fill="currentColor"
-            height="5"
-            opacity="0.18"
-            rx="2.5"
-            width="92"
-            x="68"
-            y="106"
-          />
-          <rect
-            className={mergeClasses(classes.illustrationLine, classes.illustrationLineDelay5)}
-            fill="currentColor"
-            height="5"
-            opacity="0.18"
-            rx="2.5"
-            width="78"
-            x="68"
-            y="120"
-          />
-          <rect
-            className={mergeClasses(classes.illustrationLine, classes.illustrationLineDelay6)}
-            fill="currentColor"
-            height="5"
-            opacity="0.18"
-            rx="2.5"
-            width="44"
-            x="68"
-            y="134"
-          />
-
-          <g className={classes.illustrationWand}>
-            <line
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeWidth="4"
-              x1="190"
-              x2="148"
-              y1="22"
-              y2="64"
-            />
-            <path
-              d="M 191 12 L 194.5 19 L 201.5 22 L 194.5 25 L 191 32 L 187.5 25 L 180.5 22 L 187.5 19 Z"
-              fill="currentColor"
-            />
-          </g>
-
-          <g className={mergeClasses(classes.illustrationSparkle, classes.illustrationSparkle1)}>
-            <path
-              d="M218 56 L219.2 60.5 L223.5 61.7 L219.2 62.9 L218 67.4 L216.8 62.9 L212.5 61.7 L216.8 60.5 Z"
-              fill="currentColor"
-            />
-          </g>
-          <g className={mergeClasses(classes.illustrationSparkle, classes.illustrationSparkle2)}>
-            <path
-              d="M28 96 L29 99.5 L32.5 100.5 L29 101.5 L28 105 L27 101.5 L23.5 100.5 L27 99.5 Z"
-              fill="currentColor"
-            />
-          </g>
-          <g className={mergeClasses(classes.illustrationSparkle, classes.illustrationSparkle3)}>
-            <circle cx="206" cy="108" fill="currentColor" r="2.5" />
-          </g>
         </AnalysisHeroDocumentIllustration>
       }
       message={progress.message}

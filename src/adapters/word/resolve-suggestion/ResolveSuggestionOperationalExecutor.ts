@@ -1,4 +1,4 @@
-import type { ResolutionExecutionReport } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
+import type { ResolutionExecutionReport } from "../../../domain/suggestion/SuggestionResolutionWorkflow";
 import type { ResolutionObservation, ResolveSuggestionAction } from "./ResolutionContext";
 import type { ResolutionErrorSerializer } from "./ResolutionErrorParser";
 import type { ResolutionObservabilityReporter } from "./ResolutionObservabilityAdapter";

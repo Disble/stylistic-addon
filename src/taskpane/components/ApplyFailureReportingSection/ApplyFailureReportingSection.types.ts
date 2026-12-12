@@ -1,11 +1,7 @@
-/** Props required to render the apply-failure reporting switch. */
-export type ApplyFailureReportingSectionProps = Readonly<{
-  checked: boolean;
-  isDisabled: boolean;
-  onChange: (checked: boolean) => void;
-}>;
+import type { SwitchSectionProps } from "../SwitchSection";
 
-/** Griffel class slots consumed by the apply-failure reporting section. */
-export type ApplyFailureReportingSectionClasses = Readonly<{
-  root: string;
-}>;
+/** Props required to render the apply-failure reporting switch. */
+export type ApplyFailureReportingSectionProps = Pick<
+  SwitchSectionProps,
+  "checked" | "isDisabled" | "onChange"
+>;

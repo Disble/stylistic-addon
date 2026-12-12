@@ -6,6 +6,8 @@ import { getTaskpaneReactMocks, importTaskpane } from "./TaskpaneTestHelper";
 
 /** Storage key of the apply-failure reporting choice in OfficeRuntime.storage. */
 export const APPLY_FAILURE_REPORTING_KEY = "stylistic.preferences.apply-failure-reporting.v1";
+/** Storage key under which the Word-comments preference is persisted. */
+export const WORD_COMMENTS_KEY = "stylistic.preferences.word-comments.v1";
 
 /** Returns the props of the App element the entrypoint rendered last. */
 export function getRenderedAppProps(
@@ -36,6 +38,9 @@ export async function importTaskpaneRuntime() {
   ]);
 
   return {
+    acceptResultsPanelSuggestion: resultsPanelStore.acceptResultsPanelSuggestion,
+    discardResultsPanelFailures: resultsPanelStore.discardResultsPanelFailures,
+    discardResultsPanelSuggestion: resultsPanelStore.discardResultsPanelSuggestion,
     getResultsPanelState: resultsPanelStore.getResultsPanelState,
     resetResultsPanelState: resultsPanelStore.resetResultsPanelState,
     getTaskpaneShellState: taskpaneShellStore.getTaskpaneShellState,
@@ -45,7 +50,7 @@ export async function importTaskpaneRuntime() {
 }
 
 /** Minimal OfficeRuntime.storage double. */
-export type OfficeRuntimeStorageMock = {
+type OfficeRuntimeStorageMock = {
   getItem: ReturnType<typeof vi.fn>;
   setItem: ReturnType<typeof vi.fn>;
   removeItem: ReturnType<typeof vi.fn>;

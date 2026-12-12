@@ -183,7 +183,7 @@ use **Reintentar análisis**.
 **Fix:**
 
 1. Check the Stylistic Hub logs for errors or slow responses.
-2. Reduce `DEFAULT_MAX_CHUNK_SIZE` in `src/infrastructure/config.ts` to send smaller chunks.
+2. Reduce `DEFAULT_MAX_CHUNK_SIZE` in `src/infrastructure/config/config.constants.ts` to send smaller chunks.
 3. Ensure the backend model has sufficient resources for processing.
 
 ---

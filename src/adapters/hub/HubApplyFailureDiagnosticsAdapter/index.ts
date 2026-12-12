@@ -1,0 +1,1 @@
+export { HubApplyFailureDiagnosticsAdapter } from "./HubApplyFailureDiagnosticsAdapter";

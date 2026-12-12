@@ -1,29 +1,18 @@
 /* global Word */
 
-import { DocumentReviewStateMachine } from "../../domain/review/DocumentReviewStateMachine";
-import type {
-  DocumentReviewState,
-  DocumentReviewUiState,
-} from "../../domain/review/DocumentReviewStateMachine.types";
+import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine";
 import { STYLISTIC_TAG_PREFIX } from "../../infrastructure/config";
+import { DocumentReviewStateInspector } from "./resolve-suggestion/DocumentReviewStateInspector";
 
-/** Owns document review state and Track Changes lifecycle concerns. */
-export class WordTrackChangesAdapter {
-  /** Creates a normalized document-review snapshot. */
-  buildDocumentReviewState(
-    pendingStylisticArtifacts: number,
-    trackChangesActive: boolean
-  ): DocumentReviewState {
-    return {
-      pendingStylisticArtifacts,
-      hasPendingStylisticArtifacts: pendingStylisticArtifacts > 0,
-      trackChangesActive,
-    };
-  }
-
-  /** Derives the explicit document-review UI state from a document snapshot. */
-  deriveDocumentState(reviewState: DocumentReviewState): DocumentReviewUiState {
-    return DocumentReviewStateMachine.deriveState(reviewState);
+/**
+ * Owns document review state and Track Changes lifecycle concerns. It reuses
+ * the review-state inspector, counting every Stylistic tag (operational
+ * wrappers included) as a pending artifact.
+ */
+export class WordTrackChangesAdapter extends DocumentReviewStateInspector {
+  /** Counts every Stylistic-prefixed content control as pending. */
+  protected override isPendingArtifactTag(tag: string): boolean {
+    return tag.startsWith(STYLISTIC_TAG_PREFIX);
   }
 
   /** Returns the current Track Changes activation state for the document. */
@@ -35,17 +24,7 @@ export class WordTrackChangesAdapter {
 
   /** Reads the authoritative document-derived review state in the current batch. */
   async inspectDocumentReviewState(context: Word.RequestContext): Promise<DocumentReviewState> {
-    const allCCs = context.document.contentControls;
-    allCCs.load("items/tag");
-    context.document.load("changeTrackingMode");
-    await context.sync();
-
-    const pendingStylisticArtifacts = allCCs.items.filter((cc) =>
-      (cc.tag ?? "").startsWith(STYLISTIC_TAG_PREFIX)
-    ).length;
-    const trackChangesActive = context.document.changeTrackingMode !== Word.ChangeTrackingMode.off;
-
-    return this.buildDocumentReviewState(pendingStylisticArtifacts, trackChangesActive);
+    return this.inspect(context);
   }
 
   /** Enables Track Changes once, lazily, before the first real insertion. */

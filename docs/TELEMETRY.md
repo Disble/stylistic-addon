@@ -114,13 +114,10 @@ serialized tag lists such as `deletedContentControlCount` and
 Text search bugs in this add-in have shown that Word may:
 
 - fail to find a stale backend context,
-- find only a partial context fragment,
 - return multiple anchor candidates across heading/body paragraphs.
 
 For search-heavy workflows, telemetry SHOULD capture:
 
-- whether the match came from exact, relaxed, or fallback search,
-- whether search escalated from context to paragraph or full body,
 - whether multiple candidates existed,
 - how the final candidate was disambiguated.
 
@@ -128,19 +125,16 @@ This is especially important for “No encontrado” and mislocation regressions
 
 ### 4.1 Apply-failure reports to the hub
 
-Each `not-found` apply failure carries a `LocateFailureDiagnosis`
-(`stage: "context" | "anchor"`, optional `observedText`, `rebasedContext` and
-`observedTextUnavailable`) produced by
-`SuggestionTextRangeLocator.locateAnchorInContextWithDiagnosis`. On a context
-miss the locator reads, for diagnosis only, the paragraph where the anchor
-appears in the body; that read never chooses the range to mutate, and the
-navigation path does not run it.
+Each locate failure carries a `LocateFailureDiagnosis` (`stage: "context" | "anchor"`).
 
 `BatchApplyOrchestrator` adds to every failure the ids it applied before it in
 the same batch (`appliedBefore`, oldest first), so a log line shows which earlier
 changes could have moved the text.
 
-`reportApplyFailures` sends one report per failure, whatever its reason, through
+`reportApplyFailures` sends one report per failure the hub's contract takes
+(`not-found`, `ambiguous` and `paragraph-changed` as `not-found`,
+`covered-by-existing-cc` and `command-error` as they are; `conflict` and
+`unsupported-paragraph-edit` are not reported) through
 `IApplyFailureDiagnosticsPort` without awaiting it, and skips documents without
 an id. `PreferenceGatedApplyFailureDiagnostics` forwards each report only while
 the user's setting allows it: on by default, read from `OfficeRuntime.storage`

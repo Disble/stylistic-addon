@@ -21,7 +21,8 @@ Update the local testing skill when a regression teaches a new repo-specific les
 - React is allowed only under `src/taskpane/**`; do not import React, Fluent UI, or Zustand from domain, adapter, or infrastructure code.
 - Use Fluent UI v9 (`@fluentui/react-components`, `@fluentui/react-icons`) for taskpane UI components and provider-level theming.
 - Use Zustand for React-owned taskpane UI state instead of reintroducing manual `Set<listener>` external stores.
-- Keep `src/taskpane/taskpane.ts` as the Office/host composition root and `src/taskpane/index.tsx` as the React/Fluent provider bootstrap.
+- Keep `src/taskpane/taskpane/taskpane.ts` as the Office/host composition root and `src/taskpane/main.tsx` as the React/Fluent provider bootstrap.
+- File anatomy, dharness rules and the commit gate: `docs/linting-and-file-anatomy.md`.
 - For taskpane architecture details, read `docs/architecture.md` and `.claude/skills/stylistic-addon-architecture/SKILL.md` before changing the UI stack.
 
 ## Philosophy
@@ -29,3 +30,10 @@ Update the local testing skill when a regression teaches a new repo-specific les
 - This project ALWAYS prioritizes breaking changes over legacy code.
 - This project consider legacy code as TECHNICAL DEBT to be paid off, not a constraint to work around.
 - Each new feauture, bug fix, or refactor should be designed from the start with SOLID design patterns, clean architecture principles, and best testing practices in mind.
+
+<!-- dharness:coverage-tiers begin — rewritten by `dharness sync`; edits here are lost. -->
+Coverage targets: CORE 100%, IMPORTANT 80%, INFRASTRUCTURE 0%; classification lives
+in `coverage-tiers.json`, and the wired gate enforces it. Before changing one, read
+`.claude/skills/coverage-tiers/SKILL.md`, shipped by the same binary that wired this gate. dharness owns
+the guide that explains the tiers; this region names no path a project lacks.
+<!-- dharness:coverage-tiers end -->

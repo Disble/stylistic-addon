@@ -4,7 +4,7 @@ import type { IDocumentPort, IFeedbackPort } from "../ports";
 import type {
   DocumentReviewState,
   DocumentReviewUiState,
-} from "../review/DocumentReviewStateMachine.types";
+} from "../review/DocumentReviewStateMachine";
 import type {
   ReplaceSuggestionIdentity,
   Suggestion,
@@ -16,7 +16,7 @@ import type {
   FeedbackPayload,
   SuggestionActionResult,
   SuggestionResolutionWorkflowResult,
-} from "../suggestion/SuggestionResolutionWorkflow.types";
+} from "../suggestion/SuggestionResolutionWorkflow";
 
 describe("domain types (compile-time checks)", () => {
   it("accepts the supported suggestion states", () => {
@@ -107,6 +107,7 @@ describe("domain types (compile-time checks)", () => {
       pendingAfter: reviewState,
       documentState: "pending-review",
       trackChangesActivatedForBatch: true,
+      pendingComments: [],
     };
     const workflowResult: SuggestionResolutionWorkflowResult = {
       status: "accepted",

@@ -9,21 +9,32 @@ Status values: `pending` (not investigated), `investigating`, `resolved` (link t
 **Capturing new cases:** keep "Enviar al hub las sugerencias que no se pudieron
 aplicar" on in the add-in's Settings (the default). Each failed suggestion then lands as one JSON line in
 `addin-apply-failures.log` (hub logs folder, included in "Export diagnostics")
-with the stored suggestion (anchor, context), the failure `reason` and `stage`,
-the text Word held (`observedText`) or why it is missing
-(`observedTextUnavailable`), the rebased context when one was searched, and the
-suggestions the batch applied before it (`appliedBefore`). See
+with the stored suggestion (anchor, context), the failure `reason` and `stage`, and
+the suggestions the batch applied before it (`appliedBefore`). The log no longer
+carries the text Word held. Only `not-found` (also sent for `ambiguous` and
+`paragraph-changed`), `covered-by-existing-cc` and `command-error` are reported;
+`conflict` and `unsupported-paragraph-edit` are not. See
 [api-contract.md](api-contract.md#apply-failure-diagnostics).
+
+**How suggestions are placed now** (replaced on 2026-12-10, see
+[architecture.md](architecture.md#41-robust-path-apply)): every suggestion is
+addressed against a snapshot of the paragraphs read with the analysis text, and
+every target of a paragraph is bound to its range before any is changed. A
+case below that depends on an earlier change in the same batch moving the text
+cannot happen. The case history is kept as it was written.
 
 ---
 
 ## 2026-11-26 — "audífonos" anchors
 
-**Status:** case A fixed in code (context rebase, see
-[architecture.md](architecture.md#context-drift-inside-one-batch)), not yet
-reproduced in a real Word host on this exact paragraph. Case B stays not-found
-by design: its anchor `"audífonos"` overlaps the anchor that case A changes
-(`"y audífonos"`).
+**Status:** case A structurally impossible since 2026-12-10: its context is
+addressed in the snapshot, so the earlier `fue` → `fueron` change cannot move
+it (the 2026-11-26 context rebase that handled it was removed). Case B is still
+refused by design, with another reason: its anchor `"audífonos"` overlaps the
+anchor of case A (`"y audífonos"`), so the one received later is refused as
+`conflict` ("En conflicto con otra sugerencia del mismo texto."), not as
+`not-found`. Neither was reproduced on this exact paragraph in a real Word host
+after the change.
 
 Real-host check on 2026-11-29 (Word desktop, build of
 `fix/same-sentence-context-drift` served by a dev hub): two analysis runs, one
@@ -55,19 +66,19 @@ them, so a new not-found must be logged here or captured by the hub log.
   comprobar si aquí se alude al mismo dispositivo y mantener su número, o aclarar
   que consta de dos piezas."
 
-**Code path** (verified by reading the code)
+**Code path when the case was recorded** (replaced on 2026-12-10; this is the
+removed flow, kept for the history)
 
 `BatchApplyOrchestrator` applies suggestions end-first, each in its own `Word.run`.
 `ApplySuggestionCommand` resolves the range through
 `SuggestionTextRangeLocator.locateAnchorInContext`: it first searches the
 backend's `context` in the whole `body`, then searches `anchor` only inside that
 match (or its paragraph). If the `context` is not found, the result is
-`not-found` even when the anchor itself is in the document. Position hints only
-affect ordering, not location.
+`not-found` even when the anchor itself is in the document.
 
 **Prior evidence:** context drift is a known, lab-confirmed cause (H4,
 Experiment D in `reject-word-testing/BITACORA_APPLY_SUGGESTION_ISOLATION.md`,
-bug `1000-not-found`). Commit `7c00432` then ordered hintless batches by where
+bug `1000-not-found`). Commit `7c00432` then ordered batches by where
 each context sits in the document. That ordering does not cover overlapping
 contexts: when two suggestions share a sentence, the one whose context starts
 later is applied first and can still change text inside the other's context.
@@ -99,9 +110,10 @@ plus the exact paragraph text (including code points around `audífonos`).
 
 ## 2026-11-29 — "ella terminaría arrastrada con ella"
 
-**Status:** fixed in code (context rebase, see
-[architecture.md](architecture.md#context-drift-inside-one-batch)), not yet
-validated in a real Word host.
+**Status:** structurally impossible since 2026-12-10: the anchor is addressed in
+the snapshot and bound before the tracked change before it is made, so that
+change cannot hide the context (the context rebase that fixed it on 2026-11-29
+was removed). Not replayed on this exact paragraph in a real Word host.
 
 **Context**
 

@@ -1,6 +1,21 @@
 import * as React from "react";
 import { vi } from "vitest";
-import type { MockProps } from "./TaskpaneFluentMocks.types";
+
+/** Type-erased props accepted by minimal Fluent test doubles. */
+type MockProps = Record<string, unknown> & {
+  children?: React.ReactNode;
+  className?: unknown;
+  icon?: React.ReactNode;
+  label?: React.ReactNode;
+  max?: unknown;
+  onChange?: (event: unknown, data?: Record<string, unknown>) => void;
+  onOptionSelect?: (event: unknown, data: Record<string, unknown>) => void;
+  placeholder?: unknown;
+  selectedOptions?: unknown;
+  size?: unknown;
+  validationState?: unknown;
+  value?: unknown;
+};
 
 /** Returns only string class names so mocked mergeClasses never stringifies objects. */
 function isNonEmptyClassName(value: unknown): value is string {

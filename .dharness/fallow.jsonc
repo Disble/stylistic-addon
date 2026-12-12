@@ -1,0 +1,94 @@
+{
+  // dharness:presets begin — rewritten by `dharness sync`; edits here are lost.
+  // generic: dharness compares structure rather than text (mode "semantic"), raises fallow's minimum number of occurrences before a clone group is reported to 3, and caps duplication at 3%. fallow's own defaults are mild, 2 and no limit, so all three are departures rather than restatements. The floor is about the report rather than the ceiling: two occurrences is usually coincidence where three is a pattern. Those values come with two limits: the occurrence floor decides which groups are reported, not the percentage the ceiling measures, so a pair that never reaches that floor can still count against the ceiling; and a structural match covers declarations that share a shape but no logic, so a reported group is a candidate to read rather than a verdict. That ceiling is borrowed from the SonarQube gate this toolchain already answers to — different algorithms, so they corroborate a signal rather than repeat each other
+  "duplicates": {"minOccurrences":3,"mode":"semantic","threshold":3},
+  // dharness:presets end
+
+  // dharness writes this file; the architecture below is decided by analysis,
+  // not by detection. Declare `boundaries` here rather than in the project's
+  // own fallow config: `extends` merges this key field by field and replaces each
+  // `zones`/`rules` array whole, so a project declaring its own zones silently
+  // drops the ones here while these rules stay.
+  //
+  // See `dharness sync`.
+
+  // ---------------------------------------------------------------------------
+  // Architecture: hexagonal (ports and adapters), as docs/architecture.md says.
+  // "Outer layers depend on inner layers; inner layers never depend on outer
+  // layers." Zones are directory globs, not file paths, so they keep holding
+  // while modules move into per-module subfolders. A zone with no rule is
+  // unrestricted, so every zone below has one.
+  // ---------------------------------------------------------------------------
+  "boundaries": {
+    "zones": [
+      // Innermost layer: types, ports, pipeline, pure workflows.
+      { "name": "domain", "patterns": ["src/domain/**"] },
+      // Constants and pure helpers (config, chunker, http, hub connection).
+      { "name": "infrastructure", "patterns": ["src/infrastructure/**"] },
+      // Concrete implementations of domain ports, one zone per technology so
+      // adapters cannot reach into each other by accident.
+      { "name": "adapters-word", "patterns": ["src/adapters/word/**"] },
+      { "name": "adapters-hub", "patterns": ["src/adapters/hub/**"] },
+      { "name": "adapters-observability", "patterns": ["src/adapters/observability/**"] },
+      { "name": "adapters-preferences", "patterns": ["src/adapters/preferences/**"] },
+      // Cross-cutting decorators that live directly under src/adapters.
+      { "name": "adapters-shared", "patterns": ["src/adapters/*.ts", "src/adapters/__tests__/**"] },
+      // Presentation (React, Fluent, Zustand). src/taskpane/taskpane/ is the Office/host
+      // composition root and the only taskpane code allowed to wire adapters.
+      { "name": "taskpane-composition-root", "patterns": ["src/taskpane/taskpane/**"] },
+      // Taskpane test harness that builds the real composition root; the
+      // architecture rails exempt "*TestHelper.ts" for the same reason. Listed
+      // before "taskpane" because the first matching zone wins.
+      { "name": "taskpane-test-helpers", "patterns": ["src/taskpane/**/*TestHelper*.ts"] },
+      { "name": "taskpane", "patterns": ["src/taskpane/**"] },
+      // Office ribbon command host.
+      { "name": "commands", "patterns": ["src/commands/**"] }
+    ],
+    "rules": [
+      // Inner layer: depends on nothing outside itself, not even infrastructure.
+      { "from": "domain", "allow": [] },
+      // Pure helpers may use domain types but never adapters or UI.
+      { "from": "infrastructure", "allow": ["domain"] },
+      // Adapters implement domain ports; they never reach into the UI or into
+      // each other. The Word adapter may use the observability adapters it logs through.
+      { "from": "adapters-word", "allow": ["domain", "infrastructure", "adapters-observability"] },
+      { "from": "adapters-hub", "allow": ["domain", "infrastructure"] },
+      { "from": "adapters-observability", "allow": ["domain", "infrastructure"] },
+      { "from": "adapters-preferences", "allow": ["domain", "infrastructure"] },
+      { "from": "adapters-shared", "allow": ["domain", "infrastructure"] },
+      // UI depends on domain ports and workflows, never on concrete adapters
+      // (which also keeps text-search internals out of its reach).
+      // main.tsx bootstraps React around the composition root, so it may import the root;
+      // taskpane tests import the shared test helpers.
+      { "from": "taskpane", "allow": ["domain", "infrastructure", "taskpane-composition-root", "taskpane-test-helpers"] },
+      // Composition root: the one place that instantiates adapters.
+      {
+        "from": "taskpane-composition-root",
+        "allow": [
+          "domain", "infrastructure", "taskpane",
+          "adapters-word", "adapters-hub", "adapters-observability",
+          "adapters-preferences", "adapters-shared"
+        ]
+      },
+      {
+        "from": "taskpane-test-helpers",
+        "allow": [
+          "domain", "infrastructure", "taskpane", "taskpane-composition-root",
+          "adapters-word", "adapters-hub", "adapters-observability",
+          "adapters-preferences", "adapters-shared"
+        ]
+      },
+      { "from": "commands", "allow": ["domain", "infrastructure"] }
+    ],
+    "calls": {
+      "forbidden": [
+        // The Word global belongs to src/adapters/word/ only; everything else
+        // goes through IDocumentPort (scripts/checkArchitectureRails.mjs).
+        { "from": "domain", "callee": "Word.*" },
+        { "from": "infrastructure", "callee": "Word.*" },
+        { "from": "taskpane", "callee": "Word.*" },
+        { "from": "taskpane-composition-root", "callee": "Word.*" }
+      ]
+    }
+  }
+}

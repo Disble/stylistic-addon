@@ -1,0 +1,1 @@
+export { mapResultStatusToState } from "./SuggestionStateMachine";

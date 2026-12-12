@@ -1,4 +1,5 @@
 import type * as React from "react";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Props required to render the shared hero shell used by analysis states. */
 export type AnalysisHeroShellProps = Readonly<{
@@ -13,11 +14,6 @@ export type AnalysisHeroShellProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the shared analysis hero shell. */
-export type AnalysisHeroShellClasses = Readonly<{
-  root: string;
-  illustrationWrapper: string;
-  copy: string;
-  title: string;
-  message: string;
-  actions: string;
-}>;
+export type AnalysisHeroShellClasses = ClassSlots<
+  "root" | "illustrationWrapper" | "copy" | "title" | "message" | "actions"
+>;

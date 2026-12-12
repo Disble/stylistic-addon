@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow.types";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import {
   acceptResultsPanelSuggestion,
   getResultsPanelState,
@@ -11,6 +11,7 @@ import {
 import { getTaskpaneShellState, resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds a mediator result for an accepted suggestion, letting a test override any field. */
 function makeMediatorResult(
   overrides: Partial<SuggestionResolutionMediatorResult> = {}
 ): SuggestionResolutionMediatorResult {
@@ -34,9 +35,12 @@ function makeMediatorResult(
   };
 }
 
+/** Builds panel dependencies with resolved doubles, letting a test override any of them. */
 function createResultsPanelDeps(overrides: Partial<ResultsPanelDeps> = {}): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue(makeMediatorResult()),
     rejectSuggestion: vi.fn().mockResolvedValue(
       makeMediatorResult({
@@ -47,6 +51,7 @@ function createResultsPanelDeps(overrides: Partial<ResultsPanelDeps> = {}): Resu
   };
 }
 
+/** Fills the panel with one applied suggestion so a test can resolve it. */
 function seedResultsPanel(deps: ResultsPanelDeps) {
   const suggestion = makeSuggestion({ id: "s-1" });
   setResultsPanelData(
@@ -61,6 +66,7 @@ function seedResultsPanel(deps: ResultsPanelDeps) {
       },
       documentState: "pending-review",
       trackChangesActivatedForBatch: true,
+      pendingComments: [],
     },
     [],
     false,

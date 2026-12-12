@@ -1,18 +1,19 @@
+import { useAnalysisHeroShell } from "../AnalysisHeroShell";
 import { useHeroEmptyStateStyles } from "./HeroEmptyState.styles";
 import type { HeroEmptyStateClasses } from "./HeroEmptyState.types";
 
-/** Returns Griffel classes for the hero empty-state surface. */
+/**
+ * Returns Griffel classes for the hero empty-state surface. The frame
+ * (root, illustration wrapper and actions) comes from the shared hero shell,
+ * so the idle state keeps the exact layout of the other hero states.
+ */
 export function useHeroEmptyState(): HeroEmptyStateClasses {
+  const shell = useAnalysisHeroShell();
   const styles = useHeroEmptyStateStyles();
   return {
-    root: styles.root,
-    illustrationWrapper: styles.illustrationWrapper,
-    illustration: styles.illustration,
-    sparkle1: styles.sparkle1,
-    sparkle2: styles.sparkle2,
-    sparkle3: styles.sparkle3,
-    title: styles.title,
-    subtitle: styles.subtitle,
-    actions: styles.actions,
+    ...styles,
+    root: shell.root,
+    illustrationWrapper: shell.illustrationWrapper,
+    actions: shell.actions,
   };
 }

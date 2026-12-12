@@ -1,6 +1,7 @@
 import type { AnalysisProfileId } from "../../../domain/Profile.types";
 import type { UserCorrectionPreferences } from "../../../domain/user-preferences/UserCorrectionPreferences.types";
 import type { AnalysisProfileOption } from "../AnalysisProfileSection";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Loads the user's persisted correction preferences from the backend. */
 export type SettingsLoadPreferences = () => Promise<UserCorrectionPreferences>;
@@ -10,6 +11,7 @@ export type SettingsDraft = Readonly<{
   correctionInstructions: string | null;
   analysisProfile: AnalysisProfileId;
   reportApplyFailures: boolean;
+  insertWordComments: boolean;
 }>;
 
 /**
@@ -28,16 +30,14 @@ export type SettingsViewProps = Readonly<{
   onBack: () => void;
   loadPreferences: SettingsLoadPreferences;
   savePreferences: SettingsSavePreferences;
+  /** Whether any recorded suggestion still waits for the author. */
+  onHasPendingReviewMemory: () => Promise<boolean>;
+  /** Removes only the review memory; resolves true when it was removed. */
+  onClearReviewMemory: () => Promise<boolean>;
 }>;
 
 /** Griffel class slots consumed by the settings view. */
-export type SettingsViewClasses = Readonly<{
-  root: string;
-  header: string;
-  backButton: string;
-  title: string;
-  body: string;
-}>;
+export type SettingsViewClasses = ClassSlots<"root" | "header" | "backButton" | "title" | "body">;
 
 /** Constructor dependencies passed to the settings-view hook. */
 export type SettingsViewHookDeps = Readonly<{
@@ -58,6 +58,8 @@ export type SettingsViewState = Readonly<{
   onCorrectionInstructionsChange: (value: string) => void;
   reportApplyFailuresDraft: boolean;
   onReportApplyFailuresChange: (checked: boolean) => void;
+  insertWordCommentsDraft: boolean;
+  onInsertWordCommentsChange: (checked: boolean) => void;
   isDirty: boolean;
   isSaving: boolean;
   saveError?: string;

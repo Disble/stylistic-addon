@@ -1,0 +1,1 @@
+export { WordPendingSuggestionArtifactsAdapter } from "./WordPendingSuggestionArtifactsAdapter";

@@ -74,14 +74,22 @@ persists document identity in `Office.context.document.settings` through the
 document adapter boundary so analysis and feedback stay tied to the actual Word
 file instead of user-scoped storage.
 
+The review ledger is a document artifact too: one custom XML part (namespace
+`urn:stylistic:review-ledger:v1`) that remembers what Word cannot, namely each
+suggestion's content and the outcome history of the author's review. On open it
+is reconciled against the operational-wrapper and comment-only content controls
+still in the document, and Word wins every disagreement. A ledger that is
+unsupported (another schema version) or unreadable is never overwritten.
+Settings can remove the ledger (only the ledger: never content controls,
+comments, tracked changes or the document UUID), warning first when
+suggestions are still pending.
+
 ### 2.3 Search is a technical capability, not a business domain module
 
 The project needs a reusable text-location capability, but it should not be
 mis-modeled as pure editorial domain logic. The correct split is:
 
-- a **pure text-search core** containing normalization, matching, and locator
-  policies,
-- a **host adapter** that executes those policies through Office.js,
+- a **host adapter** that asks Word for the text through Office.js,
 - consuming workflows and commands that depend on the capability instead of
   reimplementing search details.
 
@@ -116,17 +124,25 @@ surfaces are mutually exclusive at the App level:
 - **`view === "main"`** → analysis workflow (analyze CTA,
   selection preview, progress, results, cleanup CTAs, status bar) plus a
   persistent bottom `SettingsToolbar` exposing the gear icon. The workflow
-  itself has two presentational modes derived from runtime state: an **idle
+  itself has three presentational modes derived from runtime state
+  (`resolveAppSurfaces`): an **analysis** mode (`AnalysisProgressHero`, the one
+  full waiting screen, shown for every analysis whether or not cards were on
+  screen; the earlier cards come back when it ends without results); an **idle
   hero** mode (`HeroEmptyState` wrapping the analyze CTA and selection chip
   around a brand illustration) when no analysis is running, no progress is
   visible, and no results have been rendered; and an **active** mode (flat
-  `AnalyzeSection` → `SelectionPreview` → `ProgressPanel` → `ResultsPanel`
-  layout) once the user has triggered analysis or there are results on
-  screen. The branch is owned by the `App` shell via an `isIdle` selector
-  composed from `TaskpaneShellStore` and `ResultsPanelStore`.
+  `AnalyzeSection` → `SelectionPreview` → `ResultsPanel`
+  layout) while there are results on screen. The branch is owned by the `App` shell via an `isIdle` selector
+  composed from `TaskpaneShellStore` and `ResultsPanelStore`. While the pane
+  opens, an idle workflow shows `ReviewRestoringSkeleton` instead of the hero
+  until the bootstrap has read the review saved in the document
+  (`isRestoringReview`, cleared after the restored cards are in place or the
+  read fails). Without it the hero flashes before the restored cards replace it.
 - **`view === "settings"`** → `SettingsView` page (back arrow, "Settings"
-  title, the analysis-profile preference selector and the correction
-  instructions). Designed to host additional setting
+  title, the analysis-profile preference selector, the correction
+  instructions and the apply-failure reporting and Word comments switches,
+  plus an immediate, confirmed action that clears the review
+  memory outside the draft-and-save form). Designed to host additional setting
   groups (display language, defaults, etc.) over time without touching the
   shell.
 
@@ -134,13 +150,13 @@ Active view is owned by `TaskpaneViewStore` (Zustand) with a single field
 `view: "main" | "settings"`. Toggling is mediated by `setTaskpaneView`.
 
 Components must follow the strict
-folder anatomy required by `checkReactComponentRails.mjs` (`index.ts`,
+folder anatomy required by `checkReactComponentRails.mjs` and dharness (`index.ts`,
 `Component.tsx`, `Component.types.ts`, optional `Component.hooks.ts`, sibling
 `__tests__/`).
 
 The analysis profile is also a **settings-owned user preference**, not a
 per-run workflow input controlled from the main screen. The canonical profile
-list lives in `src/infrastructure/config.ts` as `DEFAULT_PROFILES`; UI options
+list lives in `src/infrastructure/config/config.constants.ts` as `DEFAULT_PROFILES`; UI options
 must be derived from that single source of truth instead of duplicating labels
 in taskpane-local constants. The persisted selection is restored from
 `OfficeRuntime.storage` through `OfficeUserPreferencesAdapter` during
@@ -150,7 +166,6 @@ While an analysis run is active, the selector in `SettingsView` must stay
 disabled so the persisted preference cannot diverge from the pipeline snapshot
 already in flight.
 
-
 ---
 
 ## 3. Current system overview
@@ -159,6 +174,9 @@ The current architecture already has several strong decisions in place:
 
 - analysis is modeled as a Chain of Responsibility pipeline,
 - Word document operations are hidden behind `IDocumentPort`,
+- every suggestion is addressed against an in-memory `DocumentSnapshot` by a
+  pure domain function before Word is touched, and the Word adapter binds each
+  address to an exact range instead of searching for it (section 4.1),
 - Track Changes lifecycle is owned by `BatchApplyOrchestrator`, not by each
   apply command,
 - apply-time operational wrapper creation never disables Track Changes; wrappers
@@ -177,7 +195,7 @@ system.
 ### 3.1 Current component diagram
 
 Presentation is React-owned under `src/taskpane/**`. `taskpane.ts` remains the
-Office/host composition root; `index.tsx` bootstraps React with Fluent UI v9
+Office/host composition root; `main.tsx` bootstraps React with Fluent UI v9
 providers; taskpane UI state is React-facing and should use Zustand stores rather
 than hand-rolled listener registries.
 
@@ -185,15 +203,16 @@ than hand-rolled listener registries.
 flowchart LR
   subgraph PRESENTATION["Presentation"]
     TP["taskpane.ts\nOffice composition root"]
-    IDX["index.tsx\nReact + FluentProvider bootstrap"]
+    IDX["main.tsx\nReact + FluentProvider bootstrap"]
     APP["React taskpane components"]
     ZS["Zustand taskpane stores"]
   end
 
   subgraph DOMAIN["Domain / Application"]
-    PORTS["ports.ts\nIDocumentPort / IAnalysisPort / IFeedbackPort"]
+    PORTS["ports.types.ts\nIDocumentPort / IAnalysisPort / IFeedbackPort"]
     PIPE["PipelineOrchestrator"]
-    HANDLERS["Read / Check / Chunk / Analyze / Guard / Apply Handlers"]
+    HANDLERS["Read / Check / Chunk / Analyze / Apply Handlers"]
+    ADDR["applyAnalysisSuggestions\naddressSuggestions (pure)"]
     MED["ReviewSessionMediator"]
     WF["SuggestionResolutionWorkflow"]
     SM["DocumentReviewStateMachine"]
@@ -204,8 +223,8 @@ flowchart LR
     BAO["BatchApplyOrchestrator"]
     ASC["ApplySuggestionCommand"]
     RSC["ResolveSuggestionCommand\nCurrent hotspot"]
-    WTLA["WordTextLocatorAdapter\nOffice.js search adapter"]
-    TSC["TextSearchCore\nPure text-search capability"]
+    PTL["ParagraphTargetLocator\nbinds addresses to ranges"]
+    WTLA["WordTextLocatorAdapter\nnavigation fallback search"]
     CLEAN["CommentCleanup"]
   end
 
@@ -232,7 +251,8 @@ flowchart LR
   TP --> PREF
   PIPE --> HANDLERS
   HANDLERS --> PORTS
-  HANDLERS --> WA
+  HANDLERS --> ADDR
+  ADDR --> WA
   HANDLERS --> RETRY
   RETRY --> MA
   MA --> MCF
@@ -247,9 +267,8 @@ flowchart LR
   WF --> FB
 
   WA --> BAO
+  BAO --> PTL
   BAO --> ASC
-  ASC --> WTLA
-  WTLA --> TSC
   WA --> RSC
   WA --> WTLA
   WA --> CLEAN
@@ -265,73 +284,120 @@ flowchart LR
 
 ### 3.2 Current file map
 
+Modules split into role files live in their own folder, `<dir>/<Module>/<Module>.ts`
+(see [`linting-and-file-anatomy.md`](./linting-and-file-anatomy.md)). The tree
+below lists modules by name; each folder also holds its role files
+(`.types.ts`, `.constants.ts`, `.helpers.ts`), an `index.ts` barrel and `__tests__/`.
+A few small single-file modules still sit directly in their area folder.
+
 ```text
 src/
 ├── domain/
-│   ├── auth/
-│   │   └── AuthSession.types.ts
-│   ├── types.ts
-│   ├── ports.ts
+│   ├── ports/
+│   │   └── ports.types.ts
+│   ├── addressing/
+│   │   ├── addressSuggestions/
+│   │   ├── buildAnalysisText.ts
+│   │   └── applyAnalysisSuggestions.ts
+│   ├── analysis/
+│   │   ├── AnalysisPoller/
+│   │   └── AnalysisRequestError.ts
+│   ├── chunking/
+│   │   └── chunker/
+│   ├── diagnostics/
+│   │   ├── PreferenceGatedApplyFailureDiagnostics.ts
+│   │   └── reportApplyFailures/
 │   ├── pipeline/
-│   │   ├── PipelineContext.ts
-│   │   ├── PipelineStateMachine.ts
-│   │   ├── PipelineEvents.ts
+│   │   ├── PipelineContext/
+│   │   ├── PipelineStateMachine/
+│   │   ├── PipelineEvents/
 │   │   ├── PipelineOrchestrator.ts
 │   │   └── handlers/
-│   │       ├── ReadTextHandler.ts
+│   │       ├── ReadTextHandler/
 │   │       ├── CheckConnectionHandler.ts
 │   │       ├── ChunkTextHandler.ts
 │   │       ├── AnalyzeChunksHandler.ts
-│   │       ├── DeduplicateHandler.ts
-│   │       ├── GuardAppliedHandler.ts
 │   │       └── ApplySuggestionsHandler.ts
 │   ├── review/
-│   │   ├── DocumentReviewStateMachine.ts
-│   │   └── ReviewSessionMediator.ts
-│   └── suggestion/
-│       └── SuggestionResolutionWorkflow.ts
+│   │   ├── DocumentReviewStateMachine/
+│   │   ├── ReviewLedger/
+│   │   ├── ReviewLedgerRecordingResolver/
+│   │   ├── ReviewLedgerRepository/
+│   │   └── ReviewSessionMediator/
+│   ├── stateMachine/
+│   │   └── TransitionStateMachine/
+│   ├── suggestion/
+│   │   ├── SuggestionStateMachine/
+│   │   └── SuggestionResolutionWorkflow/
+│   └── user-preferences/
 ├── adapters/
 │   ├── word/
 │   │   ├── WordAdapter.ts
-│   │   ├── ApplySuggestionCommand.ts
-│   │   ├── ResolveSuggestionCommand.ts
-│   │   ├── WordTextLocatorAdapter.ts
-│   │   ├── WordTextLocatorContext.ts
-│   │   ├── resolution/
-│   │   │   ├── ResolutionContext.ts
-│   │   │   ├── DocumentReviewStateInspector.ts
-│   │   │   ├── SuggestionLocator.ts
-│   │   │   ├── SuggestionResolutionObserver.ts
-│   │   │   ├── SuggestionResolutionCleanup.ts
-│   │   │   ├── TrackedChangeResolutionExecutor.ts
-│   │   │   ├── CommentOnlySuggestionResolver.ts
-│   │   │   └── ResolveSuggestionResultFactory.ts
-│   │   ├── StylisticCommentBuilder.ts
-│   │   └── cleanup/
-│   │       └── CommentCleanup.ts
+│   │   ├── WordTextSourceAdapter/
+│   │   ├── BatchApplyOrchestrator/
+│   │   ├── ApplySuggestionCommand/
+│   │   ├── ReplaceIdentityParser/
+│   │   ├── StylisticCommentBuilder/
+│   │   ├── WordTextLocatorAdapter/
+│   │   ├── WordTextLocatorContext/
+│   │   ├── apply-comments/
+│   │   ├── apply-suggestion/
+│   │   ├── cleanup/
+│   │   │   └── CommentCleanup/
+│   │   ├── ledger/
+│   │   ├── location/
+│   │   │   ├── ParagraphTargetLocator/
+│   │   │   ├── SuggestionArtifactLocator/
+│   │   │   └── SuggestionTextRangeLocator.ts
+│   │   └── resolve-suggestion/
+│   │       ├── ResolveSuggestionCommand.ts
+│   │       ├── SuggestionLocator.ts
+│   │       ├── SuggestionResolutionObserver/
+│   │       ├── SuggestionResolutionCleanup/
+│   │       ├── DocumentReviewStateInspector.ts
+│   │       ├── CommentOnlySuggestionResolver.ts
+│   │       ├── ResolveSuggestionTrackChangeOrchestrator.ts
+│   │       ├── ResolveSuggestionCommentOnlyOrchestrator.ts
+│   │       ├── ResolveSuggestionOperationalExecutor.ts
+│   │       ├── ResolveSuggestionOutcomeBuilder/
+│   │       └── ResolveSuggestionResultFactory.ts
 │   ├── hub/
-│   │   ├── HubAnalysisAdapter.ts
+│   │   ├── HubAnalysisAdapter/
 │   │   ├── HubFeedbackAdapter.ts
-│   │   ├── HubApplyFailureDiagnosticsAdapter.ts
-│   │   ├── HubUserCorrectionPreferencesAdapter.ts
-│   │   └── HubProblemParser.helpers.ts
+│   │   ├── HubApplyFailureDiagnosticsAdapter/
+│   │   └── HubUserCorrectionPreferencesAdapter/
+│   ├── observability/
+│   ├── preferences/
 │   └── RetryAnalysisDecorator.ts
 ├── infrastructure/
-│   ├── config.ts
-│   ├── chunker.ts
-│   ├── http/HttpClient.ts
-│   └── hub/HubConnection.helpers.ts
+│   ├── config/
+│   │   └── config.constants.ts
+│   ├── errors/
+│   ├── http/
+│   │   └── HttpClient/
+│   └── hub/
+│       └── HubConnection.helpers.ts
 └── taskpane/
-    ├── taskpane.ts
-    ├── index.tsx
-    ├── TaskpaneShellStore.ts
-    ├── TaskpaneViewStore.ts
-    ├── ResultsPanelStore.ts
-    ├── SelectionPreviewStore.ts
+    ├── main.tsx
+    ├── taskpane/
+    │   └── taskpane.ts
+    ├── TaskpaneBootstrap/
+    ├── TaskpaneShellStore/
+    ├── TaskpaneViewStore/
+    ├── ResultsPanelStore/
+    ├── SelectionPreviewStore/
     ├── components/
     ├── taskpane.html
     └── taskpane.css
 ```
+
+`TransitionStateMachine` is the shared table-driven state machine behind
+`PipelineStateMachine`, `DocumentReviewStateMachine` and `SuggestionStateMachine`.
+The chunker lives in the domain (`src/domain/chunking/chunker/`) and the
+configuration constants in `src/infrastructure/config/config.constants.ts`.
+`AnalyzeChunksHandler` takes a required `pollIntervalMs` that the composition
+root (`src/taskpane/taskpane/`) supplies from that configuration, so
+the domain never imports infrastructure.
 
 ### 3.3 Real boundary rule for the Word host
 
@@ -359,50 +425,60 @@ issue was unsafe localization boundaries:
 
 ### 4.1 Robust path: apply
 
-`ApplySuggestionCommand` applies suggestions with a stronger search strategy. It
-uses `WordTextLocatorAdapter`, backed by `TextSearchCore`, to tolerate:
+Apply never searches the document for a context or an anchor. It places each
+suggestion in three steps (replaced on 2026-12-10, see
+`odd/tasks/suggestion-addressing.md`):
 
-- smart quotes versus straight quotes,
-- diacritic differences,
-- field-code control characters,
-- whitespace drift between backend text and `Word.body.text`,
-- the `Word.search()` 256-character limit,
-- locator shortening when the exact slice is too long for Word.
+1. **Snapshot.** `ReadTextHandler` calls `IDocumentPort.getTextToAnalyze()`,
+   which returns the analysis text and a `DocumentSnapshot`: the paragraphs in
+   scope (the selection's, else the body's), each with `key` (Word
+   `uniqueLocalId`), `text`, `indented` and `pendingChanges`. A paragraph with
+   pending tracked changes is read as the reviewed ("Current") text; the others
+   as `paragraph.text`. The analysis text is built from the snapshot
+   (`buildAnalysisText`). The snapshot lives in memory only, with the pipeline
+   context and, for the retry query, with the pending analysis
+   (`retryableSnapshot` in `TaskpaneAnalysisHandlers.ts`).
+2. **Addressing (pure).** `addressSuggestions(snapshot, suggestions)` finds each
+   suggestion's `context` in the analysis text, then its `anchor` inside that
+   context (each matched exactly, else ignoring whitespace), and returns an `address` (paragraph key, offset, length) and the
+   `targetText` it covers. It refuses a suggestion with one of these reasons:
+   - `command-error`: empty anchor (insert-only suggestions are not supported),
+   - `not-found`: the context or the anchor is not in the text,
+   - `ambiguous`: the context or the anchor matches more than once,
+   - `unsupported-paragraph-edit`: the span is not inside one paragraph, or a
+     track-change `suggestedText` holds a line break,
+   - `conflict`: the span intersects one addressed before it.
 
-That is why apply was comparatively resilient in real documents.
+   `applyAnalysisSuggestions` is the single entry point for the pipeline and the
+   retry query: it addresses, calls `IDocumentPort.applySuggestions`, and
+   returns both failure lists merged.
 
-#### Context drift inside one batch
+3. **Binding and apply.** `BatchApplyOrchestrator` runs one `Word.run` per
+   paragraph. `ParagraphTargetLocator` first binds every target of the
+   paragraph, then `ApplySuggestionCommand.applyAt(context, range)` applies them
+   last first, so no change moves a range that is still unapplied. Binding:
+   - the paragraph is fetched by key; if it is gone or its text differs from
+     the snapshot, every target of the paragraph fails with
+     `paragraph-changed`,
+   - a target is the n-th hit of a case-sensitive `paragraph.search`, n being
+     its place among the occurrences of the text in the snapshot; hits that read
+     empty inside deleted text are dropped, and if Word finds a different count
+     the target fails with `ambiguous`,
+   - a target longer than 255 characters is bound as head and tail searches
+     joined with `expandTo`, and the joined text must equal the target,
+   - a text Word rejects as invalid or too long is a `command-error`.
 
-A tracked replace changes the text Word exposes: the paragraph then holds the
-inserted and the deleted side (`fueronfue`). A suggestion still waiting in the
-same sentence carries a context written for the old text, so its context search
-misses. Ordering alone cannot prevent this when two suggestions share a
-sentence. The batch therefore rebases pending contexts:
+Because every target is bound before any is changed, an earlier suggestion
+cannot move the text a later one needs, and paragraphs do not depend on each
+other. There is no context ordering and no rebase of contexts after a change.
+The command locates nothing: the operational wrapper it creates or reuses must
+hold exactly the target text, otherwise a wrapper this apply created is removed
+and the suggestion fails.
 
-1. After a successful text mutation, `ApplySuggestionCommand` re-reads the
-   paragraph and returns it as `mutationPatch.observedText` when it differs
-   from the text before. A failed read never fails the apply.
-2. `rebasePendingContexts` (`BatchApplyOrchestrator.helpers.ts`) computes, for
-   each pending suggestion whose context contains the changed span, that
-   context as Word now exposes it. The caller's `Suggestion` objects are never
-   modified; the batch keeps the rebased contexts in its own map.
-3. `SuggestionTextRangeLocator` searches the suggestion's own context first,
-   exactly as before, and tries the rebased context only after that misses.
-   Navigation never receives a rebased context.
-
-The rebase fails closed, and the suggestion stays "No encontrado", when:
-
-- the paragraph after the change is not the paragraph before with exactly one
-  occurrence of the applied anchor replaced by text that contains the
-  suggested text,
-- the changed span is not fully inside the pending context,
-- the pending anchor overlaps the changed anchor (two suggestions on the same
-  words), or
-- the change puts a copy of the pending anchor inside the changed text.
-
-When the rebased context misses too, the failure carries it as
-`rebasedContext`, and every failure lists the ids the batch applied before it
-(`appliedBefore`), so the apply-failure log shows which change moved the text
+Failures reach the hub's diagnostics only for `not-found` (also sent for
+`ambiguous` and `paragraph-changed`), `covered-by-existing-cc` and
+`command-error`; `conflict` and `unsupported-paragraph-edit` are not reported.
+Every failure lists the ids the batch applied before it (`appliedBefore`)
 ([api-contract.md](api-contract.md#apply-failure-diagnostics)).
 
 For native Track Changes suggestions, apply creates or reuses an operational
@@ -465,22 +541,18 @@ fallback. It mixed:
 - post-resolution state inspection,
 - final result shaping.
 
-That asymmetry is now removed. Resolution search goes through the same shared
-locator capability used by apply and navigation.
+That asymmetry is now removed. Resolution does not search text at all: it finds
+its target through the persisted artifact identity.
 
 ### 4.4 Diagnostic diagram: shared localization boundaries
 
 ```mermaid
 flowchart TB
   subgraph APPLY["Apply path"]
-    A1["ApplySuggestionCommand"] --> A0["SuggestionTextRangeLocator"]
-    A0 --> A2["WordTextLocatorAdapter"]
-    A2 --> A3["exact search"]
-    A2 --> A4["ignorePunct + ignoreSpace"]
-    A2 --> A5["TextSearchCore fallback"]
-    A5 --> A6["whitespace-insensitive slice"]
-    A5 --> A7["unique locator <= 256"]
-    A5 --> A8["fallback to first alphanumeric"]
+    A0["addressSuggestions\n(pure, snapshot)"] --> A1["BatchApplyOrchestrator"]
+    A1 --> A2["ParagraphTargetLocator"]
+    A2 --> A3["paragraph by key + n-th exact hit"]
+    A1 --> A4["ApplySuggestionCommand.applyAt"]
   end
 
   subgraph NAV["Navigation path"]
@@ -489,6 +561,7 @@ flowchart TB
     N2 --> N4["missing artifact only"]
     N4 --> N5["SuggestionTextRangeLocator"]
     N5 --> N6["context -> anchor"]
+    N5 --> N8["WordTextLocatorAdapter"]
     N2 --> N7["ambiguous / identity-lost => no navigation"]
   end
 
@@ -500,8 +573,11 @@ flowchart TB
   end
 ```
 
-The key rule is: reuse localization services, not complete workflows. Navigation
-selects only; apply inserts text; resolution accepts/rejects tracked changes.
+The key rule is: reuse localization services, not complete workflows. Apply binds
+addresses taken from the snapshot and shares no search with the other two;
+navigation and resolution share the artifact locator, and only navigation's
+fallback searches text. Navigation selects only; apply inserts text; resolution
+accepts/rejects tracked changes.
 
 ---
 
@@ -517,16 +593,18 @@ flowchart TD
   H1 --> H2["CheckConnectionHandler"]
   H2 --> H3["ChunkTextHandler"]
   H3 --> H4["AnalyzeChunksHandler"]
-  H4 --> H5["DeduplicateHandler"]
-  H5 --> H6["GuardAppliedHandler"]
-  H6 --> H7["ApplySuggestionsHandler"]
-  H7 --> WA["WordAdapter.applySuggestions"]
+  H4 --> H5["ApplySuggestionsHandler"]
+  H5 --> AD["applyAnalysisSuggestions\naddressSuggestions on the snapshot"]
+  AD --> WA["WordAdapter.applySuggestions"]
   WA --> BAO["BatchApplyOrchestrator"]
   BAO --> ASC["ApplySuggestionCommand"]
 ```
 
 This flow is already well aligned with the project architecture. Each phase owns
 one concern, partial success is intentional, and the apply boundary is explicit.
+`ReadTextHandler` keeps the `DocumentSnapshot` in the pipeline context, and the
+apply phase addresses against it; nothing else reads the document between the
+read and the apply.
 
 ### 5.2 Resolution flow
 
@@ -545,6 +623,45 @@ flowchart TD
 This flow is conceptually correct at the outer layers. The weak spot is the
 internal decomposition of `ResolveSuggestionCommand`, not the mediator/workflow
 relationship.
+
+**Optimistic card, certified result.** `ResultsPanelStore` moves the clicked
+card to the processed group at once, in a "Confirmando en Word…" state, and
+queues the mediator call. The queue runs the calls one at a time, in click
+order. The card's final state, the summary counts, the CTAs and the feedback
+change only when the mediator returns a certified result. If Word does not
+confirm, the card goes back to where it was, with its actions and a note: before
+the nearest card that followed it at click time and is still in that group. A
+queued click whose results panel was replaced before its turn (a new analysis
+or a restore) skips its Word call, because the card it targeted no longer
+exists.
+
+The queue itself lives in `ResolutionQueueStore`. It has no timeout that
+releases the next job: an Office.js batch is not transactional and may still
+finish in Word, so starting the next job early would break click order. A job
+that runs longer than `WORD_SLOW_NOTICE_MS` (10 s) shows "Word sigue
+trabajando…" in the results panel and logs a warning; the notice clears when
+the job ends. Actions that also touch Word (analysis, retry, comment cleanup, disabling Track
+Changes, clearing the review memory) first await
+`whenResultsPanelResolutionsIdle()`.
+
+**Comment last.** Inside the resolve `Word.run`, the Stylistic comment delete
+is the last host operation, with no read after it. The cleanup preview is
+computed earlier in the same run. Word lays out comments in the background,
+and a host read issued before that layout finishes waits for it (about 2.5 s on
+large documents in Print Layout). The apply phase does not insert comments at
+all: `BatchApplyOrchestrator` returns them as `pendingComments`, and the task
+pane shows the results and writes the review memory first. Only then does it
+queue `IDocumentPort.insertPendingComments` as the first job of the resolution
+queue, so a click on a card waits for the comments instead of racing them. If
+apply ran but the analysis fails before the results are shown, the analysis
+handler still queues those comments, so applied suggestions do not lose them.
+The per-user setting "Insertar comentarios en Word" (on by default, stored by
+`IUserPreferencesPort.getWordComments`) turns this insertion off: nothing is
+queued, while the cards, the review memory and the content controls stay the
+same. Nothing locates or reconciles suggestions through comments, and
+resolution already tolerates a missing comment, so Accept and Reject still
+delete a comment left by an earlier analysis and skip the delete when there is
+none.
 
 ### 5.3 Document review state flow
 
@@ -567,21 +684,20 @@ pending-state authority into taskpane-local state.
 The project already uses several patterns well. The upcoming refactor should
 strengthen them instead of replacing them with ad-hoc glue.
 
-| Pattern | Location | Why it matters |
-|---------|----------|----------------|
-| Chain of Responsibility | `domain/pipeline/handlers/` | Keeps analysis phases isolated and composable. |
-| Mediator | `domain/review/ReviewSessionMediator.ts` | Prevents taskpane logic from becoming workflow glue. |
-| State | `PipelineStateMachine.ts`, `DocumentReviewStateMachine.ts` | Makes workflow and review UI semantics explicit. |
-| Command | `ApplySuggestionCommand.ts`, `ResolveSuggestionCommand.ts` | Gives explicit mutation entry points for apply and resolve. |
-| Facade | `WordAdapter.ts` | Preserves the `IDocumentPort` boundary for the rest of the app. |
-| Decorator | `RetryAnalysisDecorator.ts` | Keeps retry behavior outside the backend transport adapter. |
-| Operational Wrapper Identity | `ApplySuggestionCommand.ts` + identity parser docs | Corrects the false assumption that one inserted-side content control equals every Track Changes suggestion. |
-| Partial Success | pipeline and Word operations | Maximizes user value even when some chunks or suggestions fail. |
+| Pattern                      | Location                                                   | Why it matters                                                                                              |
+| ---------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Chain of Responsibility      | `domain/pipeline/handlers/`                                | Keeps analysis phases isolated and composable.                                                              |
+| Mediator                     | `domain/review/ReviewSessionMediator.ts`                   | Prevents taskpane logic from becoming workflow glue.                                                        |
+| State                        | `PipelineStateMachine.ts`, `DocumentReviewStateMachine.ts` | Makes workflow and review UI semantics explicit.                                                            |
+| Command                      | `ApplySuggestionCommand.ts`, `ResolveSuggestionCommand.ts` | Gives explicit mutation entry points for apply and resolve.                                                 |
+| Facade                       | `WordAdapter.ts`                                           | Preserves the `IDocumentPort` boundary for the rest of the app.                                             |
+| Decorator                    | `RetryAnalysisDecorator.ts`                                | Keeps retry behavior outside the backend transport adapter.                                                 |
+| Operational Wrapper Identity | `ApplySuggestionCommand.ts` + identity parser docs         | Corrects the false assumption that one inserted-side content control equals every Track Changes suggestion. |
+| Partial Success              | pipeline and Word operations                               | Maximizes user value even when some chunks or suggestions fail.                                             |
 
 The refactor approved for the next cycle introduces additional intentional
 pattern usage:
 
-- **Strategy / policy objects** for text-search fallback behavior,
 - **Orchestrator + collaborators** for resolution,
 - **Result factory** for consistent `SuggestionActionResult` shaping,
 - **Dedicated locator and observer services** inside the Word adapter boundary.
@@ -619,7 +735,6 @@ flowchart LR
     STATE["DocumentReviewStateInspector"]
     TPORT["ITextLocatorPort"]
     WTLA["WordTextLocatorAdapter"]
-    CORE["TextSearchCore"]
     IDP["ReplaceIdentityParser"]
     RESULT["ResolveSuggestionResultFactory"]
   end
@@ -645,11 +760,8 @@ flowchart LR
   RSC --> RESULT
 
   LOC --> IDP
-  LOC --> TPORT
   OBS --> IDP
-  OBS --> TPORT
   WTLA --> TPORT
-  WTLA --> CORE
 
   OBS --> CCC
   OBS --> TC
@@ -664,62 +776,31 @@ flowchart LR
 ```text
 src/
 ├── domain/
-│   ├── ports.ts
-│   ├── types.ts
-│   └── text-search/
-│       ├── types.ts
-│       ├── ports.ts
-│       └── TextSearchCore.ts
+│   └── ports/
+│       └── ports.types.ts
 ├── adapters/
 │   └── word/
 │       ├── WordAdapter.ts
-│       ├── ApplySuggestionCommand.ts
-│       ├── ResolveSuggestionCommand.ts
-│       ├── WordTextLocatorAdapter.ts
-│       ├── ReplaceIdentityParser.ts
-│       └── resolution/
-│           ├── types.ts
+│       ├── ApplySuggestionCommand/
+│       ├── WordTextLocatorAdapter/
+│       ├── BatchApplyOrchestrator/
+│       ├── ReplaceIdentityParser/
+│       ├── location/
+│       │   └── ParagraphTargetLocator/
+│       └── resolve-suggestion/
+│           ├── ResolveSuggestionCommand.ts
 │           ├── SuggestionLocator.ts
-│           ├── SuggestionResolutionObserver.ts
-│           ├── SuggestionResolutionCleanup.ts
-│           ├── TrackedChangeResolutionExecutor.ts
+│           ├── SuggestionResolutionObserver/
+│           ├── SuggestionResolutionCleanup/
 │           ├── DocumentReviewStateInspector.ts
 │           ├── CommentOnlySuggestionResolver.ts
 │           └── ResolveSuggestionResultFactory.ts
 └── taskpane/
-    └── taskpane.ts
+    └── taskpane/
+        └── taskpane.ts
 ```
 
-The exact folder name for the pure capability may be `domain/text-search/` or
-`core/text-search/`. The architectural decision is the important part: the pure
-matching policy must be isolated from Office.js execution. If the team prefers a
-`core/` directory to make the technical nature explicit, that is acceptable as
-long as the dependency direction remains inward and the module stays pure.
-
 ### 7.3 Target responsibility split
-
-#### `TextSearchCore`
-
-Owns pure, testable logic:
-
-- character normalization,
-- whitespace-insensitive matching,
-- locator substring shortening,
-- fallback candidate derivation,
-- search policy helpers that do not know Office.js.
-
-This module is the single allowed home for canonical search primitives.
-
-Current extraction status:
-
-- `src/core/text-search/TextSearchCore.ts` now owns `normalizeChar`,
-  `removeWhitespaceWithIndices`, `findWhitespaceInsensitiveSlice`,
-  `findUniqueLocatorSubstring`, and `findFirstAlphanumericOffset`.
-- `src/core/text-search/TextSearchCore.ts` remains the only home of the
-  canonical search primitives.
-- The transitional `src/adapters/word/WordSearchAdapter.ts` compatibility file
-  has been removed. Word-facing consumers now depend directly on
-  `WordTextLocatorAdapter` or `TextSearchCore`, depending on responsibility.
 
 #### `WordTextLocatorAdapter`
 
@@ -728,24 +809,22 @@ Owns Office.js execution details:
 - `container.search(...)`,
 - `context.sync()`,
 - `SearchStringInvalidOrTooLong` handling,
-- Word-specific search options,
-- turning the pure core output into real `Word.Range` lookups.
+- Word-specific search options.
 
 This module is the only place that should know how Word executes search.
 
 Current implementation status:
 
-- `WordTextLocatorAdapter.ts` already exists and owns the approved three-step
-  location strategy.
-- `ApplySuggestionCommand.ts` now consumes the narrow `TextLocator` contract by
-  injection instead of owning its own fallback search implementation.
-- `BatchApplyOrchestrator.ts` currently composes the default locator for apply
-  flows through `WordTextLocatorContext.ts`.
-- `WordAdapter.ts` now routes navigation fallback search through the same
-  locator, leaving only higher-level fallback orchestration in the adapter.
-- `ResolveSuggestionCommand.ts` now also depends on the same locator capability
-  through `SuggestionResolutionObserver`, so apply, navigation, and resolution
-  share one Word-facing search path.
+- `WordTextLocatorAdapter.ts` owns the location strategy: one exact Word
+  search.
+- Apply does not use it. `ApplySuggestionCommand.ts` locates nothing; the batch
+  binds ranges through `location/ParagraphTargetLocator.ts`, which runs its own
+  exact, case-sensitive `paragraph.search` inside one paragraph.
+- `WordAdapter.ts` routes navigation fallback search through the locator,
+  leaving only higher-level fallback orchestration in the adapter.
+- `ResolveSuggestionCommand.ts` does not use the locator: resolution works from
+  the persisted artifact identity. Apply and navigation share the one
+  Word-facing search path.
 - `WordTextLocatorContext.ts` is still a real boundary file, not a barrel: it
   owns the shared types plus the currently authorized default-locator wiring.
 
@@ -754,13 +833,28 @@ Current implementation status:
 Owns suggestion-level textual localization:
 
 - find the backend-provided `context` in the Word body,
-- load the localized context and containing paragraph,
-- find `anchor` only inside the localized context or its paragraph,
-- return `null` instead of widening to a global body-wide anchor search.
+- find `anchor` only inside the localized context,
+- return `null` instead of widening to the paragraph or to a global body-wide
+  anchor search.
 
-This locator is shared by apply and navigation. Apply uses the resulting range as
-a mutation target; navigation uses it only as a fallback selection target when no
-persisted artifact exists.
+This locator is read-only and is used only by navigation, as a fallback
+selection target when no persisted artifact exists. It diagnoses nothing and
+rebases nothing. Apply does not use it: its ranges come from
+`ParagraphTargetLocator` (section 4.1).
+
+#### `ParagraphTargetLocator`
+
+Owns the binding of an address to a Word range (`location/`):
+
+- fetch the paragraph by its snapshot key and compare its text with the
+  snapshot (`paragraph-changed` on a mismatch or a missing key),
+- bind each target as the n-th exact hit of a search inside that paragraph,
+  checking that Word finds as many occurrences as the snapshot holds
+  (`ambiguous` otherwise),
+- bind targets over 255 characters as a head and a tail joined with
+  `expandTo`,
+- change nothing in the document, so every target of the paragraph is bound
+  before any is applied.
 
 #### `SuggestionArtifactLocator`
 
@@ -823,9 +917,9 @@ Current Phase 4 status:
 
 - `SuggestionResolutionObserver.ts` now exists and owns tracked-change evidence
   gathering from subtype-aware operational wrappers.
-- Resolution search now routes through the shared `TextLocator` contract,
-  eliminating the weaker fallback path that used to live inside
-  `ResolveSuggestionCommand.ts`.
+- Resolution does not search text: it works from the persisted artifact
+  identity, so the weaker fallback search that used to live inside
+  `ResolveSuggestionCommand.ts` is gone.
 
 #### `SuggestionResolutionCleanup`
 
@@ -949,7 +1043,7 @@ These guards remain valid and should stay active.
 
 ### 9.2 Additional guards approved for the next phase
 
-The next refactor cycle adds three more categories of protection.
+The next refactor cycle adds two more categories of protection.
 
 #### A. Concrete text-search implementation guard
 
@@ -990,26 +1084,7 @@ This is not a relaxation toward generic filenames. It is the opposite: a more
 explicit architectural vocabulary so future files describe their responsibility
 instead of hiding behind vague names.
 
-#### B. Canonical search primitives guard
-
-Goal: prevent duplication of canonical primitives such as
-`findWhitespaceInsensitiveSlice`, `findUniqueLocatorSubstring`,
-`findFirstAlphanumericOffset`, or equivalent named helpers outside the approved
-text-search core.
-
-Architectural intent:
-
-- there must be one canonical place for normalization and locator policies,
-- resolution code must reuse the shared capability instead of reimplementing a
-  weakened version,
-- future contributors should hit a validation failure before copying helper logic
-  into a command file.
-
-This guard cannot prove semantic equivalence of arbitrary code, but it can block
-structural duplication of the canonical API and helper names. That is a useful
-and realistic boundary.
-
-#### C. Taskpane and workflow consumption guard
+#### B. Taskpane and workflow consumption guard
 
 Goal: prevent the presentation layer from importing concrete search engines or
 Word-specific location helpers.
@@ -1033,27 +1108,16 @@ ratchet to force the system toward smaller, clearer modules over time.
 
 The architecture is only real if the tests match it.
 
-### 10.1 Pure capability tests
+### 10.1 Adapter contract tests
 
-`TextSearchCore` must be covered with pure tests that exercise:
+`WordTextLocatorAdapter` should have focused tests proving the search it sends
+to Word and what it returns when Word finds nothing or rejects the text.
+`ParagraphTargetLocator` should have focused tests proving the paragraph check,
+the n-th-hit rule, the occurrence-count check and the head/tail binding of long
+targets. `addressSuggestions` is pure and is tested without Word, one test per
+refusal reason.
 
-- smart quotes normalization,
-- diacritic-insensitive matching,
-- field-code skipping,
-- whitespace-insensitive matching,
-- locator shortening,
-- first-alphanumeric fallback derivation.
-
-These tests must not require Office.js mocks because the module is intentionally
-pure.
-
-### 10.2 Adapter contract tests
-
-`WordTextLocatorAdapter` should have focused tests proving how it translates the
-pure capability into Office.js search behavior, including the 256-character limit
-and retry/fallback behavior.
-
-### 10.3 Resolution collaborator tests
+### 10.2 Resolution collaborator tests
 
 The split resolution modules should be tested by responsibility:
 
@@ -1062,7 +1126,7 @@ The split resolution modules should be tested by responsibility:
 - `SuggestionResolutionCleanup` tests for reject-side cleanup tolerance,
 - `ResolveSuggestionResultFactory` tests for status/result shaping.
 
-### 10.4 Workflow tests remain essential
+### 10.3 Workflow tests remain essential
 
 Even after the split, `SuggestionResolutionWorkflow`, `ReviewSessionMediator`,
 and taskpane-facing tests remain necessary to prove that ambiguous states skip
@@ -1074,8 +1138,7 @@ feedback and render the correct UX.
 
 1. The Word search bug pattern was caused by architectural asymmetry, not by the
    overall hexagonal model.
-2. Text search becomes a first-class technical capability with a pure core and a
-   Word-specific adapter.
+2. Text search is a technical capability owned by one Word-specific adapter.
 3. `ResolveSuggestionCommand` stays as an entry point but must become a thin
    orchestrator with dedicated collaborators.
 4. New lint and structural validations are implemented before the main refactor.

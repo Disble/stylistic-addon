@@ -8,6 +8,7 @@ import { PipelineEventEmitter } from "../../PipelineEvents";
 import { AnalyzeChunksHandler } from "../AnalyzeChunksHandler";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+/** Document UUID fixture shared by the tests of this handler. */
 const DOCUMENT_UUID = "11111111-1111-4111-8111-111111111111";
 
 /** Builds a canonical suggestion fixture for analysis tests. */
@@ -78,8 +79,8 @@ function makeMockDocumentPort(): IDocumentPort {
   return {
     getTextToAnalyze: vi.fn(),
     getDocumentUuid: vi.fn(),
-    getAppliedOriginalTexts: vi.fn(),
     applySuggestions: vi.fn(),
+    insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
     cleanupResolvedComments: vi.fn(),
     acceptSuggestion: vi.fn(),
@@ -144,6 +145,37 @@ describe("AnalyzeChunksHandler", () => {
     expect(ctx.chunkErrors).toEqual([]);
     expect(ctx.activeAnalysisId).toBeUndefined();
     expect(next).toHaveBeenCalledOnce();
+  });
+
+  it("passes the document title to the analysis when the document has one", async () => {
+    const analysisPort = makeMockAnalysisPort();
+    const ctx = makePipelineContext({ analysisPort, documentTitle: "Chapter 3" });
+
+    await handler.handle(ctx, next);
+
+    expect(analysisPort.startAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({ documentUuid: DOCUMENT_UUID, documentTitle: "Chapter 3" })
+    );
+  });
+
+  it("keeps the finished analysis id for the review ledger after the cancel handle is cleared", async () => {
+    const analysisPort = makeMockAnalysisPort();
+    const ctx = makePipelineContext({ analysisPort });
+
+    await handler.handle(ctx, next);
+
+    expect(ctx.activeAnalysisId).toBeUndefined();
+    expect(ctx.completedAnalysisId).toBe("a1");
+  });
+
+  it("does not report a completed analysis when polling fails locally", async () => {
+    const analysisPort = makeMockAnalysisPort();
+    vi.mocked(analysisPort.getAnalysis).mockRejectedValueOnce(new Error("Failed to fetch"));
+    const ctx = makePipelineContext({ analysisPort });
+
+    await handler.handle(ctx, next);
+
+    expect(ctx.completedAnalysisId).toBeUndefined();
   });
 
   it("keeps polling while the analysis is running", async () => {
@@ -319,5 +351,70 @@ describe("AnalyzeChunksHandler", () => {
       [0, 1, "Analizando 1 fragmento(s)...", "a1"],
       [1, 1, "Fragmentos terminados: 1 de 1.", "a1"],
     ]);
+  });
+
+  it("refuses to run before the chunking phase has produced chunks", async () => {
+    const ctx = makePipelineContext({ chunks: undefined });
+
+    await expect(handler.handle(ctx, next)).rejects.toThrow(
+      "AnalyzeChunksHandler requires ctx.chunks before analysis starts."
+    );
+    expect(ctx.analysisPort.startAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("refuses to start an analysis without the document UUID", async () => {
+    const ctx = makePipelineContext({ documentUuid: undefined });
+
+    await expect(handler.handle(ctx, next)).rejects.toThrow(
+      "AnalyzeChunksHandler requires ctx.documentUuid before analysis starts."
+    );
+    expect(ctx.analysisPort.startAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("announces the selection as the scope of the analysis", async () => {
+    const emitter = new PipelineEventEmitter();
+    const onPhaseStart = vi.fn();
+    emitter.subscribe({
+      onPhaseStart,
+      onProgress: vi.fn(),
+      onAbort: vi.fn(),
+      onComplete: vi.fn(),
+    });
+    const ctx = makePipelineContext({ emitter, isSelection: true });
+
+    await handler.handle(ctx, next);
+
+    expect(onPhaseStart).toHaveBeenCalledWith("analyzing", "Analizando selección...");
+  });
+
+  it.each([
+    ["a rejection that is not an Error", "boom"],
+    ["an Error with a blank message", new Error("   ")],
+  ])(
+    "explains an unknown cause when the analysis cannot start because of %s",
+    async (_case, rejection) => {
+      const analysisPort = makeMockAnalysisPort();
+      vi.mocked(analysisPort.startAnalysis).mockRejectedValueOnce(rejection);
+      const ctx = makePipelineContext({ analysisPort });
+
+      await handler.handle(ctx, next);
+
+      expect(ctx.abortReason).toBe("No se pudo iniciar el análisis: error desconocido");
+      expect(ctx.chunkErrors).toEqual(["error desconocido"]);
+      expect(next).not.toHaveBeenCalled();
+    }
+  );
+
+  it("keeps going with the suggestions the backend kept when it dropped others", async () => {
+    const analysisPort = makeMockAnalysisPort();
+    vi.mocked(analysisPort.getAnalysis).mockResolvedValueOnce(
+      makeSnapshot({ chunks: [makeChunkResult({ dropped: 2 })] })
+    );
+    const ctx = makePipelineContext({ analysisPort });
+
+    await handler.handle(ctx, next);
+
+    expect(ctx.rawSuggestions).toHaveLength(1);
+    expect(next).toHaveBeenCalledOnce();
   });
 });

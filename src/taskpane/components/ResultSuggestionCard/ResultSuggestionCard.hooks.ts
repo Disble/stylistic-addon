@@ -1,13 +1,16 @@
 import {
+  CARD_STATE_CLASS_SLOTS,
+  STATUS_ICON_CLASS_SLOTS,
+  STRIPE_CLASS_SLOTS,
+} from "./ResultSuggestionCard.constants";
+import {
   getCategoryAccent,
   getSeverityLabel,
   isCommentOnlyCard,
-  resolveCardStateClass,
   resolveCategoryClass,
   resolveCardVisualState,
   resolveSeverityDotClass,
-  resolveStatusIconClass,
-  resolveStripeClass,
+  resolveStateClass,
   shouldShowSeverity,
   shouldShowSuggestionDiff,
 } from "./ResultSuggestionCard.helpers";
@@ -16,7 +19,7 @@ import type {
   ResultSuggestionCardClasses,
   ResultSuggestionCardViewModel,
 } from "./ResultSuggestionCard.types";
-import type { ResultsPanelCardState } from "../../ResultsPanelStore.types";
+import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 
 /** Resolves the Fluent classes and derived view-model for one suggestion card. */
 export function useResultSuggestionCard(
@@ -29,8 +32,9 @@ export function useResultSuggestionCard(
 
   const classes: ResultSuggestionCardClasses = {
     root: styles.root,
-    card: `${styles.card} ${resolveCardStateClass(styles, cardVisualState)}`.trim(),
-    stateStripe: `${styles.stripeBase} ${resolveStripeClass(styles, cardVisualState)}`.trim(),
+    card: `${styles.card} ${resolveStateClass(styles, cardVisualState, CARD_STATE_CLASS_SLOTS)}`.trim(),
+    stateStripe:
+      `${styles.stripeBase} ${resolveStateClass(styles, cardVisualState, STRIPE_CLASS_SLOTS)}`.trim(),
     badgeRow: styles.badgeRow,
     categoryPill:
       `${styles.categoryPillBase} ${resolveCategoryClass(styles, categoryAccent)}`.trim(),
@@ -39,7 +43,7 @@ export function useResultSuggestionCard(
       `${styles.severityDotBase} ${resolveSeverityDotClass(styles, card.suggestion.severity)}`.trim(),
     severityLabel: styles.severityLabel,
     statusIcon:
-      `${styles.statusIconBase} ${resolveStatusIconClass(styles, cardVisualState)}`.trim(),
+      `${styles.statusIconBase} ${resolveStateClass(styles, cardVisualState, STATUS_ICON_CLASS_SLOTS)}`.trim(),
     diff: styles.diff,
     original: styles.original,
     suggested: styles.suggested,

@@ -9,29 +9,6 @@ export type SuggestionSeverity = "high" | "medium" | "low";
 export type SuggestionType = "track-change" | "comment-only";
 
 /**
- * Frontend-owned position hint derived from a live apply snapshot.
- */
-export interface SuggestionBatchPositionHint {
-  /** Start offset relative to the coordinate source that produced this hint. */
-  start: number;
-
-  /** End offset relative to the coordinate source that produced this hint. */
-  end: number;
-
-  /** Snapshot version whose coordinates this hint is comparable against. */
-  snapshotVersion: number;
-
-  /** Optional paragraph/local-container identity for localized recovery. */
-  paragraphId?: string;
-
-  /** Identifies the coordinate/ranking source that produced this hint. */
-  source: "snapshot" | "localized-reread";
-
-  /** Indicates the current hint must be revalidated with a localized reread. */
-  requiresLocalReread?: boolean;
-}
-
-/**
  * A single editorial suggestion, either received from the analysis backend
  * or prepared for insertion into the Word document.
  */
@@ -66,9 +43,6 @@ export interface Suggestion {
 
   /** Determines how the suggestion is applied to the document. */
   type: SuggestionType;
-
-  /** Optional live position hint used by batch apply orchestration. */
-  positionHint?: SuggestionBatchPositionHint;
 }
 
 /** User-visible result of trying to move the Word selection to a suggestion. */
@@ -76,11 +50,7 @@ export type SuggestionNavigationResult =
   | { status: "navigated" }
   | {
       status: "not-found";
-      reason:
-        | "artifact-not-found"
-        | "context-not-found"
-        | "anchor-not-found"
-        | "plain-text-not-found";
+      reason: "artifact-not-found" | "context-not-found" | "anchor-not-found";
     }
   | {
       status: "ambiguous";

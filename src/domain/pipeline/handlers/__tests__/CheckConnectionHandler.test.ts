@@ -3,18 +3,20 @@ import type { PipelineContext } from "../../PipelineContext";
 import { PipelineEventEmitter } from "../../PipelineEvents";
 import { CheckConnectionHandler } from "../CheckConnectionHandler";
 
+/** Reason the backend gives when it cannot analyze yet. */
 const NOT_READY_REASON = "Elegí un proveedor y un modelo en el hub.";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** Builds a pipeline context fixture, overridable per test. */
 function makeContext(overrides: Partial<PipelineContext> = {}): PipelineContext {
   const documentPort: IDocumentPort = {
     getTextToAnalyze: vi.fn(),
     getDocumentUuid: vi.fn(),
-    getAppliedOriginalTexts: vi.fn(),
     applySuggestions: vi.fn(),
+    insertPendingComments: vi.fn().mockResolvedValue(undefined),
     getCleanupPreview: vi.fn(),
     cleanupResolvedComments: vi.fn(),
     acceptSuggestion: vi.fn(),
@@ -269,7 +271,6 @@ describe("CheckConnectionHandler", () => {
       await handler.handle(ctx, next);
 
       expect(ctx.documentPort.getTextToAnalyze).not.toHaveBeenCalled();
-      expect(ctx.documentPort.getAppliedOriginalTexts).not.toHaveBeenCalled();
       expect(ctx.documentPort.applySuggestions).not.toHaveBeenCalled();
       expect(ctx.documentPort.cleanupResolvedComments).not.toHaveBeenCalled();
     });

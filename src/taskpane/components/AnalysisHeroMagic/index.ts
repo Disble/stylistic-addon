@@ -1,0 +1,1 @@
+export { AnalysisHeroMagic } from "./AnalysisHeroMagic";

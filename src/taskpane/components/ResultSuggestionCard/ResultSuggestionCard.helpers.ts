@@ -1,12 +1,14 @@
 import type { SuggestionApplicationFailure } from "../../../domain/DocumentApplication.types";
 import type { SuggestionSeverity } from "../../../domain/suggestion/Suggestion.types";
-import type { ResultsPanelCardState } from "../../ResultsPanelStore.types";
+import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import {
+  FAILURE_REASON_TEXT,
   RESULT_SUGGESTION_CARD_DIACRITIC_PATTERN,
   RESULT_SUGGESTION_CARD_SEVERITY_LABEL,
 } from "./ResultSuggestionCard.constants";
 import type {
   CardVisualState,
+  CardStateClassSlots,
   CategoryAccent,
   ResultSuggestionCardStyles,
 } from "./ResultSuggestionCard.types";
@@ -18,7 +20,7 @@ export function getSeverityLabel(severity: SuggestionSeverity): string {
 
 /** Resolves the visual state used to color the stripe and background tint. */
 export function resolveCardVisualState(card: ResultsPanelCardState): CardVisualState {
-  if (card.cardGroup === "not-found") return "not-found";
+  if (card.isNotFoundFailure) return "not-found";
   if (card.isFailed) return "failed";
   if (card.state === "accepted") return "accepted";
   if (card.state === "rejected") return "rejected";
@@ -61,28 +63,17 @@ export function shouldShowSeverity(card: ResultsPanelCardState): boolean {
   return card.isFailed !== true;
 }
 
-/** Resolves the outer card state class for one suggestion state. */
-export function resolveCardStateClass(
+/**
+ * Resolves the class for one card state from a state-to-slot table; a null slot
+ * resolves to no class.
+ */
+export function resolveStateClass(
   styles: ResultSuggestionCardStyles,
-  state: CardVisualState
+  state: CardVisualState,
+  slots: CardStateClassSlots
 ): string {
-  if (state === "accepted") return styles.cardStateAccepted;
-  if (state === "rejected") return styles.cardStateRejected;
-  if (state === "failed") return styles.cardStateFailed;
-  if (state === "not-found") return styles.cardStateNotFound;
-  return styles.cardStatePending;
-}
-
-/** Resolves the colored stripe class for one suggestion state. */
-export function resolveStripeClass(
-  styles: ResultSuggestionCardStyles,
-  state: CardVisualState
-): string {
-  if (state === "accepted") return styles.stripeAccepted;
-  if (state === "rejected") return styles.stripeRejected;
-  if (state === "failed") return styles.stripeFailed;
-  if (state === "not-found") return styles.stripeNotFound;
-  return styles.stripePending;
+  const slot = slots[state];
+  return slot === null ? "" : styles[slot];
 }
 
 /** Resolves the category pill class for one accent slug. */
@@ -107,14 +98,26 @@ export function resolveSeverityDotClass(
   return styles.severityDotLow;
 }
 
-/** Resolves the status icon color class for one card state. */
-export function resolveStatusIconClass(
-  styles: ResultSuggestionCardStyles,
-  state: CardVisualState
-): string {
-  if (state === "accepted") return styles.statusIconAccepted;
-  if (state === "rejected") return styles.statusIconRejected;
-  if (state === "failed") return styles.statusIconFailed;
-  if (state === "not-found") return styles.statusIconNotFound;
-  return "";
+/**
+ * The detail line under a failed card: nothing for a real not-found (its label
+ * already says it), the fixed text for a reason with one, else the message.
+ */
+export function getFailureDetail(failure: SuggestionApplicationFailure): string | null {
+  if (failure.reason === "not-found") return null;
+  return FAILURE_REASON_TEXT[failure.reason] ?? failure.message;
+}
+
+/** Expands one color into the four border-side colors Griffel needs, so a tone is declared once. */
+export function toBorderColors(color: string): {
+  borderTopColor: string;
+  borderRightColor: string;
+  borderBottomColor: string;
+  borderLeftColor: string;
+} {
+  return {
+    borderTopColor: color,
+    borderRightColor: color,
+    borderBottomColor: color,
+    borderLeftColor: color,
+  };
 }

@@ -1,5 +1,4 @@
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
-import type { SuggestionActionResult } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
 import { stringifyUnknownError } from "../../../infrastructure/errors/UnknownError.helpers";
 import { TrackChangeSubtypeResolver } from "../apply-suggestion/TrackChangeSubtypeResolver";
 import type { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";
@@ -15,6 +14,11 @@ import type { ResolveSuggestionResultFactory } from "./ResolveSuggestionResultFa
 import type { SuggestionLocator } from "./SuggestionLocator";
 import type { SuggestionResolutionCleanup } from "./SuggestionResolutionCleanup";
 import type { SuggestionResolutionObserver } from "./SuggestionResolutionObserver";
+import {
+  buildCcNotFoundOutcome,
+  locateWithReviewState,
+  toResolveSuggestionOutcome,
+} from "./ResolveSuggestionOutcomeBuilder";
 
 /**
  * Orchestrates the tracked-change resolution workflow.
@@ -48,19 +52,13 @@ export class ResolveSuggestionTrackChangeOrchestrator {
 
   /** Runs the tracked-change workflow inside the active Word batch. */
   async execute(context: Word.RequestContext): Promise<ResolveSuggestionOutcome> {
-    await this.observabilityReporter.emitPhase("locate", "started", {
-      suggestionType: this.suggestion.type,
-    });
-
-    const { candidates, selectedCc, locateStatus } =
-      await this.locator.locateResolutionArtifacts(context);
-    const pendingBefore = await this.stateInspector.inspect(context);
-
-    await this.observabilityReporter.emitPhase("locate", selectedCc ? "succeeded" : "failed", {
-      candidateCount: candidates.length,
-      selectedCcFound: Boolean(selectedCc),
-      locateStatus,
-    });
+    const { candidates, selectedCc, locateStatus, pendingBefore } = await locateWithReviewState(
+      context,
+      this.observabilityReporter,
+      this.stateInspector,
+      this.suggestion.type,
+      (ctx) => this.locator.locateResolutionArtifacts(ctx)
+    );
 
     if (locateStatus === "ambiguous-location" || locateStatus === "identity-lost") {
       const result = await this.resultFactory.buildObservationFailureResult(
@@ -68,21 +66,15 @@ export class ResolveSuggestionTrackChangeOrchestrator {
         locateStatus,
         pendingBefore
       );
-      return this.toOutcome(result, pendingBefore);
+      return toResolveSuggestionOutcome(result, pendingBefore);
     }
 
     if (!selectedCc) {
-      return {
-        status: "cc-not-found",
-        trackedChangesAffected: 0,
-        commentDeleted: false,
-        pendingBefore,
-        pendingAfter: pendingBefore,
-      };
+      return buildCcNotFoundOutcome(pendingBefore);
     }
 
     if (!this.hasValidTrackChangeContract()) {
-      return this.toOutcome(
+      return toResolveSuggestionOutcome(
         this.resultFactory.buildErrorResult(
           "Contrato invalido de track-change: anchor y suggestedText son obligatorios.",
           pendingBefore,
@@ -105,7 +97,7 @@ export class ResolveSuggestionTrackChangeOrchestrator {
     const observation = observationResult;
     const executionReport = await this.executor.execute(context, observation);
     if (executionReport.error) {
-      return this.toOutcome(
+      return toResolveSuggestionOutcome(
         this.resultFactory.buildErrorResult(
           executionReport.error,
           await this.stateInspector.inspect(context),
@@ -116,6 +108,62 @@ export class ResolveSuggestionTrackChangeOrchestrator {
       );
     }
 
+    return this.finishAfterExecution(context, observation, pendingBefore, executionReport);
+  }
+
+  /**
+   * Runs every post-execution host step and deletes the Stylistic comment LAST.
+   *
+   * Word lays comments out in the background after a comment insert/delete and
+   * the next host read waits for it, so the comment change must be the final
+   * host operation of a click: metadata cleanup, the final state inspection and
+   * the cleanup preview all run before it. If a step before the delete throws,
+   * the comment is still removed (best-effort) before rethrowing, as it was when
+   * the comment was deleted right after execution.
+   */
+  private async finishAfterExecution(
+    context: Word.RequestContext,
+    observation: ResolutionObservation,
+    pendingBefore: ResolveSuggestionOutcome["pendingBefore"],
+    executionReport: Awaited<ReturnType<ResolveSuggestionOperationalExecutor["execute"]>>
+  ): Promise<ResolveSuggestionOutcome> {
+    let outcome: ResolveSuggestionOutcome;
+    let cleanupPreview: ResolveSuggestionOutcome["cleanupPreview"];
+
+    try {
+      const metadataFailure = await this.cleanupMetadataAfterResolution(
+        context,
+        pendingBefore,
+        executionReport
+      );
+
+      if (metadataFailure) {
+        outcome = metadataFailure;
+      } else {
+        const pendingAfter = await this.stateInspector.inspectAfterResolution(context);
+        await this.observabilityReporter.emitPhase("inspect-after", "succeeded", {
+          pendingArtifacts: pendingAfter.pendingStylisticArtifacts,
+        });
+
+        cleanupPreview = await this.cleanup.previewCleanupExcludingComment(
+          context,
+          observation.selectedComment
+        );
+
+        outcome = {
+          status: this.resultFactory.toResolutionStatus(),
+          trackedChangesAffected: executionReport.completed,
+          commentDeleted: false,
+          pendingBefore,
+          pendingAfter,
+          executionReport,
+        };
+      }
+    } catch (error) {
+      await this.deleteCommentBestEffort(context, observation);
+      throw error;
+    }
+
     const commentDeleted = await this.cleanup.deleteLocatedStylisticCommentAfterResolution(
       context,
       observation.selectedComment
@@ -124,28 +172,26 @@ export class ResolveSuggestionTrackChangeOrchestrator {
       commentDeleted,
     });
 
-    const metadataCleanup = await this.cleanupMetadataAfterResolution(
-      context,
-      pendingBefore,
-      executionReport
-    );
-    if (metadataCleanup) {
-      return metadataCleanup;
+    if (outcome.status === "error") {
+      return outcome;
     }
 
-    const pendingAfter = await this.stateInspector.inspectAfterResolution(context);
-    await this.observabilityReporter.emitPhase("inspect-after", "succeeded", {
-      pendingArtifacts: pendingAfter.pendingStylisticArtifacts,
-    });
+    return { ...outcome, commentDeleted, ...(cleanupPreview ? { cleanupPreview } : {}) };
+  }
 
-    return {
-      status: this.resultFactory.toResolutionStatus(),
-      trackedChangesAffected: executionReport.completed,
-      commentDeleted,
-      pendingBefore,
-      pendingAfter,
-      executionReport,
-    };
+  /** Removes the located comment while another failure is already propagating. */
+  private async deleteCommentBestEffort(
+    context: Word.RequestContext,
+    observation: ResolutionObservation
+  ): Promise<void> {
+    try {
+      await this.cleanup.deleteLocatedStylisticCommentAfterResolution(
+        context,
+        observation.selectedComment
+      );
+    } catch {
+      // The original failure is the one the workflow must report.
+    }
   }
 
   /**
@@ -180,7 +226,7 @@ export class ResolveSuggestionTrackChangeOrchestrator {
             .join("|"),
         });
 
-        return this.toOutcome(
+        return toResolveSuggestionOutcome(
           this.resultFactory.buildErrorResult(
             error,
             await this.stateInspector.inspect(context),
@@ -201,7 +247,7 @@ export class ResolveSuggestionTrackChangeOrchestrator {
       await this.observabilityReporter.emitPhase("cleanup-metadata", "failed", {
         error: message,
       });
-      return this.toOutcome(
+      return toResolveSuggestionOutcome(
         this.resultFactory.buildErrorResult(
           message,
           await this.stateInspector.inspect(context),
@@ -254,7 +300,7 @@ export class ResolveSuggestionTrackChangeOrchestrator {
       failureStatus,
       pendingBefore
     );
-    return this.toOutcome(result, pendingBefore);
+    return toResolveSuggestionOutcome(result, pendingBefore);
   }
 
   /** Normalizes non-terminal observation variants to the public fail-closed statuses. */
@@ -281,22 +327,6 @@ export class ResolveSuggestionTrackChangeOrchestrator {
       this.suggestion.anchor.trim().length > 0 &&
       subtypeResolution.subtype !== "insert"
     );
-  }
-
-  /** Keeps the command-facing internal outcome shape stable. */
-  private toOutcome(
-    result: SuggestionActionResult,
-    pendingBefore: ResolveSuggestionOutcome["pendingBefore"]
-  ): ResolveSuggestionOutcome {
-    return {
-      status: result.status,
-      trackedChangesAffected: result.trackedChangesAffected,
-      commentDeleted: result.commentDeleted,
-      pendingBefore,
-      pendingAfter: result.pendingAfter,
-      error: result.error,
-      executionReport: result.executionReport,
-    };
   }
 
   /** Distinguishes terminal workflow outcomes from pre-execution observations. */

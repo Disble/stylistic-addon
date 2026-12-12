@@ -14,9 +14,9 @@
  * @module ChunkTextHandler
  */
 
-import { splitText } from "../../../infrastructure/chunker";
+import { splitText } from "../../chunking/chunker";
 import type { PipelineContext } from "../PipelineContext";
-import type { PipelineHandler } from "./ReadTextHandler.types";
+import type { PipelineHandler } from "./ReadTextHandler";
 
 /** Splits the resolved text into backend-sized chunks. */
 export class ChunkTextHandler implements PipelineHandler {

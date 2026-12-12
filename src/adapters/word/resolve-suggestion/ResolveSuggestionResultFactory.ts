@@ -1,10 +1,11 @@
 import { DocumentReviewStateMachine } from "../../../domain/review/DocumentReviewStateMachine";
-import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine.types";
+import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine";
 import type {
+  CleanupPreview,
   ResolutionExecutionReport,
   ResolutionPhase,
   SuggestionActionResult,
-} from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
+} from "../../../domain/suggestion/SuggestionResolutionWorkflow";
 import type { ResolutionStatus } from "./ResolutionContext";
 
 /** Shapes stable taskpane-facing results for resolution workflows. */
@@ -14,7 +15,7 @@ export class ResolveSuggestionResultFactory {
     private readonly stateInspector: {
       deriveDocumentState(
         reviewState: DocumentReviewState
-      ): import("../../../domain/review/DocumentReviewStateMachine.types").DocumentReviewUiState;
+      ): import("../../../domain/review/DocumentReviewStateMachine").DocumentReviewUiState;
       inspect(context: Word.RequestContext): Promise<DocumentReviewState>;
     }
   ) {}
@@ -32,7 +33,8 @@ export class ResolveSuggestionResultFactory {
     pendingBefore: DocumentReviewState,
     pendingAfter: DocumentReviewState,
     error?: string,
-    executionReport?: ResolutionExecutionReport
+    executionReport?: ResolutionExecutionReport,
+    cleanupPreview?: CleanupPreview
   ): SuggestionActionResult {
     const transition = DocumentReviewStateMachine.evaluateTransition(pendingBefore, pendingAfter);
 
@@ -44,6 +46,7 @@ export class ResolveSuggestionResultFactory {
       documentState: transition.to,
       ...(error ? { error } : {}),
       ...(executionReport ? { executionReport } : {}),
+      ...(cleanupPreview ? { cleanupPreview } : {}),
     };
   }
 

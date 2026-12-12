@@ -30,9 +30,7 @@ export function ResultsSummaryChips({
             aria-label={chip.ariaLabel}
             aria-pressed={isActive}
             className={
-              isActive
-                ? resolveActiveChipClassName(classes)
-                : resolveInactiveChipClassName(classes)
+              isActive ? resolveActiveChipClassName(classes) : resolveInactiveChipClassName(classes)
             }
             data-active={isActive ? "true" : "false"}
             data-filter={chip.filter}

@@ -3,4 +3,4 @@
 minimumReleaseAge = 259200 # seconds
 
 # Exclude trusted packages from the age gate
-minimumReleaseAgeExcludes = ["@types/node", "typescript"]
+minimumReleaseAgeExcludes = ["@types/node", "typescript", "dharness-eslint-plugin"]

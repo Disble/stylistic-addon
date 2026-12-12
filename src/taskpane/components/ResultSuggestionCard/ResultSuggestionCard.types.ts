@@ -1,4 +1,4 @@
-import type { ResultsPanelCardState } from "../../ResultsPanelStore.types";
+import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import type { useResultSuggestionCardStyles } from "./ResultSuggestionCard.styles";
 
 /** Visual state used to tint one rendered suggestion card. */
@@ -10,10 +10,19 @@ export type CategoryAccent = "grammar" | "spelling" | "punctuation" | "style" | 
 /** Griffel style hook return type consumed by card helper resolvers. */
 export type ResultSuggestionCardStyles = ReturnType<typeof useResultSuggestionCardStyles>;
 
+/** One class slot name of the card style hook. */
+type ResultSuggestionCardStyleSlot = keyof ResultSuggestionCardStyles;
+
+/** Table from each card visual state to the style slot that tints it; null means no class. */
+export type CardStateClassSlots = Readonly<
+  Record<CardVisualState, ResultSuggestionCardStyleSlot | null>
+>;
+
 /** Props required to render one suggestion card in the results panel. */
 export type ResultSuggestionCardProps = Readonly<{
   card: ResultsPanelCardState;
   onAccept: (cardId: string) => Promise<void>;
+  onDiscard: (cardId: string) => void;
   onFeedbackCommentChange: (cardId: string, feedbackComment: string) => void;
   onNavigate: (cardId: string) => Promise<void>;
   onReject: (cardId: string) => Promise<void>;
@@ -21,41 +30,52 @@ export type ResultSuggestionCardProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the result suggestion card. */
-export type ResultSuggestionCardClasses = Readonly<{
-  root: string;
-  card: string;
-  stateStripe: string;
-  badgeRow: string;
-  categoryPill: string;
-  severityIndicator: string;
-  severityDot: string;
-  severityLabel: string;
-  statusIcon: string;
-  diff: string;
-  original: string;
-  suggested: string;
-  justification: string;
-  clickableArea: string;
-  failureLabel: string;
-  failureDetail: string;
-  note: string;
-  footer: string;
-  actions: string;
-  feedbackTextarea: string;
-}>;
+export type ResultSuggestionCardClasses = Readonly<
+  Record<
+    | "root"
+    | "card"
+    | "stateStripe"
+    | "badgeRow"
+    | "categoryPill"
+    | "severityIndicator"
+    | "severityDot"
+    | "severityLabel"
+    | "statusIcon"
+    | "diff"
+    | "original"
+    | "suggested"
+    | "justification"
+    | "clickableArea"
+    | "failureLabel"
+    | "failureDetail"
+    | "note"
+    | "footer"
+    | "actions"
+    | "feedbackTextarea",
+    string
+  >
+>;
+
+/** Text slots the card shows or announces, all plain strings. */
+type ResultSuggestionCardLabels = Readonly<
+  Record<
+    | "severityLabel"
+    | "acceptLabel"
+    | "rejectLabel"
+    | "acceptAriaLabel"
+    | "rejectAriaLabel"
+    | "feedbackToggleAriaLabel",
+    string
+  >
+>;
 
 /** View model consumed by the result suggestion card component. */
-export type ResultSuggestionCardViewModel = Readonly<{
-  classes: ResultSuggestionCardClasses;
-  isCommentOnly: boolean;
-  showDiff: boolean;
-  showSeverity: boolean;
-  cardVisualState: CardVisualState;
-  categoryAccent: CategoryAccent;
-  severityLabel: string;
-  acceptLabel: string;
-  rejectLabel: string;
-  acceptAriaLabel: string;
-  rejectAriaLabel: string;
-  feedbackToggleAriaLabel: string;
-}>;
+export type ResultSuggestionCardViewModel = ResultSuggestionCardLabels &
+  Readonly<{
+    classes: ResultSuggestionCardClasses;
+    isCommentOnly: boolean;
+    showDiff: boolean;
+    showSeverity: boolean;
+    cardVisualState: CardVisualState;
+    categoryAccent: CategoryAccent;
+  }>;

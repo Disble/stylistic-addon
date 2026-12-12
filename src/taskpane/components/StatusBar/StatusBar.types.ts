@@ -1,5 +1,6 @@
 import type { MessageBarProps } from "@fluentui/react-components";
-import type { TaskpaneShellStatus } from "../../TaskpaneShellStore.types";
+import type { TaskpaneShellStatus } from "../../TaskpaneShellStore";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Fluent MessageBar intent supported by the status bar. */
 export type StatusBarIntent = NonNullable<MessageBarProps["intent"]>;
@@ -10,6 +11,4 @@ export type StatusBarProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the status bar. */
-export type StatusBarClasses = Readonly<{
-  root: string;
-}>;
+export type StatusBarClasses = ClassSlots<"root">;

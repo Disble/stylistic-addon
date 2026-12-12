@@ -4,21 +4,6 @@ import type {
   CorrectionInstructionsSectionState,
 } from "./CorrectionInstructionsSection.types";
 
-/** Returns Griffel classes for the correction-instructions section. */
-function useCorrectionInstructionsSectionClasses(): CorrectionInstructionsSectionClasses {
-  const styles = useCorrectionInstructionsSectionStyles();
-  return {
-    root: styles.root,
-    header: styles.header,
-    title: styles.title,
-    description: styles.description,
-    textarea: styles.textarea,
-    footer: styles.footer,
-    counter: styles.counter,
-    counterLimit: styles.counterLimit,
-  };
-}
-
 /**
  * Aggregates the state needed to render the correction-instructions section:
  * pre-built classes, the live counter label, and an `isAtLimit` flag the
@@ -28,7 +13,17 @@ export function useCorrectionInstructionsSection(
   value: string,
   maxLength: number
 ): CorrectionInstructionsSectionState {
-  const classes = useCorrectionInstructionsSectionClasses();
+  const styles = useCorrectionInstructionsSectionStyles();
+  const classes: CorrectionInstructionsSectionClasses = {
+    root: styles.root,
+    header: styles.header,
+    title: styles.title,
+    description: styles.description,
+    textarea: styles.textarea,
+    footer: styles.footer,
+    counter: styles.counter,
+    counterLimit: styles.counterLimit,
+  };
   const length = value.length;
   return {
     classes,

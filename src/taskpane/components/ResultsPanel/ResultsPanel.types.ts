@@ -1,9 +1,15 @@
-/** Props accepted by the results panel wrapper. */
-export type ResultsPanelProps = Readonly<Record<string, never>>;
+import type { ResultsCardGroup, ResultsPanelCardState } from "../../ResultsPanelStore";
+import type { ClassSlots } from "../../ClassSlots";
+
+/** One titled group of the results list. */
+export type ResultsPanelSection = Readonly<{
+  id: ResultsCardGroup;
+  title: string;
+  count: number;
+  cards: readonly ResultsPanelCardState[];
+}>;
 
 /** Griffel class slots consumed by the results panel. */
-export type ResultsPanelClasses = Readonly<{
-  root: string;
-  list: string;
-  empty: string;
-}>;
+export type ResultsPanelClasses = ClassSlots<
+  "root" | "list" | "empty" | "wordSlow" | "sectionHeader" | "sectionTitle" | "sectionCount"
+>;

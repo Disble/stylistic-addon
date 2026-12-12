@@ -13,7 +13,6 @@
  * @module AnalyzeChunksHandler
  */
 
-import { POLL_INTERVAL_MS } from "../../../infrastructure/config";
 import {
   collectAnalysisSuggestions,
   countDroppedSuggestions,
@@ -24,12 +23,13 @@ import {
 import type { AnalysisSnapshot } from "../../analysis/Analysis.types";
 import { AnalysisPoller } from "../../analysis/AnalysisPoller";
 import type { TextChunk } from "../../chunking/TextChunk.types";
+import type { Suggestion } from "../../suggestion/Suggestion.types";
 import type { PipelineContext } from "../PipelineContext";
-import type { PipelineHandler } from "./ReadTextHandler.types";
+import type { PipelineHandler } from "./ReadTextHandler";
 
 /** Starts and polls one analysis for the whole analysis phase. */
 export class AnalyzeChunksHandler implements PipelineHandler {
-  constructor(private readonly pollIntervalMs: number = POLL_INTERVAL_MS) {}
+  constructor(private readonly pollIntervalMs: number) {}
 
   /** Starts the analysis, waits for it to finish, and hands its suggestions on. */
   async handle(ctx: PipelineContext, next: () => Promise<void>): Promise<void> {
@@ -79,10 +79,11 @@ export class AnalyzeChunksHandler implements PipelineHandler {
       return;
     }
 
-    this.collectResults(ctx, outcome.snapshot);
+    ctx.completedAnalysisId = started.analysisId;
+    const { suggestions, chunkErrors } = this.collectResults(ctx, outcome.snapshot);
 
-    if ((ctx.rawSuggestions ?? []).length === 0) {
-      this.abort(ctx, describeNoSuggestionsReason(ctx.chunkErrors ?? []));
+    if (suggestions.length === 0) {
+      this.abort(ctx, describeNoSuggestionsReason(chunkErrors));
       return;
     }
 
@@ -117,6 +118,7 @@ export class AnalyzeChunksHandler implements PipelineHandler {
     try {
       const snapshot = await ctx.analysisPort.startAnalysis({
         documentUuid,
+        documentTitle: ctx.documentTitle,
         genre: ctx.genero,
         chunks,
       });
@@ -133,15 +135,22 @@ export class AnalyzeChunksHandler implements PipelineHandler {
     }
   }
 
-  /** Copies suggestions and per-chunk failures of a finished analysis into the context. */
-  private collectResults(ctx: PipelineContext, snapshot: AnalysisSnapshot): void {
-    ctx.rawSuggestions = collectAnalysisSuggestions(snapshot);
-    ctx.chunkErrors = describeAnalysisFailures(snapshot);
+  /** Copies suggestions and per-chunk failures of a finished analysis into the context and returns both. */
+  private collectResults(
+    ctx: PipelineContext,
+    snapshot: AnalysisSnapshot
+  ): { suggestions: Suggestion[]; chunkErrors: string[] } {
+    const suggestions = collectAnalysisSuggestions(snapshot);
+    const chunkErrors = describeAnalysisFailures(snapshot);
+    ctx.rawSuggestions = suggestions;
+    ctx.chunkErrors = chunkErrors;
 
     const dropped = countDroppedSuggestions(snapshot);
     if (dropped > 0) {
       console.warn(`⚠️ [AnalyzeChunksHandler] El backend descartó ${dropped} sugerencia(s).`);
     }
+
+    return { suggestions, chunkErrors };
   }
 
   /** Stops the pipeline with a user-facing reason. */

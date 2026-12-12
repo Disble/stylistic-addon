@@ -1,19 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 
-const wandWiggle = {
-  "0%, 100%": { transform: "rotate(-6deg)" },
-  "50%": { transform: "rotate(6deg)" },
-};
-
-const sparklePulseFast = {
-  "0%, 100%": { opacity: 0.4, transform: "scale(0.85)" },
-  "50%": { opacity: 1, transform: "scale(1.2)" },
-};
-
-const linePulse = {
-  "0%, 100%": { opacity: 0.18 },
-  "50%": { opacity: 0.42 },
-};
+import { wandWiggle, sparklePulseFast, linePulse } from "./AnalysisProgressHero.constants";
 
 /** Creates Griffel classes for the hero-style analysis-progress surface and illustration. */
 export const useAnalysisProgressHeroStyles = makeStyles({

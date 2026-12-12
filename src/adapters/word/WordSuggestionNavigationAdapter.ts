@@ -7,7 +7,7 @@ import type {
 } from "../../domain/suggestion/Suggestion.types";
 import { SuggestionArtifactLocator } from "./location/SuggestionArtifactLocator";
 import { SuggestionTextRangeLocator } from "./location/SuggestionTextRangeLocator";
-import type { TextLocator, WordSearchContainer } from "./WordTextLocatorContext.types";
+import type { TextLocator } from "./WordTextLocatorContext";
 
 /**
  * Handles read-only suggestion navigation in Word.
@@ -27,21 +27,12 @@ export class WordSuggestionNavigationAdapter {
   private readonly textRangeLocator: SuggestionTextRangeLocator;
 
   constructor(
-    private readonly textLocator: TextLocator,
+    textLocator: TextLocator,
     artifactLocator = new SuggestionArtifactLocator(),
     textRangeLocator = new SuggestionTextRangeLocator(textLocator)
   ) {
     this.artifactLocator = artifactLocator;
     this.textRangeLocator = textRangeLocator;
-  }
-
-  /** Searches a body or range through the shared Word text locator. */
-  async searchWithFallback(
-    context: Word.RequestContext,
-    container: WordSearchContainer,
-    searchText: string
-  ): Promise<Word.Range | null> {
-    return this.textLocator.locate({ context, container, searchText });
   }
 
   /**
@@ -57,9 +48,7 @@ export class WordSuggestionNavigationAdapter {
     context: Word.RequestContext,
     suggestion: Suggestion
   ): Promise<Word.Range | null> {
-    return this.textRangeLocator.locateAnchorInContext(context, context.document.body, suggestion, {
-      logPrefix: "🧭 [WordSuggestionNavigationAdapter]",
-    });
+    return this.textRangeLocator.locateAnchorInContext(context, context.document.body, suggestion);
   }
 
   /** Selects a range if present so Word scrolls the viewport to it. */
@@ -79,22 +68,9 @@ export class WordSuggestionNavigationAdapter {
    * result so the UI can tell the user when navigation was unsafe, ambiguous, or
    * blocked by Word.
    */
-  async navigateToText(target: Suggestion | string): Promise<SuggestionNavigationResult> {
+  async navigateToText(target: Suggestion): Promise<SuggestionNavigationResult> {
     try {
-      return await Word.run(async (context) => {
-        if (typeof target !== "string") {
-          return this.navigateToSuggestion(context, target);
-        }
-
-        const range = await this.searchWithFallback(context, context.document.body, target);
-
-        if (!range) {
-          return { status: "not-found", reason: "plain-text-not-found" };
-        }
-
-        await this.selectRange(context, range);
-        return { status: "navigated" };
-      });
+      return await Word.run(async (context) => this.navigateToSuggestion(context, target));
     } catch {
       return { status: "failed", reason: "word-error" };
     }

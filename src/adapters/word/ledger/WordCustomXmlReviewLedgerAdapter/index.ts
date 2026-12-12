@@ -1,0 +1,1 @@
+export { WordCustomXmlReviewLedgerAdapter } from "./WordCustomXmlReviewLedgerAdapter";

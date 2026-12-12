@@ -57,10 +57,14 @@ Also read:
 ## Non-negotiables
 
 - React is allowed only under `src/taskpane/**`.
-- `src/taskpane/taskpane.ts` is the Office composition root.
-- `src/taskpane/index.tsx` is React + Fluent bootstrap only.
+- `src/taskpane/taskpane/taskpane.ts` is the Office composition root.
+- `src/taskpane/main.tsx` is React + Fluent bootstrap only.
 - Follow the enforced anatomy in `docs/linting-and-file-anatomy.md`; do not
   invent alternate file shapes.
+- The dharness ESLint rules and the `dharness check` commit gate (ESLint,
+  react-doctor, fallow audit, fallow dupes at 3%) are binding. Module folders
+  are `X/X.ts` with role files, a pure `index.ts` barrel and `X/__tests__/`;
+  outside code imports the folder, siblings import each other directly.
 - Use Bun commands (`bun run ...`) in docs/examples for this repo.
 
 If a rule here and a rule in `/docs` disagree, `/docs` wins and this skill must

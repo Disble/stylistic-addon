@@ -1,7 +1,7 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import { buildResultsSummary } from "../SuggestionCardRenderer";
 import {
   getResultsPanelState,
@@ -12,9 +12,12 @@ import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { ResultSuggestionCard } from "../components/ResultSuggestionCard";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds panel dependencies whose actions are resolved doubles. */
 function createResultsPanelDeps(): ResultsPanelDeps {
   const deps: ResultsPanelDeps = {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue({ status: "accepted" }),
     rejectSuggestion: vi.fn().mockResolvedValue({ status: "rejected" }),
   };
@@ -22,6 +25,7 @@ function createResultsPanelDeps(): ResultsPanelDeps {
   return deps;
 }
 
+/** Renders the markup of one card of the panel, failing the test when the card is missing. */
 function renderCardMarkup(cardId: string): string {
   const card = getResultsPanelState().cards.find((entry) => entry.suggestion.id === cardId);
   if (!card) {
@@ -32,6 +36,7 @@ function renderCardMarkup(cardId: string): string {
     React.createElement(ResultSuggestionCard, {
       card,
       onAccept: async () => {},
+      onDiscard: () => {},
       onFeedbackCommentChange: () => {},
       onNavigate: async () => {},
       onReject: async () => {},
@@ -74,6 +79,7 @@ describe("taskpane suggestion presentation", () => {
           },
           documentState: "pending-review",
           trackChangesActivatedForBatch: true,
+          pendingComments: [],
         },
         [],
         true
@@ -102,6 +108,7 @@ describe("taskpane suggestion presentation", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -136,6 +143,7 @@ describe("taskpane suggestion presentation", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -174,6 +182,7 @@ describe("taskpane suggestion presentation", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: true,
+        pendingComments: [],
       },
       [],
       false,
@@ -186,5 +195,38 @@ describe("taskpane suggestion presentation", () => {
       "faltante",
     ]);
     expect(renderCardMarkup("s-missing")).toContain("No encontrado: &quot;faltante&quot;");
+  });
+
+  it.each([
+    ["paragraph-changed", "El párrafo cambió. Vuelve a analizarlo."],
+    ["conflict", "En conflicto con otra sugerencia del mismo texto."],
+    ["ambiguous", "El texto aparece varias veces en el párrafo."],
+    ["unsupported-paragraph-edit", "Los cambios entre párrafos aún no se pueden aplicar."],
+  ] as const)("shows the exact text of the %s failure on the card", (reason, text) => {
+    const suggestion = makeSuggestion({ id: "s-fail", anchor: "texto" });
+
+    setResultsPanelData(
+      [suggestion],
+      {
+        successCount: 0,
+        failedSuggestions: [{ suggestion, reason, message: "internal message" }],
+        pendingAfter: {
+          pendingStylisticArtifacts: 0,
+          hasPendingStylisticArtifacts: false,
+          trackChangesActive: true,
+        },
+        documentState: "pending-review",
+        trackChangesActivatedForBatch: true,
+        pendingComments: [],
+      },
+      [],
+      false,
+      createResultsPanelDeps()
+    );
+
+    const markup = renderCardMarkup("s-fail");
+
+    expect(markup).toContain(text);
+    expect(markup).not.toContain("internal message");
   });
 });

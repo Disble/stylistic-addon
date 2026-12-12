@@ -1,3 +1,6 @@
+extends:
+  - .dharness/lefthook.yml
+
 pre-commit:
   commands:
     lint:
@@ -7,8 +10,6 @@ pre-commit:
       run: bun run check:architecture-rails
     filenames:
       run: bun run check:filenames
-    complexity:
-      run: bun run check:complexity
     react-rails:
       run: bun run check:react-rails
     typecheck:

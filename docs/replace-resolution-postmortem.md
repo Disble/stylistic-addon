@@ -570,14 +570,14 @@ En castellano brutal:
 ## Archivos más relevantes en esta investigación
 
 - `src/adapters/word/resolve-suggestion/ResolveSuggestionCommand.ts`
-- `src/adapters/word/resolve-suggestion/SuggestionResolutionObserver.ts`
+- `src/adapters/word/resolve-suggestion/SuggestionResolutionObserver/SuggestionResolutionObserver.ts`
 - `src/adapters/word/resolve-suggestion/ResolveSuggestionTrackChangeOrchestrator.ts`
 - `src/adapters/word/resolve-suggestion/SuggestionLocator.ts`
-- `src/adapters/word/WordAdapterActionTestHelper.ts`
+- `src/adapters/word/__tests__/WordAdapterActionTestHelper/WordAdapterActionTestHelper.ts`
 - `src/adapters/word/__tests__/WordAdapterAcceptSuggestion.test.ts`
 - `src/adapters/word/__tests__/WordAdapterRejectSuggestion.test.ts`
-- `src/adapters/word/ApplySuggestionCommand.ts`
-- `src/adapters/word/ReplaceIdentityParser.ts`
+- `src/adapters/word/ApplySuggestionCommand/ApplySuggestionCommand.ts`
+- `src/adapters/word/ReplaceIdentityParser/ReplaceIdentityParser.ts`
 
 ---
 

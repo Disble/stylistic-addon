@@ -83,3 +83,30 @@ describe("OperationalWrapperGroupResolver", () => {
     expect(group.status).toBe("ambiguous");
   });
 });
+
+describe("OperationalWrapperGroupResolver malformed groups", () => {
+  it("degrades a group whose member count matches but repeats a slot index", async () => {
+    const first = makeGroupCc("s-1", 0, 2);
+    const duplicate = makeGroupCc("s-2", 0, 2);
+    const resolver = new OperationalWrapperGroupResolver();
+    const seedIdentity = requireIdentity(parseReplaceIdentityTitle(first.title));
+
+    const group = await resolver.resolve(makeContext([first, duplicate]), first, seedIdentity);
+
+    expect(group.status).toBe("ambiguous");
+  });
+
+  it("degrades a group when Word exposes no relation value between members", async () => {
+    const first = makeGroupCc("s-1", 0, 2);
+    const second = makeGroupCc("s-2", 1, 2);
+    vi.mocked(first.getRange).mockReturnValue({
+      compareLocationWith: vi.fn(() => ({ value: undefined })),
+    } as unknown as Word.Range);
+    const resolver = new OperationalWrapperGroupResolver();
+    const seedIdentity = requireIdentity(parseReplaceIdentityTitle(first.title));
+
+    const group = await resolver.resolve(makeContext([first, second]), first, seedIdentity);
+
+    expect(group.status).toBe("ambiguous");
+  });
+});

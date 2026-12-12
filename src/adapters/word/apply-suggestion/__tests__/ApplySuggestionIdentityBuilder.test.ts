@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeSuggestion } from "../../__tests__/ApplySuggestionCommandTestHelper";
+import { makeSuggestion } from "../../ApplySuggestionCommand/__tests__/ApplySuggestionCommandTestHelper";
 import { ApplySuggestionIdentityBuilder } from "../ApplySuggestionIdentityBuilder";
 
 describe("ApplySuggestionIdentityBuilder", () => {
@@ -49,5 +49,16 @@ describe("ApplySuggestionIdentityBuilder", () => {
     expect(builder.serializeReplaceIdentity(identity)).toBe(
       `stylistic-meta-v2:${JSON.stringify(identity)}`
     );
+  });
+
+  it("persists a pure insertion as a replace identity with an empty deleted side", () => {
+    const builder = new ApplySuggestionIdentityBuilder();
+    const identity = builder.buildReplaceIdentity(
+      makeSuggestion({ id: "insert-1", anchor: "", suggestedText: "nuevo", context: "Contexto." })
+    );
+
+    expect(identity.trackChangeSubtype).toBeUndefined();
+    expect(identity.deletedSideRef).toEqual({ kind: "anchor", role: "deleted-side", value: "" });
+    expect(identity.insertedSideRef?.role).toBe("inserted-side");
   });
 });

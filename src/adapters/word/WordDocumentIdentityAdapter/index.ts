@@ -1,0 +1,1 @@
+export { WordDocumentIdentityAdapter } from "./WordDocumentIdentityAdapter";

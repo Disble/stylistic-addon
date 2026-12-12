@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Button, Caption1 } from "@fluentui/react-components";
 import { AnalysisHeroDocumentIllustration } from "../AnalysisHeroDocumentIllustration";
+import { AnalysisHeroDocumentLines } from "../AnalysisHeroDocumentLines";
 import { AnalysisHeroShell } from "../AnalysisHeroShell";
 import { ANALYSIS_ERROR_TITLE_ID } from "./AnalysisErrorState.constants";
 import { resolveRetryPresentation } from "./AnalysisErrorState.helpers";
@@ -53,13 +54,7 @@ export function AnalysisErrorState({
           documentClassName={classes.illustrationDoc}
           svgClassName={classes.illustration}
         >
-          <rect fill="currentColor" height="5" opacity="0.30" rx="2.5" width="68" x="68" y="54" />
-          <rect fill="currentColor" height="5" opacity="0.18" rx="2.5" width="92" x="68" y="68" />
-          <rect fill="currentColor" height="5" opacity="0.18" rx="2.5" width="56" x="68" y="82" />
-
-          <rect fill="currentColor" height="5" opacity="0.18" rx="2.5" width="92" x="68" y="106" />
-          <rect fill="currentColor" height="5" opacity="0.18" rx="2.5" width="78" x="68" y="120" />
-          <rect fill="currentColor" height="5" opacity="0.18" rx="2.5" width="44" x="68" y="134" />
+          <AnalysisHeroDocumentLines />
 
           <g className={classes.illustrationAlert}>
             <circle cx="170" cy="44" fill="white" r="26" />

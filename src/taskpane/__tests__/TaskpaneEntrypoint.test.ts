@@ -15,13 +15,12 @@ import {
   teardownTaskpaneHarness,
 } from "./TaskpaneTestHelper";
 import {
-  APPLY_FAILURE_REPORTING_KEY,
   flushTaskpaneWork,
   getRenderedAppProps,
   importTaskpaneRuntime,
-  installOfficeRuntime,
 } from "./TaskpaneRuntimeTestHelper";
 
+/** Returns a fake DOM element by id, failing the test when it is missing. */
 function getRequiredElement(doc: ReturnType<typeof createTaskpaneDocument>, id: string) {
   const el = doc.getElementById(id);
   if (!el) {
@@ -73,7 +72,7 @@ describe("taskpane entrypoint", () => {
     const appProps = getRenderedAppProps(reactMocks);
 
     expect(reactMocks.render).toHaveBeenCalledOnce();
-    expect(taskpaneMocks.orchestratorHandlers).toHaveLength(7);
+    expect(taskpaneMocks.orchestratorHandlers).toHaveLength(5);
     expect(taskpaneMocks.retryDecoratorConstructor).toHaveBeenCalledWith(
       expect.any(Object),
       MAX_RETRIES,
@@ -110,6 +109,7 @@ describe("taskpane entrypoint", () => {
           },
           documentState: "pending-review",
           trackChangesActivatedForBatch: false,
+          pendingComments: [],
         },
         [],
         true
@@ -252,239 +252,6 @@ describe("taskpane entrypoint", () => {
 
     progressDeferred.resolve();
     await analyzePromise;
-  });
-
-  it("queries the same analysis again without starting a new one", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
-      ctx.retryableAnalysisId = "a1";
-      ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
-      ctx.emitter.emitAbort(
-        "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
-      );
-    });
-    taskpaneMocks.getAnalysis.mockResolvedValueOnce({
-      analysisId: "a1",
-      status: "completed",
-      chunks: [{ chunkIndex: 0, status: "completed", suggestions: [makeSuggestion()], dropped: 0 }],
-    });
-
-    const { getTaskpaneShellState, getResultsPanelState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    await appProps.onAnalyze();
-    await flushTaskpaneWork();
-
-    expect(getTaskpaneShellState().progress.asyncSession.retryableAnalysisId).toBe("a1");
-
-    await appProps.onRetryAnalysisQuery();
-    await flushTaskpaneWork();
-
-    expect(taskpaneMocks.getAnalysis).toHaveBeenCalledWith("a1");
-    expect(taskpaneMocks.run).toHaveBeenCalledOnce();
-    expect(getResultsPanelState().visible).toBe(true);
-  });
-
-  it("publishes a retry-query error surface instead of returning to the idle hero", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
-      ctx.retryableAnalysisId = "a1";
-      ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
-      ctx.emitter.emitAbort(
-        "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
-      );
-    });
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    await appProps.onAnalyze();
-    await flushTaskpaneWork();
-
-    expect(getTaskpaneShellState().analysisError).toEqual({
-      message: "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta.",
-      retryKind: "retry-query",
-      visible: true,
-    });
-    expect(getTaskpaneShellState().progress.visible).toBe(false);
-  });
-
-  it("publishes a full-retry error surface for terminal backend failures", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
-      ctx.chunkErrors = ["The model request failed: 400 MissingSessionID"];
-      ctx.emitter.emitProgress(1, 1, "Fragmentos terminados: 1 de 1.");
-      ctx.emitter.emitAbort("El análisis falló: The model request failed: 400 MissingSessionID");
-    });
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    await appProps.onAnalyze();
-    await flushTaskpaneWork();
-
-    expect(getTaskpaneShellState().analysisError).toEqual({
-      message: "El análisis falló: The model request failed: 400 MissingSessionID",
-      retryKind: "full-retry",
-      visible: true,
-    });
-    expect(getTaskpaneShellState().progress.visible).toBe(false);
-  });
-
-  it("clears the persisted analysis error once a retry-query succeeds", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
-      ctx.retryableAnalysisId = "a1";
-      ctx.emitter.emitProgress(0, 1, "Analizando 1 fragmento(s)...");
-      ctx.emitter.emitAbort(
-        "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
-      );
-    });
-    taskpaneMocks.getAnalysis.mockResolvedValueOnce({
-      analysisId: "a1",
-      status: "completed",
-      chunks: [{ chunkIndex: 0, status: "completed", suggestions: [makeSuggestion()], dropped: 0 }],
-    });
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    await appProps.onAnalyze();
-    await flushTaskpaneWork();
-    await appProps.onRetryAnalysisQuery();
-    await flushTaskpaneWork();
-
-    expect(getTaskpaneShellState().analysisError.visible).toBe(false);
-  });
-
-  /** Runs a retry-query whose apply leaves one not-found suggestion. */
-  async function runRetryQueryWithOneNotFound(storedReporting: string | null): Promise<void> {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    installOfficeRuntime({
-      getItem: vi.fn(async (key: string) =>
-        key === APPLY_FAILURE_REPORTING_KEY ? storedReporting : null
-      ),
-      setItem: vi.fn().mockResolvedValue(undefined),
-      removeItem: vi.fn().mockResolvedValue(undefined),
-    });
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-    const stale = makeSuggestion({ id: "0123456789abcdef", anchor: "y audífonos" });
-
-    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
-      ctx.retryableAnalysisId = "a1";
-      ctx.emitter.emitAbort("La consulta del análisis falló localmente: Failed to fetch.");
-    });
-    taskpaneMocks.getAnalysis.mockResolvedValueOnce({
-      analysisId: "a1",
-      status: "completed",
-      chunks: [{ chunkIndex: 0, status: "completed", suggestions: [stale], dropped: 0 }],
-    });
-    taskpaneMocks.applySuggestions.mockResolvedValueOnce({
-      successCount: 0,
-      failedSuggestions: [
-        {
-          suggestion: stale,
-          reason: "not-found",
-          message: "Anchor no encontrado en el contexto",
-          locateFailure: { stage: "anchor", observedText: "El reloj y los audífonos." },
-        },
-      ],
-      pendingAfter: {
-        pendingStylisticArtifacts: 0,
-        hasPendingStylisticArtifacts: false,
-        trackChangesActive: true,
-      },
-      documentState: "idle",
-      trackChangesActivatedForBatch: false,
-    });
-
-    await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    await appProps.onAnalyze();
-    await flushTaskpaneWork();
-    await appProps.onRetryAnalysisQuery();
-    await flushTaskpaneWork();
-  }
-
-  it("reports not-found suggestions applied by a retry-query to the hub", async () => {
-    await runRetryQueryWithOneNotFound(null);
-
-    expect(taskpaneMocks.reportApplyFailure).toHaveBeenCalledWith({
-      suggestionId: "0123456789abcdef",
-      documentId: "8f14e45f-ceea-467a-a866-051b5c2b1b1a",
-      reason: "not-found",
-      stage: "anchor",
-      message: "Anchor no encontrado en el contexto",
-      observedText: "El reloj y los audífonos.",
-    });
-  });
-
-  it("reports nothing to the hub when the user turned apply-failure reporting off", async () => {
-    await runRetryQueryWithOneNotFound("off");
-
-    expect(taskpaneMocks.reportApplyFailure).not.toHaveBeenCalled();
-  });
-
-  it("keeps the retry-query affordance with the real cause when the query fails again", async () => {
-    const doc = createTaskpaneDocument();
-    const officeHarness = createOffice();
-    (globalThis as any).document = doc;
-    (globalThis as any).Office = officeHarness.office;
-
-    taskpaneMocks.run.mockImplementationOnce(async (ctx) => {
-      ctx.retryableAnalysisId = "a1";
-      ctx.emitter.emitAbort(
-        "La consulta del análisis falló localmente: Failed to fetch. Reintentá la consulta."
-      );
-    });
-    taskpaneMocks.getAnalysis.mockRejectedValueOnce(new Error("Failed to fetch"));
-
-    const { getTaskpaneShellState } = await importTaskpaneRuntime();
-    officeHarness.triggerReady({ host: "Word" });
-    await flushTaskpaneWork();
-
-    const appProps = getRenderedAppProps(reactMocks);
-    await appProps.onAnalyze();
-    await flushTaskpaneWork();
-    await appProps.onRetryAnalysisQuery();
-    await flushTaskpaneWork();
-
-    expect(getTaskpaneShellState().analysisError).toEqual({
-      message:
-        "La consulta volvió a fallar localmente: Failed to fetch. Puedes reintentar otra vez.",
-      retryKind: "retry-query",
-      visible: true,
-    });
-    expect(getTaskpaneShellState().progress.asyncSession.retryableAnalysisId).toBe("a1");
   });
 
   it("offers a full retry with the hub's reason when the hub is not ready", async () => {

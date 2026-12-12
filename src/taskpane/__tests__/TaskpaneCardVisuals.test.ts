@@ -1,7 +1,7 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import {
   acceptResultsPanelSuggestion,
   getResultsPanelState,
@@ -13,9 +13,12 @@ import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { ResultSuggestionCard } from "../components/ResultSuggestionCard";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds panel dependencies with resolved doubles, letting a test override any of them. */
 function createDeps(overrides?: Partial<ResultsPanelDeps>): ResultsPanelDeps {
   const deps: ResultsPanelDeps = {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
+    discardSuggestions: vi.fn().mockResolvedValue([]),
+    reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
     acceptSuggestion: vi.fn().mockResolvedValue({
       status: "accepted",
       taskpaneState: { showDisableTrackChangesCta: false, showCleanupSection: false },
@@ -30,6 +33,7 @@ function createDeps(overrides?: Partial<ResultsPanelDeps>): ResultsPanelDeps {
   return deps;
 }
 
+/** Renders the markup of one card of the panel, failing the test when the card is missing. */
 function renderCard(cardId: string): string {
   const card = getResultsPanelState().cards.find((entry) => entry.suggestion.id === cardId);
   if (!card) throw new Error(`Missing card: ${cardId}`);
@@ -37,6 +41,7 @@ function renderCard(cardId: string): string {
     React.createElement(ResultSuggestionCard, {
       card,
       onAccept: async () => {},
+      onDiscard: () => {},
       onFeedbackCommentChange: () => {},
       onNavigate: async () => {},
       onReject: async () => {},
@@ -69,6 +74,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -102,6 +108,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -128,6 +135,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -150,6 +158,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -174,6 +183,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -198,6 +208,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -225,6 +236,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -258,6 +270,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -280,6 +293,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,
@@ -318,6 +332,7 @@ describe("suggestion card visuals", () => {
         },
         documentState: "pending-review",
         trackChangesActivatedForBatch: false,
+        pendingComments: [],
       },
       [],
       false,

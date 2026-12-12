@@ -71,4 +71,21 @@ describe("WordTrackChangesAdapter", () => {
     await expect(adapter.ensureTrackChangesActive(context)).resolves.toBe(true);
     expect(context.document.changeTrackingMode).toBe("trackAll");
   });
+
+  it("leaves Track Changes untouched when it is already active", async () => {
+    const context = makeTrackChangesContext("trackAll");
+
+    await expect(adapter.ensureTrackChangesActive(context)).resolves.toBe(false);
+    expect(context.document.changeTrackingMode).toBe("trackAll");
+  });
+
+  it("turns Track Changes off when the user asks for it", async () => {
+    const context = makeTrackChangesContext("trackAll");
+    installWordWithContext(context);
+
+    await adapter.disableTrackChanges();
+
+    expect(context.document.changeTrackingMode).toBe("off");
+    expect(context.sync).toHaveBeenCalledOnce();
+  });
 });

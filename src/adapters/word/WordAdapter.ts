@@ -9,26 +9,33 @@
  * @module WordAdapter
  */
 
-import type { ApplySuggestionsResult, CommandResult } from "../../domain/DocumentApplication.types";
-import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents.types";
+import type {
+  AddressedSuggestion,
+  DocumentSnapshot,
+} from "../../domain/addressing/DocumentSnapshot.types";
+import type {
+  ApplySuggestionsResult,
+  PendingSuggestionComment,
+} from "../../domain/DocumentApplication.types";
+import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents";
 import type { IDocumentPort, IResolutionObservabilityPort } from "../../domain/ports";
-import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine.types";
+import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine";
 import type { SelectionSnapshot } from "../../domain/selection/SelectionSnapshot.types";
 import type {
   Suggestion,
   SuggestionNavigationResult,
 } from "../../domain/suggestion/Suggestion.types";
-import type { SuggestionActionResult } from "../../domain/suggestion/SuggestionResolutionWorkflow.types";
+import type { SuggestionActionResult } from "../../domain/suggestion/SuggestionResolutionWorkflow";
 import type { TextSource } from "../../domain/TextSource.types";
 import { NoopResolutionObservabilityAdapter } from "../observability/NoopResolutionObservabilityAdapter";
+import { PendingCommentExecutor } from "./apply-comments/PendingCommentExecutor";
 import { BatchApplyOrchestrator } from "./BatchApplyOrchestrator";
 import { cleanupResolvedComments, getCleanupPreview } from "./cleanup/CommentCleanup";
 import { ResolveSuggestionCommand } from "./resolve-suggestion/ResolveSuggestionCommand";
-import { WordAppliedSuggestionInspector } from "./WordAppliedSuggestionInspector";
 import { WordSelectionMonitorAdapter } from "./WordSelectionMonitorAdapter";
 import { WordSuggestionNavigationAdapter } from "./WordSuggestionNavigationAdapter";
 import { WordDocumentIdentityAdapter } from "./WordDocumentIdentityAdapter";
-import type { TextLocator, WordSearchContainer } from "./WordTextLocatorContext.types";
+import type { TextLocator } from "./WordTextLocatorContext";
 import { getDefaultTextLocator } from "./WordTextLocatorContext";
 import { WordTextSourceAdapter } from "./WordTextSourceAdapter";
 import { WordTrackChangesAdapter } from "./WordTrackChangesAdapter";
@@ -39,9 +46,9 @@ export class WordAdapter implements IDocumentPort {
 
   private readonly textSourceAdapter = new WordTextSourceAdapter(this.documentIdentityAdapter);
 
-  private readonly appliedSuggestionInspector = new WordAppliedSuggestionInspector();
-
   private readonly trackChangesAdapter = new WordTrackChangesAdapter();
+
+  private readonly pendingCommentExecutor = new PendingCommentExecutor();
 
   private readonly selectionMonitor = new WordSelectionMonitorAdapter();
 
@@ -64,14 +71,13 @@ export class WordAdapter implements IDocumentPort {
     return this.documentIdentityAdapter.getDocumentUuid();
   }
 
-  /** Returns the set of original texts already applied as Stylistic suggestions. */
-  async getAppliedOriginalTexts(): Promise<Set<string>> {
-    return this.appliedSuggestionInspector.getAppliedOriginalTexts();
-  }
-
-  /** Applies suggestions as tracked changes via `BatchApplyOrchestrator`. */
+  /**
+   * Applies addressed suggestions as review artifacts, one `Word.run` per
+   * paragraph of `snapshot` that has targets.
+   */
   async applySuggestions(
-    suggestions: Suggestion[],
+    targets: AddressedSuggestion[],
+    snapshot: DocumentSnapshot,
     onProgress?: ProgressCallback
   ): Promise<ApplySuggestionsResult> {
     const orchestrator = new BatchApplyOrchestrator({
@@ -79,71 +85,14 @@ export class WordAdapter implements IDocumentPort {
         Word.run((ctx) => this.trackChangesAdapter.ensureTrackChangesActive(ctx)),
       getDocumentReviewState: () => this.trackChangesAdapter.getDocumentReviewState(),
       deriveDocumentState: (state) => this.trackChangesAdapter.deriveDocumentState(state),
-      readDocumentText: () =>
-        Word.run(async (context) => {
-          const body = context.document.body;
-          body.load("text");
-          await context.sync();
-          return body.text;
-        }),
-      rereadSuggestionPositionHint: (suggestion, patch) =>
-        this.rereadSuggestionPositionHint(suggestion, patch),
     });
-    return orchestrator.run(suggestions, onProgress);
+
+    return orchestrator.run(targets, snapshot, onProgress);
   }
 
-  /** Rebuilds one localized hint from real Word after local patch reseed stops being trustworthy. */
-  private async rereadSuggestionPositionHint(
-    suggestion: Suggestion,
-    patch: NonNullable<CommandResult["mutationPatch"]>
-  ): Promise<Suggestion["positionHint"] | undefined> {
-    return Word.run(async (context) => {
-      const body: WordSearchContainer = context.document.body;
-      const localizedRange = await this.suggestionNavigationAdapter.searchWithFallback(
-        context,
-        body,
-        patch.updatedText
-      );
-      if (!localizedRange) {
-        return undefined;
-      }
-
-      localizedRange.load("text");
-      const containingParagraph = localizedRange.paragraphs.getFirst().getRange("Whole");
-      containingParagraph.load("text");
-      await context.sync();
-
-      const anchorRange =
-        (await this.suggestionNavigationAdapter.searchWithFallback(
-          context,
-          localizedRange,
-          suggestion.anchor
-        )) ??
-        (await this.suggestionNavigationAdapter.searchWithFallback(
-          context,
-          containingParagraph,
-          suggestion.anchor
-        ));
-
-      if (!anchorRange) {
-        return undefined;
-      }
-
-      const localizedStart = localizedRange.text.indexOf(suggestion.anchor);
-      const paragraphStart = containingParagraph.text.indexOf(suggestion.anchor);
-      const start = localizedStart >= 0 ? localizedStart : paragraphStart;
-      if (start < 0) {
-        return undefined;
-      }
-
-      return {
-        start,
-        end: start + suggestion.anchor.length,
-        snapshotVersion: patch.snapshotVersion,
-        ...(patch.paragraphId ? { paragraphId: patch.paragraphId } : {}),
-        source: "localized-reread",
-      };
-    });
+  /** Inserts the comments an apply batch left pending, in one `Word.run`. */
+  async insertPendingComments(comments: readonly PendingSuggestionComment[]): Promise<void> {
+    return this.pendingCommentExecutor.insertAll(comments);
   }
 
   /** Returns the current document-derived Stylistic review state. */
@@ -163,22 +112,12 @@ export class WordAdapter implements IDocumentPort {
 
   /** Accepts all Stylistic tracked changes associated with a suggestion. */
   async acceptSuggestion(suggestion: Suggestion): Promise<SuggestionActionResult> {
-    return new ResolveSuggestionCommand(
-      suggestion,
-      "accept",
-      this.textLocator,
-      this.observabilityPort
-    ).execute();
+    return new ResolveSuggestionCommand(suggestion, "accept", this.observabilityPort).execute();
   }
 
   /** Rejects all Stylistic tracked changes associated with a suggestion. */
   async rejectSuggestion(suggestion: Suggestion): Promise<SuggestionActionResult> {
-    return new ResolveSuggestionCommand(
-      suggestion,
-      "reject",
-      this.textLocator,
-      this.observabilityPort
-    ).execute();
+    return new ResolveSuggestionCommand(suggestion, "reject", this.observabilityPort).execute();
   }
 
   /** Disables Track Changes only when the user explicitly requests it. */
@@ -187,7 +126,7 @@ export class WordAdapter implements IDocumentPort {
   }
 
   /** Navigates to the real suggestion artifact when available. */
-  async navigateToText(target: Suggestion | string): Promise<SuggestionNavigationResult> {
+  async navigateToText(target: Suggestion): Promise<SuggestionNavigationResult> {
     return this.suggestionNavigationAdapter.navigateToText(target);
   }
 

@@ -6,14 +6,9 @@ import type {
   SuggestionNavigationResult,
 } from "../../domain/suggestion/Suggestion.types";
 import "./TaskpaneFluentMocks";
-export {
-  createOffice,
-  createTaskpaneDocument,
-  FakeClassList,
-  FakeDocument,
-  FakeElement,
-} from "./TaskpaneDomTestHelper";
+export { createOffice, createTaskpaneDocument } from "./TaskpaneDomTestHelper";
 
+/** Hoisted doubles of the taskpane adapters and pipeline, shared with the module mocks below. */
 const hoistedTaskpaneMocks = vi.hoisted(() => ({
   orchestratorHandlers: [] as unknown[],
   run: vi.fn<(ctx: any) => Promise<void>>(),
@@ -27,7 +22,8 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   >(),
   getCleanupPreview: vi.fn<() => Promise<{ deletable: number; kept: number }>>(),
   cleanupResolvedComments: vi.fn<() => Promise<{ deleted: number; kept: number }>>(),
-  applySuggestions: vi.fn<(suggestions: any[]) => Promise<any>>(),
+  applySuggestions: vi.fn<(...args: any[]) => Promise<any>>(),
+  insertPendingComments: vi.fn<(comments: readonly unknown[]) => Promise<void>>(),
   acceptSuggestion: vi.fn(),
   rejectSuggestion: vi.fn(),
   disableTrackChanges: vi.fn<() => Promise<void>>(),
@@ -39,8 +35,13 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   getDocumentUuid: vi.fn<() => Promise<string>>(),
   cancelAnalysis: vi.fn<(analysisId: string) => Promise<void>>(),
   getAnalysis: vi.fn<(analysisId: string) => Promise<any>>(),
+  ledgerLoad: vi.fn<() => Promise<any>>(),
+  ledgerSave: vi.fn<(snapshot: any) => Promise<void>>(),
+  ledgerClear: vi.fn<() => Promise<void>>(),
+  getPendingSuggestionIds: vi.fn<() => Promise<ReadonlySet<string>>>(),
 }));
 
+/** Hoisted doubles of the React root, shared with the react-dom module mock. */
 const hoistedReactMocks = vi.hoisted(() => ({
   createRoot: vi.fn(),
   render: vi.fn(),
@@ -107,8 +108,12 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
       return hoistedTaskpaneMocks.cleanupResolvedComments();
     }
 
-    applySuggestions(suggestions: any[]) {
-      return hoistedTaskpaneMocks.applySuggestions(suggestions);
+    applySuggestions(...args: any[]) {
+      return hoistedTaskpaneMocks.applySuggestions(...args);
+    }
+
+    insertPendingComments(comments: readonly unknown[]) {
+      return hoistedTaskpaneMocks.insertPendingComments(comments);
     }
 
     getDocumentUuid() {
@@ -141,6 +146,30 @@ vi.mock("../../adapters/word/WordAdapter", () => ({
 
     subscribeSelectionChanges() {
       return () => {};
+    }
+  },
+}));
+
+vi.mock("../../adapters/word/ledger/WordCustomXmlReviewLedgerAdapter", () => ({
+  WordCustomXmlReviewLedgerAdapter: class {
+    load() {
+      return hoistedTaskpaneMocks.ledgerLoad();
+    }
+
+    save(snapshot: any) {
+      return hoistedTaskpaneMocks.ledgerSave(snapshot);
+    }
+
+    clear() {
+      return hoistedTaskpaneMocks.ledgerClear();
+    }
+  },
+}));
+
+vi.mock("../../adapters/word/ledger/WordPendingSuggestionArtifactsAdapter", () => ({
+  WordPendingSuggestionArtifactsAdapter: class {
+    getPendingSuggestionIds() {
+      return hoistedTaskpaneMocks.getPendingSuggestionIds();
     }
   },
 }));
@@ -245,7 +274,7 @@ export function deferred<T>() {
  */
 export async function importTaskpane() {
   vi.resetModules();
-  return import("../index");
+  return import("../main");
 }
 
 /**
@@ -268,6 +297,7 @@ export function resetTaskpaneHarness() {
     deleted: 0,
     kept: 0,
   });
+  taskpaneMocks.insertPendingComments.mockResolvedValue(undefined);
   taskpaneMocks.applySuggestions.mockResolvedValue({
     successCount: 1,
     failedSuggestions: [],
@@ -278,6 +308,7 @@ export function resetTaskpaneHarness() {
     },
     documentState: "pending-review",
     trackChangesActivatedForBatch: false,
+    pendingComments: [],
   });
   taskpaneMocks.feedbackSendFeedback.mockResolvedValue(undefined);
   taskpaneMocks.reportApplyFailure.mockResolvedValue(undefined);
@@ -286,6 +317,10 @@ export function resetTaskpaneHarness() {
   taskpaneMocks.getAnalysis.mockRejectedValue(new Error("poll timeout"));
   taskpaneMocks.cancelAnalysis.mockClear();
   taskpaneMocks.getAnalysis.mockClear();
+  taskpaneMocks.ledgerLoad.mockResolvedValue({ status: "absent" });
+  taskpaneMocks.ledgerSave.mockResolvedValue(undefined);
+  taskpaneMocks.ledgerClear.mockResolvedValue(undefined);
+  taskpaneMocks.getPendingSuggestionIds.mockResolvedValue(new Set());
   taskpaneMocks.disableTrackChanges.mockResolvedValue(undefined);
   taskpaneMocks.navigateToText.mockResolvedValue({ status: "navigated" });
   taskpaneMocks.acceptSuggestion.mockResolvedValue({

@@ -17,6 +17,7 @@ vi.mock("../SettingsSaveBar.hooks", () => ({
 
 import { SettingsSaveBar } from "../SettingsSaveBar";
 
+/** Finds the save button inside the rendered bar. */
 function findSaveButton(element: React.ReactElement): React.ReactElement {
   const children = React.Children.toArray(element.props.children);
 
@@ -39,6 +40,7 @@ function findSaveButton(element: React.ReactElement): React.ReactElement {
   throw new Error("SettingsSaveBar action row did not render a save button.");
 }
 
+/** Finds the error message element inside the rendered bar, if any. */
 function findError(element: React.ReactElement): React.ReactElement | undefined {
   const children = React.Children.toArray(element.props.children);
 

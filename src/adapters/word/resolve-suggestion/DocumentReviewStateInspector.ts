@@ -2,7 +2,7 @@ import { DocumentReviewStateMachine } from "../../../domain/review/DocumentRevie
 import type {
   DocumentReviewState,
   DocumentReviewUiState,
-} from "../../../domain/review/DocumentReviewStateMachine.types";
+} from "../../../domain/review/DocumentReviewStateMachine";
 import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,
@@ -39,14 +39,20 @@ export class DocumentReviewStateInspector {
     context.document.load("changeTrackingMode");
     await context.sync();
 
-    const pendingStylisticArtifacts = allCCs.items.filter(
-      (cc) =>
-        (cc.tag ?? "").startsWith(STYLISTIC_TAG_PREFIX) &&
-        !(cc.tag ?? "").startsWith(STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX)
+    const pendingStylisticArtifacts = allCCs.items.filter((cc) =>
+      this.isPendingArtifactTag(cc.tag ?? "")
     ).length;
     const trackChangesActive = context.document.changeTrackingMode !== Word.ChangeTrackingMode.off;
 
     return this.buildDocumentReviewState(pendingStylisticArtifacts, trackChangesActive);
+  }
+
+  /** Tells whether a content-control tag counts as a pending Stylistic artifact (overridable rule). */
+  protected isPendingArtifactTag(tag: string): boolean {
+    return (
+      tag.startsWith(STYLISTIC_TAG_PREFIX) &&
+      !tag.startsWith(STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX)
+    );
   }
 
   /** Reads pending review state after resolution and propagates host failures. */

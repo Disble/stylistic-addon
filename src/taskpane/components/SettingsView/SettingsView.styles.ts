@@ -5,7 +5,8 @@ export const useSettingsViewStyles = makeStyles({
   root: {
     display: "flex",
     flexDirection: "column",
-    height: "100%",
+    flex: 1,
+    minHeight: 0,
   },
   header: {
     display: "grid",
@@ -32,6 +33,16 @@ export const useSettingsViewStyles = makeStyles({
     flexDirection: "column",
     rowGap: tokens.spacingVerticalM,
     paddingTop: tokens.spacingVerticalM,
+    paddingBottom: tokens.spacingVerticalM,
+    // Reach the pane's side edges so the scrollbar sits at the edge and the
+    // content keeps the same 16px gap on both sides (matches #app-body).
+    marginLeft: "-16px",
+    marginRight: "-16px",
+    paddingLeft: "16px",
+    paddingRight: "16px",
     flex: 1,
+    minHeight: 0,
+    overflowX: "hidden",
+    overflowY: "auto",
   },
 });

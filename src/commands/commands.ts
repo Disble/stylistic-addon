@@ -9,11 +9,8 @@ Office.onReady(() => {
   // If needed, Office.js is ready to be called.
 });
 
-/**
- * Shows a notification when the add-in command is executed.
- * @param event
- */
-function action(event: Office.AddinCommands.Event) {
+// Register the function with Office. It shows a notification when the add-in command is executed.
+Office.actions.associate("action", (event: Office.AddinCommands.Event) => {
   const message: Office.NotificationMessageDetails = {
     type: Office.MailboxEnums.ItemNotificationMessageType.InformationalMessage,
     message: "Performed action.",
@@ -29,7 +26,4 @@ function action(event: Office.AddinCommands.Event) {
 
   // Be sure to indicate when the add-in command function is complete.
   event.completed();
-}
-
-// Register the function with Office.
-Office.actions.associate("action", action);
+});

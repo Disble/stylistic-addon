@@ -1,3 +1,5 @@
+import type { ClassSlots } from "../../ClassSlots";
+
 /** Props consumed by the correction-instructions form section. */
 export type CorrectionInstructionsSectionProps = Readonly<{
   value: string;
@@ -8,16 +10,9 @@ export type CorrectionInstructionsSectionProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the correction-instructions section. */
-export type CorrectionInstructionsSectionClasses = Readonly<{
-  root: string;
-  header: string;
-  title: string;
-  description: string;
-  textarea: string;
-  footer: string;
-  counter: string;
-  counterLimit: string;
-}>;
+export type CorrectionInstructionsSectionClasses = ClassSlots<
+  "root" | "header" | "title" | "description" | "textarea" | "footer" | "counter" | "counterLimit"
+>;
 
 /** View-model returned by the section's hook for rendering decisions. */
 export type CorrectionInstructionsSectionState = Readonly<{

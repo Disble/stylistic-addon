@@ -1,0 +1,1 @@
+export { WordTextLocatorAdapter } from "./WordTextLocatorAdapter";

@@ -12,7 +12,7 @@
  */
 
 import type { PipelineContext } from "../PipelineContext";
-import type { PipelineHandler } from "./ReadTextHandler.types";
+import type { PipelineHandler } from "./ReadTextHandler";
 
 /** Verifies backend readiness before the costly analysis phases start. */
 export class CheckConnectionHandler implements PipelineHandler {

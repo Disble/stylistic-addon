@@ -5,6 +5,7 @@ import type { AnalysisProfileId } from "../../domain/Profile.types";
 import {
   ANALYSIS_PROFILE_STORAGE_KEY,
   APPLY_FAILURE_REPORTING_STORAGE_KEY,
+  WORD_COMMENTS_STORAGE_KEY,
 } from "../../infrastructure/config";
 
 /**
@@ -33,15 +34,33 @@ export class OfficeUserPreferencesAdapter implements IUserPreferencesPort {
 
   /** Reads the stored reporting choice; `undefined` when absent or not `on` / `off`. */
   async getApplyFailureReporting(): Promise<boolean | undefined> {
-    const raw = await this.getStorage().getItem(APPLY_FAILURE_REPORTING_STORAGE_KEY);
+    return this.getSwitch(APPLY_FAILURE_REPORTING_STORAGE_KEY);
+  }
+
+  /** Persists the reporting choice as `on` or `off`. */
+  async setApplyFailureReporting(enabled: boolean): Promise<void> {
+    await this.setSwitch(APPLY_FAILURE_REPORTING_STORAGE_KEY, enabled);
+  }
+
+  /** Reads the stored Word comments choice; `undefined` when absent or not `on` / `off`. */
+  async getWordComments(): Promise<boolean | undefined> {
+    return this.getSwitch(WORD_COMMENTS_STORAGE_KEY);
+  }
+
+  /** Persists the Word comments choice as `on` or `off`. */
+  async setWordComments(enabled: boolean): Promise<void> {
+    await this.setSwitch(WORD_COMMENTS_STORAGE_KEY, enabled);
+  }
+
+  private async getSwitch(key: string): Promise<boolean | undefined> {
+    const raw = await this.getStorage().getItem(key);
     if (raw === "on") return true;
     if (raw === "off") return false;
     return undefined;
   }
 
-  /** Persists the reporting choice as `on` or `off`. */
-  async setApplyFailureReporting(enabled: boolean): Promise<void> {
-    await this.getStorage().setItem(APPLY_FAILURE_REPORTING_STORAGE_KEY, enabled ? "on" : "off");
+  private async setSwitch(key: string, enabled: boolean): Promise<void> {
+    await this.getStorage().setItem(key, enabled ? "on" : "off");
   }
 
   private getStorage(): OfficeRuntime.Storage {

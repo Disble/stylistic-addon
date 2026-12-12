@@ -13,10 +13,12 @@ import {
 } from "../SettingsView.helpers";
 import type { SettingsDraft } from "../SettingsView.types";
 
+/** Saved settings draft the dirty-state cases compare against. */
 const SAVED: SettingsDraft = {
   correctionInstructions: "Vigila X.",
   analysisProfile: "general",
   reportApplyFailures: true,
+  insertWordComments: true,
 };
 
 describe("isSettingsDraftDirty", () => {
@@ -26,6 +28,10 @@ describe("isSettingsDraftDirty", () => {
 
   it("is dirty when only the apply-failure reporting switch changed", () => {
     expect(isSettingsDraftDirty({ ...SAVED, reportApplyFailures: false }, SAVED)).toBe(true);
+  });
+
+  it("is dirty when only the Word comments switch changed", () => {
+    expect(isSettingsDraftDirty({ ...SAVED, insertWordComments: false }, SAVED)).toBe(true);
   });
 
   it("is dirty when only the analysis profile changed", () => {

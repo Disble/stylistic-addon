@@ -21,18 +21,6 @@ import type {
   SettingsViewState,
 } from "./SettingsView.types";
 
-/** Returns Griffel classes for the settings page. */
-function useSettingsViewClasses(): SettingsViewClasses {
-  const styles = useSettingsViewStyles();
-  return {
-    root: styles.root,
-    header: styles.header,
-    backButton: styles.backButton,
-    title: styles.title,
-    body: styles.body,
-  };
-}
-
 /**
  * Aggregates the settings page state behind a draft-and-save model:
  *
@@ -52,14 +40,23 @@ function useSettingsViewClasses(): SettingsViewClasses {
  *   preference cannot diverge from the pipeline snapshot already in flight.
  */
 export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
-  const classes = useSettingsViewClasses();
+  const styles = useSettingsViewStyles();
+  const classes: SettingsViewClasses = {
+    root: styles.root,
+    header: styles.header,
+    backButton: styles.backButton,
+    title: styles.title,
+    body: styles.body,
+  };
   const persistedProfile = useTaskpaneShellStore((state) => state.selectedGenero);
   const persistedReportApplyFailures = useTaskpaneShellStore((state) => state.reportApplyFailures);
+  const persistedInsertWordComments = useTaskpaneShellStore((state) => state.insertWordComments);
   const isFormDisabled = useTaskpaneShellStore((state) => state.isAnalyzeLoading);
 
   const [state, setState] = React.useState<{
     profileDraftOverride: AnalysisProfileId | null;
     reportApplyFailuresDraftOverride: boolean | null;
+    insertWordCommentsDraftOverride: boolean | null;
     correctionInstructionsSnapshot: string | null;
     correctionInstructionsDraft: string;
     maxLength: number;
@@ -69,6 +66,7 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
   }>({
     profileDraftOverride: null,
     reportApplyFailuresDraftOverride: null,
+    insertWordCommentsDraftOverride: null,
     correctionInstructionsSnapshot: null,
     correctionInstructionsDraft: "",
     maxLength: INITIAL_CORRECTION_INSTRUCTIONS_MAX_LENGTH,
@@ -81,6 +79,8 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
   const profileDraft = state.profileDraftOverride ?? persistedProfile;
   const reportApplyFailuresDraft =
     state.reportApplyFailuresDraftOverride ?? persistedReportApplyFailures;
+  const insertWordCommentsDraft =
+    state.insertWordCommentsDraftOverride ?? persistedInsertWordComments;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -131,6 +131,14 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
     }));
   }, []);
 
+  const onInsertWordCommentsChange = React.useCallback((checked: boolean) => {
+    setState((current) => ({
+      ...current,
+      insertWordCommentsDraftOverride: checked,
+      saveError: undefined,
+    }));
+  }, []);
+
   const onCorrectionInstructionsChange = React.useCallback((value: string) => {
     setState((current) => ({
       ...current,
@@ -144,11 +152,13 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
       correctionInstructions: normalizeCorrectionInstructions(state.correctionInstructionsDraft),
       analysisProfile: profileDraft,
       reportApplyFailures: reportApplyFailuresDraft,
+      insertWordComments: insertWordCommentsDraft,
     },
     {
       correctionInstructions: state.correctionInstructionsSnapshot,
       analysisProfile: persistedProfile,
       reportApplyFailures: persistedReportApplyFailures,
+      insertWordComments: persistedInsertWordComments,
     }
   );
 
@@ -163,11 +173,13 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
           correctionInstructions: normalized,
           analysisProfile: profileDraft,
           reportApplyFailures: reportApplyFailuresDraft,
+          insertWordComments: insertWordCommentsDraft,
         });
         setState((current) => ({
           ...current,
           profileDraftOverride: null,
           reportApplyFailuresDraftOverride: null,
+          insertWordCommentsDraftOverride: null,
           correctionInstructionsSnapshot: result.correctionInstructions,
           correctionInstructionsDraft: correctionInstructionsToDraft(result.correctionInstructions),
           maxLength: result.correctionInstructionsMaxLength,
@@ -185,6 +197,7 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
   }, [
     profileDraft,
     reportApplyFailuresDraft,
+    insertWordCommentsDraft,
     savePreferences,
     state.correctionInstructionsDraft,
     state.isSaving,
@@ -202,6 +215,8 @@ export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
     onCorrectionInstructionsChange,
     reportApplyFailuresDraft,
     onReportApplyFailuresChange,
+    insertWordCommentsDraft,
+    onInsertWordCommentsChange,
     isDirty,
     isSaving: state.isSaving,
     saveError: state.saveError,

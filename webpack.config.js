@@ -1,10 +1,14 @@
-/* eslint-disable no-undef */
-
+/** Development HTTPS certificates for the Office add-in dev server. */
 const devCerts = require("office-addin-dev-certs");
+/** Copies the manifest and static assets into the build output. */
 const CopyWebpackPlugin = require("copy-webpack-plugin");
+/** Generates the HTML pages that load each bundle. */
 const HtmlWebpackPlugin = require("html-webpack-plugin");
+/** Webpack runtime, used here for its built-in plugins. */
 const webpack = require("webpack");
+/** Add-in version published in the manifest and exposed to the code at build time. */
 const { version } = require("./package.json");
+/** Helpers and constants that rewrite the manifest for a hub or signed-module build. */
 const {
   HUB_BASE_URL,
   MODULE_BASE_URL,
@@ -12,8 +16,10 @@ const {
   transformManifest,
 } = require("./scripts/release/addinManifest.cjs");
 
+/** Base URL of the production deployment, used by the manifest transform of a plain production build. */
 const urlProd = "https://www.contoso.com/"; // CHANGE THIS TO YOUR PRODUCTION DEPLOYMENT LOCATION
 
+/** Reads the dev-server HTTPS options from the installed Office dev certificates. */
 async function getHttpsOptions() {
   const httpsOptions = await devCerts.getHttpsServerOptions();
   return {
@@ -35,7 +41,7 @@ module.exports = async function createWebpackConfig(env, options) {
       polyfill: ["core-js/stable", "regenerator-runtime/runtime"],
       react: ["react", "react-dom"],
       taskpane: {
-        import: ["./src/taskpane/index.tsx", "./src/taskpane/taskpane.html"],
+        import: ["./src/taskpane/main.tsx", "./src/taskpane/taskpane.html"],
         dependOn: "react",
       },
       commands: "./src/commands/commands.ts",

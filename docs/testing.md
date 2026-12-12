@@ -53,9 +53,12 @@ Test count is not confidence. Tier 1 matters most.
 
 ## Repository conventions
 
-- All tests under `src/` live in sibling `__tests__/` directories.
+- All tests under `src/` live in the `__tests__/` directory of the folder that
+  owns the module (`X/__tests__/`).
 - Test helpers/mocks may live in explicit helper modules such as
-  `*TestHelper.ts` or `*Mocks.ts`.
+  `*TestHelper.ts` or `*Mocks.ts`, kept in the `__tests__/` of the folder that
+  owns them.
+- Every top-level declaration in a test file has a JSDoc (`dharness/require-jsdoc`).
 - Use Vitest via Bun:
   - `bun run test`
   - `bun run test -- src/taskpane/__tests__/TaskpaneSuggestionResolution.test.ts`

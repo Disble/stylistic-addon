@@ -16,6 +16,9 @@ export interface AnalysisRequest {
   /** Stable document UUID persisted by the add-in in the Word document. */
   documentUuid: string;
 
+  /** The document's name as the author sees it in Word, when it has one. */
+  documentTitle?: string;
+
   /** Editorial genre the document is analyzed for. */
   genre: AnalysisProfileId;
 
