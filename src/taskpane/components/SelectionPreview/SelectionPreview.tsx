@@ -27,9 +27,7 @@ export function SelectionPreview({
     >
       <div id="selection-preview" className={classes.root} role="status" aria-live="polite">
         <TextEditStyleRegular className={classes.icon} aria-hidden="true" />
-        <span className={classes.label}>
-          Selección activa · {charCount} caracteres
-        </span>
+        <span className={classes.label}>Selección activa · {charCount} caracteres</span>
       </div>
     </Tooltip>
   );

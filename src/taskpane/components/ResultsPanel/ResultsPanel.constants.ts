@@ -1,4 +1,4 @@
-import type { ResultsCardGroup } from "../../ResultsPanelStore.types";
+import type { ResultsCardGroup } from "../../ResultsPanelStore";
 
 /** Section titles of the results list, in review order. */
 export const RESULTS_PANEL_SECTION_TITLES: Readonly<Record<ResultsCardGroup, string>> = {

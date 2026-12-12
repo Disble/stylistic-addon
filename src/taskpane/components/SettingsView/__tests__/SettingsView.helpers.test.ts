@@ -13,6 +13,7 @@ import {
 } from "../SettingsView.helpers";
 import type { SettingsDraft } from "../SettingsView.types";
 
+/** Saved settings draft the dirty-state cases compare against. */
 const SAVED: SettingsDraft = {
   correctionInstructions: "Vigila X.",
   analysisProfile: "general",

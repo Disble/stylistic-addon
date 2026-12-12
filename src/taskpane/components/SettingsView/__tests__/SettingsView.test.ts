@@ -43,6 +43,7 @@ vi.mock("../SettingsView.hooks", () => ({
   useSettingsView: vi.fn(),
 }));
 
+/** Tuple of the three section elements rendered in the settings body. */
 type BodyChildren = readonly [
   React.ReactElement<AnalysisProfileSectionProps>,
   React.ReactElement<CorrectionInstructionsSectionProps>,
@@ -52,6 +53,7 @@ type BodyChildren = readonly [
   React.ReactElement<SettingsSaveBarProps>,
 ];
 
+/** Extracts the settings body section elements from the rendered view. */
 function getBodyChildren(element: React.ReactElement): BodyChildren {
   const body = React.Children.toArray(element.props.children)[1] as React.ReactElement<{
     children?: React.ReactNode;
@@ -71,6 +73,7 @@ function getBodyChildren(element: React.ReactElement): BodyChildren {
   ];
 }
 
+/** Builds a settings view state with defaults overridden by the given fields. */
 function makeState(overrides: Partial<SettingsViewState> = {}): SettingsViewState {
   return {
     classes: {
@@ -100,6 +103,7 @@ function makeState(overrides: Partial<SettingsViewState> = {}): SettingsViewStat
   };
 }
 
+/** No-op callback props shared by the view tests. */
 const NOOP_PROPS = {
   onBack: vi.fn(),
   loadPreferences: vi.fn(),

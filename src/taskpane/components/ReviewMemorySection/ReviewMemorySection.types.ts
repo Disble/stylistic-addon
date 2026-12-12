@@ -1,8 +1,10 @@
+import type { ClassSlots } from "../../ClassSlots";
+
 /** Where the clearing flow currently is. */
-export type ReviewMemoryStep = "idle" | "checking" | "confirming" | "clearing";
+type ReviewMemoryStep = "idle" | "checking" | "confirming" | "clearing";
 
 /** Result of the last clearing attempt, shown inline. */
-export type ReviewMemoryOutcome = "none" | "success" | "failure";
+type ReviewMemoryOutcome = "none" | "success" | "failure";
 
 /** Local state of the clearing flow. */
 export type ReviewMemorySectionState = Readonly<{
@@ -35,16 +37,9 @@ export type ReviewMemorySectionProps = Readonly<{
 export type ReviewMemoryFlowDeps = Pick<ReviewMemorySectionProps, "onHasPending" | "onClear">;
 
 /** Griffel class slots consumed by the review-memory section. */
-export type ReviewMemorySectionClasses = Readonly<{
-  root: string;
-  title: string;
-  description: string;
-  button: string;
-  confirmation: string;
-  warning: string;
-  actions: string;
-  message: string;
-}>;
+type ReviewMemorySectionClasses = ClassSlots<
+  "root" | "title" | "description" | "button" | "confirmation" | "warning" | "actions" | "message"
+>;
 
 /** View model consumed by the review-memory section component. */
 export type ReviewMemorySectionViewModel = Readonly<{

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { ResultsPanelCardState } from "../../../ResultsPanelStore.types";
+import type { ResultsPanelCardState } from "../../../ResultsPanelStore";
 import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
 import { buildResultsPanelSections } from "../ResultsPanel.helpers";
 
+/** Builds a suggestion with defaults overridden by the given fields. */
 function makeSuggestion(overrides: Partial<Suggestion>): Suggestion {
   return {
     id: "s",
@@ -18,6 +19,7 @@ function makeSuggestion(overrides: Partial<Suggestion>): Suggestion {
   };
 }
 
+/** Builds a card state with the given id and group. */
 function card(id: string, cardGroup: ResultsPanelCardState["cardGroup"]): ResultsPanelCardState {
   return {
     cardGroup,

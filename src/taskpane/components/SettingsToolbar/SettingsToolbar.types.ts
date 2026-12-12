@@ -1,3 +1,5 @@
+import type { ClassSlots } from "../../ClassSlots";
+
 /** Props required to render the settings toolbar action. */
 export type SettingsToolbarProps = Readonly<{
   isDisabled?: boolean;
@@ -8,9 +10,4 @@ export type SettingsToolbarProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the settings toolbar. */
-export type SettingsToolbarClasses = Readonly<{
-  root: string;
-  finished: string;
-  finishedLabel: string;
-  button: string;
-}>;
+export type SettingsToolbarClasses = ClassSlots<"root" | "finished" | "finishedLabel" | "button">;

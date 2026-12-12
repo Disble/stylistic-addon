@@ -1,5 +1,5 @@
 import type { SuggestionApplicationFailureReason } from "../../../domain/DocumentApplication.types";
-import type { CardVisualState } from "./ResultSuggestionCard.types";
+import type { CardStateClassSlots, CardVisualState } from "./ResultSuggestionCard.types";
 
 /** Accessible label used for each rendered card status icon. */
 export const STATUS_ICON_LABEL: Record<CardVisualState, string | null> = {
@@ -26,4 +26,31 @@ export const FAILURE_REASON_TEXT: Partial<Record<SuggestionApplicationFailureRea
   conflict: "En conflicto con otra sugerencia del mismo texto.",
   ambiguous: "El texto aparece varias veces en el párrafo.",
   "unsupported-paragraph-edit": "Los cambios entre párrafos aún no se pueden aplicar.",
+};
+
+/** Style slot that tints the outer card for each visual state. */
+export const CARD_STATE_CLASS_SLOTS: CardStateClassSlots = {
+  pending: "cardStatePending",
+  accepted: "cardStateAccepted",
+  rejected: "cardStateRejected",
+  failed: "cardStateFailed",
+  "not-found": "cardStateNotFound",
+};
+
+/** Style slot that colors the left stripe for each visual state. */
+export const STRIPE_CLASS_SLOTS: CardStateClassSlots = {
+  pending: "stripePending",
+  accepted: "stripeAccepted",
+  rejected: "stripeRejected",
+  failed: "stripeFailed",
+  "not-found": "stripeNotFound",
+};
+
+/** Style slot that colors the status icon for each visual state; pending shows no icon. */
+export const STATUS_ICON_CLASS_SLOTS: CardStateClassSlots = {
+  pending: null,
+  accepted: "statusIconAccepted",
+  rejected: "statusIconRejected",
+  failed: "statusIconFailed",
+  "not-found": "statusIconNotFound",
 };

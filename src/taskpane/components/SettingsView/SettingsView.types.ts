@@ -1,6 +1,7 @@
 import type { AnalysisProfileId } from "../../../domain/Profile.types";
 import type { UserCorrectionPreferences } from "../../../domain/user-preferences/UserCorrectionPreferences.types";
 import type { AnalysisProfileOption } from "../AnalysisProfileSection";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Loads the user's persisted correction preferences from the backend. */
 export type SettingsLoadPreferences = () => Promise<UserCorrectionPreferences>;
@@ -36,13 +37,7 @@ export type SettingsViewProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the settings view. */
-export type SettingsViewClasses = Readonly<{
-  root: string;
-  header: string;
-  backButton: string;
-  title: string;
-  body: string;
-}>;
+export type SettingsViewClasses = ClassSlots<"root" | "header" | "backButton" | "title" | "body">;
 
 /** Constructor dependencies passed to the settings-view hook. */
 export type SettingsViewHookDeps = Readonly<{

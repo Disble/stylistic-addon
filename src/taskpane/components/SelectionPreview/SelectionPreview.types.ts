@@ -1,9 +1,7 @@
+import type { ClassSlots } from "../../ClassSlots";
+
 /** Griffel class slots consumed by the selection preview banner. */
-export type SelectionPreviewClasses = Readonly<{
-  root: string;
-  icon: string;
-  label: string;
-}>;
+type SelectionPreviewClasses = ClassSlots<"root" | "icon" | "label">;
 
 /** Props required to render the current Word selection preview. */
 export type SelectionPreviewProps = Readonly<{

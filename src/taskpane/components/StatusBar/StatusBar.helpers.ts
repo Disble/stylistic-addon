@@ -1,4 +1,4 @@
-import type { TaskpaneStatusType } from "../../TaskpaneShellStore.types";
+import type { TaskpaneStatusType } from "../../TaskpaneShellStore";
 import { STATUS_BAR_INTENT } from "./StatusBar.constants";
 import type { StatusBarIntent } from "./StatusBar.types";
 

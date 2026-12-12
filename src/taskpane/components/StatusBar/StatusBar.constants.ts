@@ -1,4 +1,4 @@
-import type { TaskpaneStatusType } from "../../TaskpaneShellStore.types";
+import type { TaskpaneStatusType } from "../../TaskpaneShellStore";
 import type { StatusBarIntent } from "./StatusBar.types";
 
 /** Maps shell status slugs to the corresponding Fluent MessageBar intent. */

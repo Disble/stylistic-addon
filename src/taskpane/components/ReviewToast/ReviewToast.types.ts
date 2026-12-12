@@ -1,3 +1,5 @@
+import type { ClassSlots } from "../../ClassSlots";
+
 /** Props required to render one floating notice. */
 export type ReviewToastProps = Readonly<{
   message: string;
@@ -7,8 +9,4 @@ export type ReviewToastProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the toast. */
-export type ReviewToastClasses = Readonly<{
-  root: string;
-  message: string;
-  action: string;
-}>;
+export type ReviewToastClasses = ClassSlots<"root" | "message" | "action">;

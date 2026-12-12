@@ -1,4 +1,4 @@
-import type { ResultsPanelCardState } from "../../ResultsPanelStore.types";
+import type { ResultsPanelCardState } from "../../ResultsPanelStore";
 import {
   RESULTS_PANEL_SECTION_ORDER,
   RESULTS_PANEL_SECTION_TITLES,

@@ -1,3 +1,5 @@
+import type { ClassSlots } from "../../ClassSlots";
+
 /** Props consumed by the settings save bar. */
 export type SettingsSaveBarProps = Readonly<{
   isDirty: boolean;
@@ -7,9 +9,4 @@ export type SettingsSaveBarProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the settings save bar. */
-export type SettingsSaveBarClasses = Readonly<{
-  root: string;
-  error: string;
-  actions: string;
-  saveButton: string;
-}>;
+export type SettingsSaveBarClasses = ClassSlots<"root" | "error" | "actions" | "saveButton">;

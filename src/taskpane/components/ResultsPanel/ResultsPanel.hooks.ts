@@ -18,10 +18,11 @@ import { buildResultsPanelSections } from "./ResultsPanel.helpers";
 import { useResultsPanelStyles } from "./ResultsPanel.styles";
 import type { ResultsPanelClasses } from "./ResultsPanel.types";
 
-/** Returns Griffel classes for the results panel layout. */
-function useResultsPanelClasses(): ResultsPanelClasses {
+/** React hook for the results-panel store, derived selectors, and interaction commands. */
+export function useResultsPanel() {
+  const state = useResultsPanelStore();
   const styles = useResultsPanelStyles();
-  return {
+  const classes: ResultsPanelClasses = {
     root: styles.root,
     list: styles.list,
     empty: styles.empty,
@@ -30,12 +31,6 @@ function useResultsPanelClasses(): ResultsPanelClasses {
     sectionTitle: styles.sectionTitle,
     sectionCount: styles.sectionCount,
   };
-}
-
-/** React hook for the results-panel store, derived selectors, and interaction commands. */
-export function useResultsPanel() {
-  const state = useResultsPanelStore();
-  const classes = useResultsPanelClasses();
   const isWordSlow = useResolutionQueueStore((queue) => queue.isWordSlow);
 
   const counts = computeResultsPanelChipCounts(state.cards);

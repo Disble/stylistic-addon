@@ -21,18 +21,6 @@ import type {
   SettingsViewState,
 } from "./SettingsView.types";
 
-/** Returns Griffel classes for the settings page. */
-function useSettingsViewClasses(): SettingsViewClasses {
-  const styles = useSettingsViewStyles();
-  return {
-    root: styles.root,
-    header: styles.header,
-    backButton: styles.backButton,
-    title: styles.title,
-    body: styles.body,
-  };
-}
-
 /**
  * Aggregates the settings page state behind a draft-and-save model:
  *
@@ -52,7 +40,14 @@ function useSettingsViewClasses(): SettingsViewClasses {
  *   preference cannot diverge from the pipeline snapshot already in flight.
  */
 export function useSettingsView(deps: SettingsViewHookDeps): SettingsViewState {
-  const classes = useSettingsViewClasses();
+  const styles = useSettingsViewStyles();
+  const classes: SettingsViewClasses = {
+    root: styles.root,
+    header: styles.header,
+    backButton: styles.backButton,
+    title: styles.title,
+    body: styles.body,
+  };
   const persistedProfile = useTaskpaneShellStore((state) => state.selectedGenero);
   const persistedReportApplyFailures = useTaskpaneShellStore((state) => state.reportApplyFailures);
   const persistedInsertWordComments = useTaskpaneShellStore((state) => state.insertWordComments);

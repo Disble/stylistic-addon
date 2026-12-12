@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { SettingsToolbar } from "../SettingsToolbar";
 
+/** Renders the toolbar to static markup with optional extra props. */
 function render(extra: Record<string, unknown> = {}): string {
   return renderToStaticMarkup(
     React.createElement(SettingsToolbar, { onOpenSettings: vi.fn(), ...extra })

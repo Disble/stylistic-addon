@@ -18,8 +18,10 @@ import type {
   ReviewMemorySectionViewModel,
 } from "../ReviewMemorySection.types";
 
+/** Rendered element whose props are inspected loosely by the tests. */
 type AnyElement = React.ReactElement<Record<string, any>>;
 
+/** Builds a view model and its spy handlers from a partial state. */
 function makeViewModel(state: Partial<ReviewMemorySectionState> = {}) {
   const handlers = { onRequestClear: vi.fn(), onConfirm: vi.fn(), onCancel: vi.fn() };
   const viewModel: ReviewMemorySectionViewModel = {
@@ -40,6 +42,7 @@ function makeViewModel(state: Partial<ReviewMemorySectionState> = {}) {
   return handlers;
 }
 
+/** Renders the section with the given disabled flag. */
 function render(isDisabled = false): AnyElement {
   return ReviewMemorySection({
     isDisabled,
@@ -48,6 +51,7 @@ function render(isDisabled = false): AnyElement {
   }) as AnyElement;
 }
 
+/** Finds every element in the tree carrying the given test id. */
 function findAll(node: React.ReactNode, testId: string): AnyElement[] {
   const found: AnyElement[] = [];
   const visit = (child: React.ReactNode): void => {
@@ -59,6 +63,7 @@ function findAll(node: React.ReactNode, testId: string): AnyElement[] {
   return found;
 }
 
+/** Concatenates the text content of a node tree. */
 function textOf(node: React.ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (!React.isValidElement<Record<string, any>>(node)) return "";

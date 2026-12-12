@@ -2,16 +2,18 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { ResultsPanelCardState } from "../../../ResultsPanelStore.types";
+import type { ResultsPanelCardState } from "../../../ResultsPanelStore";
 import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
 import { buildResultsPanelSections } from "../ResultsPanel.helpers";
 
+/** Mutable hook state the mocked useResultsPanel returns. */
 const hookState = vi.hoisted(() => ({ view: {} as Record<string, unknown> }));
 
 vi.mock("../ResultsPanel.hooks", () => ({ useResultsPanel: () => hookState.view }));
 
 import { ResultsPanel } from "../ResultsPanel";
 
+/** Builds a suggestion with defaults overridden by the given fields. */
 function makeSuggestion(overrides: Partial<Suggestion>): Suggestion {
   return {
     id: "s",
@@ -26,6 +28,7 @@ function makeSuggestion(overrides: Partial<Suggestion>): Suggestion {
   };
 }
 
+/** Builds a card state with the given id and group. */
 function card(id: string, cardGroup: ResultsPanelCardState["cardGroup"]): ResultsPanelCardState {
   return {
     cardGroup,
@@ -49,6 +52,7 @@ function card(id: string, cardGroup: ResultsPanelCardState["cardGroup"]): Result
   };
 }
 
+/** Sets the mocked hook view for the cards and renders the panel to static markup. */
 function show(cards: ResultsPanelCardState[], extra: Record<string, unknown> = {}): string {
   hookState.view = {
     acceptSuggestion: vi.fn(),

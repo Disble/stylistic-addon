@@ -4,7 +4,11 @@ import type { ReviewToastProps } from "./ReviewToast.types";
 import { useReviewToast } from "./ReviewToast.hooks";
 
 /** Renders a temporary floating notice, with an optional action such as "Deshacer". */
-export function ReviewToast({ actionLabel, message, onAction }: ReviewToastProps): React.JSX.Element {
+export function ReviewToast({
+  actionLabel,
+  message,
+  onAction,
+}: ReviewToastProps): React.JSX.Element {
   const classes = useReviewToast();
 
   return (
