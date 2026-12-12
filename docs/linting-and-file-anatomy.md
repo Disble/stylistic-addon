@@ -146,6 +146,12 @@ Module/
 
 Role files are added only when their concern exists.
 
+An import of the folder (`./Module`) must reach `Module/index.ts` in webpack too.
+webpack's `resolve.extensions` lists only code extensions, so a sibling
+`Module.html` or `Module.css` never wins over the folder, and
+`module.strictExportPresence` fails the build when an imported export is missing
+(see `docs/troubleshooting.md`).
+
 | File | Holds |
 | --- | --- |
 | `Module.ts` | only the exported function or class |
