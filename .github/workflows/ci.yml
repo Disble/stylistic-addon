@@ -28,6 +28,11 @@ jobs:
       - name: Build for the hub
         run: bun run build:hub
 
+      # Loads dist/ in headless Chrome (preinstalled on ubuntu-latest) with a stubbed
+      # Office host. Fails when the pane does not mount: unit tests cannot see a broken bundle.
+      - name: Smoke-test the task pane bundle
+        run: bun run smoke:bundle
+
       # Stylistic Hub add-in contract: stylistic-hub docs/addin-contract.md
       - name: Check the hub add-in contract
         run: |

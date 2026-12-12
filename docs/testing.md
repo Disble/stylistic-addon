@@ -51,6 +51,21 @@ mock at all. Model:
 
 Test count is not confidence. Tier 1 matters most.
 
+## Bundle smoke test
+
+Unit tests run the TypeScript sources, so they cannot see a broken bundle.
+`bun run smoke:bundle [distDir]` (`scripts/smokeTaskpaneBundle.mjs`) loads the
+built pane from `dist/` in headless Chrome. It serves the files on the hub's
+origin and replaces `office.js` with a stub Word host whose `Word.run` rejects.
+It fails on any uncaught page error, or when the React shell does not mount into
+`#container`.
+
+CI runs it after `build:hub`. `release.yml` runs it after `build:module`, before
+signing, so a pane that does not mount is never published. It caught the 1.3.1
+blank pane (`bootstrapTaskpane is not a function`) on the published zip, and it
+passes on 1.3.0 and 1.3.2. It needs a local Chrome; set
+`SMOKE_BROWSER_CHANNEL=msedge` to use Edge instead.
+
 ## Repository conventions
 
 - All tests under `src/` live in the `__tests__/` directory of the folder that

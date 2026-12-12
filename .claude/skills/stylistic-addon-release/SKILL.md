@@ -20,6 +20,7 @@ Use when publishing a new add-in version for Stylistic Hub. A release is the Git
 
 - **One version source:** `version` in `package.json`: `major.minor.patch` (stable channel) or `major.minor.patch-beta.N` with N >= 1 (beta channel). Never edit the manifest `<Version>`; `scripts/release/addinManifest.cjs` writes stable `x.y.z` as `x.y.z.0` and beta `x.y.z-beta.N` as `x.y.z.N` (Office needs four numeric parts; the hub orders by the semver in `component.json`).
 - **Tagging:** tag as `v<version>`. A stable tag must be on a commit already on `main`; the workflow fails otherwise. A beta tag may sit on any branch and is published as a GitHub prerelease on the beta channel. Never move or reuse a tag. A broken release is fixed with the next version (next patch, or next `beta.N`).
+- **Automated gate:** the built bundle must pass `bun run smoke:bundle` before anything is tagged or signed. CI and `release.yml` run it, and step 2 runs it locally on the commit to be tagged. Never make a person's manual check the release gate. A red smoke test means no release.
 - **Confirmation:** pushing the tag publishes a signed artifact that cannot be cleanly undone. Get the user's explicit yes for that exact version first. Never delete a release or tag without the user.
 - **Signing:** `STYLISTIC_COMPONENT_KEY` exists only as a repository secret. Never ask for it, print it, or sign locally with it; local checks use a throwaway key.
 - **Pushing:** SSH to origin fails with `publickey`, so push through gh (the user authorized it on 2026-10-18):
@@ -51,7 +52,7 @@ Use a beta to put a build in front of the user through the hub before it lands o
 ## Execution Steps
 
 1. **Prepare.** Fetch `main` through gh (see Pushing). Create `chore/release-<version>` from `FETCH_HEAD`. Set `version` in `package.json`; the lockfile does not store it. Commit as `chore(release): <version>`.
-2. **Check locally.** Run `bun run validate`, `bun run test` and `bun run build:module`. Then confirm `dist/manifest.xml` has `<Version><version>.0`, `<Id>5d0c6b1e-7f2a-4c3e-9b8d-1a2f3e4c5d6e` and `SourceLocation` under `https://localhost:41730/m/stylistic-word-addin/`.
+2. **Check locally.** Run `bun run validate`, `bun run test`, `bun run build:module` and `bun run smoke:bundle`. Read every webpack warning; a missing export is an error, not a size warning. Then confirm `dist/manifest.xml` has `<Version><version>.0`, `<Id>5d0c6b1e-7f2a-4c3e-9b8d-1a2f3e4c5d6e` and `SourceLocation` under `https://localhost:41730/m/stylistic-word-addin/`.
 3. **Merge.** Push the branch and open a PR to `main`. Wait for `check` and SonarCloud to pass, then merge with a merge commit (`gh pr merge <n> --merge`). Wait for CI on `main` to pass.
 4. **Confirm.** Ask the user: "¿Publico `v<version>` sobre `<merge sha>`?" Then STOP and wait.
 5. **Tag.** Run `git tag -a v<version> <merge sha> -m "v<version>"` and push the tag (see Pushing).
@@ -62,7 +63,8 @@ Use a beta to put a build in front of the user through the hub before it lands o
    (cd ../stylistic-hub && bun ../stylistic-addon/.claude/skills/stylistic-addon-release/verify-release.ts "$d" <version>)
    python -c "import zipfile,re,sys;z=zipfile.ZipFile(sys.argv[1]);m=z.read('manifest.xml').decode();print(sum(n.endswith('.map') for n in z.namelist()),'maps',re.search('<Id>[^<]+',m).group(),re.search('<Version>[^<]+',m).group(),re.search('SourceLocation DefaultValue=.[^\"]+',m).group())" "$d/stylistic-word-addin-<version>.zip"
    ```
-   Expect `component: ok, artifact: ok`, 0 maps and the manifest values from step 2. Remove `$d` afterwards. The script reads `keys/keys.json` from the hub's `main`, but it imports the verifier from the hub's working tree, which may be on another branch. When the hub's signing code changed, check it out on `main` first.
+   Then unzip the artifact into `"$d/pane"` and run `bun run smoke:bundle "$d/pane"` on the exact bytes that were published.
+   Expect `component: ok, artifact: ok`, 0 maps, the manifest values from step 2 and a passing smoke test. Remove `$d` afterwards. The script reads `keys/keys.json` from the hub's `main`, but it imports the verifier from the hub's working tree, which may be on another branch. When the hub's signing code changed, check it out on `main` first.
 8. **Tell the hub team** (peer session `stylistic-hub-2d`, or the maintainer). Send the release URL plus the catalog URLs:
    - `artifactUrl`: `https://github.com/Disble/stylistic-addon/releases/download/v<version>/stylistic-word-addin-<version>.zip`
    - `componentUrl`: `https://github.com/Disble/stylistic-addon/releases/download/v<version>/component.json`
