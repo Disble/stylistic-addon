@@ -4,6 +4,16 @@ Common issues and their solutions when developing or using Stylistic.
 
 ## Development Issues
 
+### Task pane stays blank with `(0, x.bootstrapTaskpane) is not a function`
+
+**Symptom:** The Stylistic pane opens empty. The pane console shows `TypeError: (0 , kh.bootstrapTaskpane) is not a function` in `onMount`. Release 1.3.1 shipped like this.
+
+**Cause:** webpack and TypeScript resolved the same import to different files. `main.helpers.ts` imports `./taskpane`. TypeScript resolves it to the `taskpane/` module folder, but webpack's `resolve.extensions` listed `.html`, so it picked `taskpane.html` first and bundled an HTML string with no exports. webpack only warned about the missing exports, and the build passed.
+
+**Fix:** `resolve.extensions` lists only code extensions (`.ts`, `.tsx`, `.js`), so a folder import resolves the way TypeScript resolves it. `module.strictExportPresence` turns any missing export into a build error, so `bun run build:*` (and CI, which runs `build:hub`) fails instead of shipping a broken bundle.
+
+---
+
 ### `bun run start` fails with certificate errors
 
 **Symptom:** The dev server starts but Word rejects the connection, or the browser shows `ERR_CERT_AUTHORITY_INVALID`.

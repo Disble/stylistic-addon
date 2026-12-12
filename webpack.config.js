@@ -50,9 +50,11 @@ module.exports = async function createWebpackConfig(env, options) {
       clean: true,
     },
     resolve: {
-      extensions: [".ts", ".tsx", ".html", ".js"],
+      extensions: [".ts", ".tsx", ".js"],
     },
     module: {
+      // A missing export is a broken bundle, never a warning (1.3.1 shipped one).
+      strictExportPresence: true,
       rules: [
         {
           test: /\.ts$/,
