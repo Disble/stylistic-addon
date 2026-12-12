@@ -2,7 +2,7 @@ import type { DocumentSnapshot } from "../../../addressing/DocumentSnapshot.type
 import type { IAnalysisPort, IDocumentPort, IApplyFailureDiagnosticsPort } from "../../../ports";
 import type { ApplySuggestionsResult } from "../../../DocumentApplication.types";
 import type { Suggestion } from "../../../suggestion/Suggestion.types";
-import type { ProgressCallback } from "../../PipelineEvents.types";
+import type { ProgressCallback } from "../../PipelineEvents";
 import type { PipelineContext } from "../../PipelineContext";
 import { PipelineEventEmitter } from "../../PipelineEvents";
 import { ApplySuggestionsHandler } from "../ApplySuggestionsHandler";
@@ -11,6 +11,7 @@ import { ApplySuggestionsHandler } from "../ApplySuggestionsHandler";
 // Factories
 // ---------------------------------------------------------------------------
 
+/** Builds a suggestion fixture, overridable per test. */
 function makeSuggestion(overrides: Partial<Suggestion> = {}): Suggestion {
   const anchor = overrides.anchor ?? "texto original";
   return {
@@ -26,6 +27,7 @@ function makeSuggestion(overrides: Partial<Suggestion> = {}): Suggestion {
   };
 }
 
+/** Builds the apply result of a single insertion. */
 function makeInsertionResult(
   overrides: Partial<ApplySuggestionsResult> = {}
 ): ApplySuggestionsResult {
@@ -44,6 +46,7 @@ function makeInsertionResult(
   };
 }
 
+/** Builds a document port mock whose apply call resolves to the given result. */
 function makeMockDocumentPort(
   result: ApplySuggestionsResult = makeInsertionResult()
 ): IDocumentPort {
@@ -63,6 +66,7 @@ function makeMockDocumentPort(
   };
 }
 
+/** Builds an analysis port mock with every operation stubbed. */
 function makeMockAnalysisPort(): IAnalysisPort {
   return {
     getReadiness: vi.fn(),
@@ -75,6 +79,7 @@ function makeMockAnalysisPort(): IAnalysisPort {
 /** One paragraph that holds every suggestion `makeSuggestion` builds by default. */
 const PARAGRAPH_TEXT = "Contexto con texto original.";
 
+/** Builds a document snapshot with one paragraph per given text. */
 function makeSnapshot(...texts: string[]): DocumentSnapshot {
   return {
     paragraphs: texts.map((text, index) => ({
@@ -86,6 +91,7 @@ function makeSnapshot(...texts: string[]): DocumentSnapshot {
   };
 }
 
+/** Builds a pipeline context wired to port mocks, overridable per test. */
 function makePipelineContext(
   rawSuggestions: Suggestion[] | undefined,
   documentPort?: IDocumentPort,
@@ -252,6 +258,19 @@ describe("ApplySuggestionsHandler", () => {
       const ctx = makePipelineContext([makeSuggestion()], undefined, {
         emitter,
         chunkErrors: undefined,
+      });
+
+      await handler.handle(ctx, next);
+
+      expect(emitComplete).toHaveBeenCalledWith(expect.any(Array), expect.any(Object), [], false);
+    });
+
+    it("emits isSelection as false when the context does not say", async () => {
+      const emitter = new PipelineEventEmitter();
+      const emitComplete = vi.spyOn(emitter, "emitComplete");
+      const ctx = makePipelineContext([makeSuggestion()], undefined, {
+        emitter,
+        isSelection: undefined,
       });
 
       await handler.handle(ctx, next);

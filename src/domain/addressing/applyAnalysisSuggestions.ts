@@ -1,5 +1,5 @@
 import type { ApplySuggestionsResult } from "../DocumentApplication.types";
-import type { ProgressCallback } from "../pipeline/PipelineEvents.types";
+import type { ProgressCallback } from "../pipeline/PipelineEvents";
 import type { IDocumentPort } from "../ports";
 import type { Suggestion } from "../suggestion/Suggestion.types";
 import { addressSuggestions } from "./addressSuggestions";

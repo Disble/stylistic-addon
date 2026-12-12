@@ -1,7 +1,7 @@
 import type {
   DocumentReviewState,
   DocumentReviewUiState,
-} from "./review/DocumentReviewStateMachine.types";
+} from "./review/DocumentReviewStateMachine";
 import type { Suggestion } from "./suggestion/Suggestion.types";
 
 /** Machine-readable failure reasons for one suggestion application attempt. */
@@ -23,7 +23,7 @@ export type LocateFailureStage = "context" | "anchor";
  * `context` means the suggestion's context is not in the analysed text;
  * `anchor` means the context is there but the anchor is not inside it.
  */
-export interface LocateFailureDiagnosis {
+interface LocateFailureDiagnosis {
   stage: LocateFailureStage;
 }
 

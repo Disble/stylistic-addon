@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildAnalysisText } from "../buildAnalysisText";
 import type { DocumentSnapshot } from "../DocumentSnapshot.types";
 
+/** Document snapshot fixture the suggestions are addressed against. */
 const snapshot: DocumentSnapshot = {
   paragraphs: [
     { key: "a", text: "Plain", indented: false, pendingChanges: false },

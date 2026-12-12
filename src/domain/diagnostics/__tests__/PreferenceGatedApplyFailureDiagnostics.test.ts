@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ApplyFailureReport } from "../../DocumentApplication.types";
 import { PreferenceGatedApplyFailureDiagnostics } from "../PreferenceGatedApplyFailureDiagnostics";
 
+/** Failure report fixture sent through the preference gate. */
 const REPORT: ApplyFailureReport = {
   suggestionId: "0123456789abcdef",
   documentId: "8f14e45f-ceea-467a-a866-051b5c2b1b1a",
@@ -10,6 +11,7 @@ const REPORT: ApplyFailureReport = {
   message: "Anchor no encontrado en el contexto",
 };
 
+/** Builds the preference-gated diagnostics port around a spy, reading the given preference. */
 function makeGate(readPreference: () => Promise<boolean | undefined>) {
   const inner = { reportApplyFailure: vi.fn().mockResolvedValue(undefined) };
   const preferences = { getApplyFailureReporting: vi.fn(readPreference) };

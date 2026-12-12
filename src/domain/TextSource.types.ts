@@ -14,6 +14,9 @@ export interface TextSource {
   /** Stable add-in-generated UUID persisted in the active Word document. */
   documentUuid: string;
 
+  /** The document's file name without its extension; absent for an unsaved document. */
+  documentTitle?: string;
+
   /** The paragraphs `text` was derived from; suggestions are addressed against it. */
   snapshot: DocumentSnapshot;
 }

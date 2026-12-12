@@ -21,8 +21,8 @@ import { applyAnalysisSuggestions } from "../../addressing/applyAnalysisSuggesti
 import { reportApplyFailures } from "../../diagnostics/reportApplyFailures";
 import type { IApplyFailureDiagnosticsPort } from "../../ports";
 import type { PipelineContext } from "../PipelineContext";
-import type { AnalysisPhase, ProgressCallback } from "../PipelineEvents.types";
-import type { PipelineHandler } from "./ReadTextHandler.types";
+import type { AnalysisPhase, ProgressCallback } from "../PipelineEvents";
+import type { PipelineHandler } from "./ReadTextHandler";
 
 /** Addresses and applies the suggestions of the analysis. */
 export class ApplySuggestionsHandler implements PipelineHandler {

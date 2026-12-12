@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IAnalysisPort, IDocumentPort } from "../../ports";
 import type { PipelineContext } from "../PipelineContext";
 import { PipelineEventEmitter } from "../PipelineEvents";
-import type { PipelineHandler } from "../handlers/ReadTextHandler.types";
+import type { PipelineHandler } from "../handlers/ReadTextHandler";
 import { PipelineOrchestrator } from "../PipelineOrchestrator";
 
 /** Creates a minimal pipeline context with mocked ports. */

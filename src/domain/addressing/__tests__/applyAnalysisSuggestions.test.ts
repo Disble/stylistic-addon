@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ApplySuggestionsResult } from "../../DocumentApplication.types";
-import type { ProgressCallback } from "../../pipeline/PipelineEvents.types";
+import type { ProgressCallback } from "../../pipeline/PipelineEvents";
 import type { IDocumentPort } from "../../ports";
 import type { Suggestion } from "../../suggestion/Suggestion.types";
 import { applyAnalysisSuggestions } from "../applyAnalysisSuggestions";
 import type { DocumentSnapshot } from "../DocumentSnapshot.types";
 
+/** Builds a suggestion fixture, overridable per test. */
 function suggestion(overrides: Partial<Suggestion> & Pick<Suggestion, "id">): Suggestion {
   return {
     context: "",
@@ -20,10 +21,12 @@ function suggestion(overrides: Partial<Suggestion> & Pick<Suggestion, "id">): Su
   };
 }
 
+/** Document snapshot fixture the suggestions are addressed against. */
 const snapshot: DocumentSnapshot = {
   paragraphs: [{ key: "p0", text: "Hola mundo", indented: false, pendingChanges: false }],
 };
 
+/** Builds the result the document port reports after applying suggestions. */
 function portResult(overrides: Partial<ApplySuggestionsResult> = {}): ApplySuggestionsResult {
   return {
     successCount: 1,
@@ -40,11 +43,14 @@ function portResult(overrides: Partial<ApplySuggestionsResult> = {}): ApplySugge
   };
 }
 
+/** Builds a document port stub whose apply call resolves to the given result. */
 function portReturning(result: ApplySuggestionsResult) {
   return { applySuggestions: vi.fn<IDocumentPort["applySuggestions"]>().mockResolvedValue(result) };
 }
 
+/** Suggestion fixture whose anchor the document can place. */
 const placed = suggestion({ id: "ok", context: "Hola mundo", anchor: "mundo" });
+/** Suggestion fixture whose anchor the document does not contain. */
 const refused = suggestion({ id: "refused", context: "no está", anchor: "no" });
 
 describe("applyAnalysisSuggestions", () => {

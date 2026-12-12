@@ -1,4 +1,7 @@
-import { INDENT_MARK, PARAGRAPH_SEPARATOR } from "./addressSuggestions.constants";
+import {
+  INDENT_MARK,
+  PARAGRAPH_SEPARATOR,
+} from "./addressSuggestions/addressSuggestions.constants";
 import type {
   AnalysisText,
   AnalysisTextParagraph,

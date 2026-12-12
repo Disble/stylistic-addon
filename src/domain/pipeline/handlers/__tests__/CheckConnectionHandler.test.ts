@@ -3,12 +3,14 @@ import type { PipelineContext } from "../../PipelineContext";
 import { PipelineEventEmitter } from "../../PipelineEvents";
 import { CheckConnectionHandler } from "../CheckConnectionHandler";
 
+/** Reason the backend gives when it cannot analyze yet. */
 const NOT_READY_REASON = "Elegí un proveedor y un modelo en el hub.";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** Builds a pipeline context fixture, overridable per test. */
 function makeContext(overrides: Partial<PipelineContext> = {}): PipelineContext {
   const documentPort: IDocumentPort = {
     getTextToAnalyze: vi.fn(),
