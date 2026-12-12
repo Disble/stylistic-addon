@@ -8,7 +8,9 @@
  * philosophy: if some chunks fail, suggestions from successful chunks are still
  * applied, and each failure carries the backend's real cause.
  *
- * Progress is emitted via the PipelineEventEmitter as chunks finish.
+ * Progress is emitted via the PipelineEventEmitter as chunks finish, and the
+ * pass, section and profile status the backend reports are emitted whenever
+ * they change.
  *
  * @module AnalyzeChunksHandler
  */
@@ -19,8 +21,10 @@ import {
   countFinishedChunks,
   describeAnalysisFailures,
   describeNoSuggestionsReason,
+  isSameAnalysisProgressView,
+  toAnalysisProgressView,
 } from "../../analysis/Analysis.helpers";
-import type { AnalysisSnapshot } from "../../analysis/Analysis.types";
+import type { AnalysisProgressView, AnalysisSnapshot } from "../../analysis/Analysis.types";
 import { AnalysisPoller } from "../../analysis/AnalysisPoller";
 import type { TextChunk } from "../../chunking/TextChunk.types";
 import type { Suggestion } from "../../suggestion/Suggestion.types";
@@ -47,6 +51,15 @@ export class AnalyzeChunksHandler implements PipelineHandler {
     ctx.activeAnalysisId = started.analysisId;
     ctx.emitter.emitProgress(0, chunks.length, `Analizando ${chunks.length} fragmento(s)...`);
 
+    let lastView: AnalysisProgressView | undefined;
+    const emitViewIfChanged = (snapshot: AnalysisSnapshot): void => {
+      const view = toAnalysisProgressView(snapshot);
+      if (!lastView || !isSameAnalysisProgressView(lastView, view)) {
+        lastView = view;
+        ctx.emitter.emitAnalysisProgress(view);
+      }
+    };
+
     const poller = new AnalysisPoller(ctx.analysisPort, this.pollIntervalMs);
     const outcome = await poller.waitUntilFinished(started, {
       shouldCancel: ctx.shouldCancelAnalysis,
@@ -60,9 +73,14 @@ export class AnalyzeChunksHandler implements PipelineHandler {
           chunks.length,
           `Fragmentos terminados: ${finished} de ${chunks.length}.`
         );
+        emitViewIfChanged(snapshot);
       },
     });
     ctx.activeAnalysisId = undefined;
+
+    if (outcome.kind === "finished") {
+      emitViewIfChanged(outcome.snapshot);
+    }
 
     if (outcome.kind === "poll-failed") {
       ctx.retryableAnalysisId = started.analysisId;

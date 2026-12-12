@@ -1,5 +1,5 @@
 import type { ApplySuggestionsResult } from "../DocumentApplication.types";
-import type { ProgressCallback } from "../pipeline/PipelineEvents";
+import type { ProgressCallback, SuggestionMarkingCallback } from "../pipeline/PipelineEvents";
 import type { IDocumentPort } from "../ports";
 import type { Suggestion } from "../suggestion/Suggestion.types";
 import { addressSuggestions } from "./addressSuggestions";
@@ -15,9 +15,10 @@ export async function applyAnalysisSuggestions(
   documentPort: Pick<IDocumentPort, "applySuggestions">,
   snapshot: DocumentSnapshot,
   suggestions: Suggestion[],
-  onProgress?: ProgressCallback
+  onProgress?: ProgressCallback,
+  onMarking?: SuggestionMarkingCallback
 ): Promise<ApplySuggestionsResult> {
   const { addressed, failures } = addressSuggestions(snapshot, suggestions);
-  const result = await documentPort.applySuggestions(addressed, snapshot, onProgress);
+  const result = await documentPort.applySuggestions(addressed, snapshot, onProgress, onMarking);
   return { ...result, failedSuggestions: [...failures, ...result.failedSuggestions] };
 }

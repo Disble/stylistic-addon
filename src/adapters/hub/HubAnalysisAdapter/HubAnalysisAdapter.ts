@@ -31,7 +31,11 @@ import {
   HUB_ANALYSIS_TITLE_MAX_LENGTH,
   HUB_ANALYSIS_TITLE_MIN_VERSION,
 } from "./HubAnalysisAdapter.constants";
-import { isHubVersionAtLeast } from "./HubAnalysisAdapter.helpers";
+import {
+  isHubVersionAtLeast,
+  readAnalysisProgress,
+  readProfileStatus,
+} from "./HubAnalysisAdapter.helpers";
 import type {
   HubAnalysis,
   HubAnalysisRequestBody,
@@ -112,10 +116,14 @@ export class HubAnalysisAdapter implements IAnalysisPort {
 
   /** Maps a hub analysis to the domain snapshot. */
   private toSnapshot(analysis: HubAnalysis): AnalysisSnapshot {
+    const progress = readAnalysisProgress(analysis.progress);
+    const profile = readProfileStatus(analysis.profile);
     return {
       analysisId: analysis.id,
       status: analysis.status,
       chunks: analysis.chunks.map((chunk) => this.toChunkResult(chunk)),
+      ...(progress === undefined ? {} : { progress }),
+      ...(profile === undefined ? {} : { profile }),
     };
   }
 

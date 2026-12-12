@@ -29,7 +29,11 @@ import type {
   PendingSuggestionComment,
   SuggestionApplicationFailure,
 } from "../../../domain/DocumentApplication.types";
-import type { ProgressCallback } from "../../../domain/pipeline/PipelineEvents";
+import type {
+  ProgressCallback,
+  SuggestionMarkingCallback,
+} from "../../../domain/pipeline/PipelineEvents";
+import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import { stringifyUnknownError } from "../../../infrastructure/errors/UnknownError.helpers";
 import { ApplySuggestionCommand } from "../ApplySuggestionCommand";
 import type { ApplySuggestionCommandResult } from "../ApplySuggestionCommand";
@@ -55,7 +59,8 @@ export class BatchApplyOrchestrator {
   async run(
     targets: AddressedSuggestion[],
     snapshot: DocumentSnapshot,
-    onProgress?: ProgressCallback
+    onProgress?: ProgressCallback,
+    onMarking?: SuggestionMarkingCallback
   ): Promise<ApplySuggestionsResult> {
     console.log(`📝 [BatchApplyOrchestrator] applySuggestions: ${targets.length} sugerencias`);
 
@@ -64,6 +69,11 @@ export class BatchApplyOrchestrator {
     const appliedIds: string[] = [];
     let trackChangesActivatedForBatch = false;
     let trackChangesPrepared = false;
+    let announced = 0;
+    const announceMarking = (suggestion: Suggestion): void => {
+      announced += 1;
+      onMarking?.({ suggestion, position: announced, total: targets.length });
+    };
 
     for (const [paragraph, paragraphTargets] of this.groupByParagraph(targets, snapshot)) {
       if (!trackChangesPrepared && paragraphTargets.some(isTrackChange)) {
@@ -75,7 +85,7 @@ export class BatchApplyOrchestrator {
       const lastFirst = [...paragraphTargets].sort(
         (left, right) => right.address.offset - left.address.offset
       );
-      const results = await this.applyParagraph(paragraph, lastFirst);
+      const results = await this.applyParagraph(paragraph, lastFirst, announceMarking);
       for (const target of lastFirst) {
         const id = target.suggestion.id;
         const result = results.get(id);
@@ -154,7 +164,8 @@ export class BatchApplyOrchestrator {
    */
   private async applyParagraph(
     paragraph: SnapshotParagraph,
-    targets: AddressedSuggestion[]
+    targets: AddressedSuggestion[],
+    announceMarking: (suggestion: Suggestion) => void
   ): Promise<Map<string, ApplySuggestionCommandResult>> {
     const results = new Map<string, ApplySuggestionCommandResult>();
     const fail = (id: string, error: unknown): void => {
@@ -175,6 +186,7 @@ export class BatchApplyOrchestrator {
             });
             continue;
           }
+          announceMarking(target.suggestion);
           try {
             results.set(id, await new ApplySuggestionCommand(target).applyAt(context, range));
           } catch (error) {

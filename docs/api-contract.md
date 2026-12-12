@@ -98,11 +98,21 @@ interface HubAnalysis {
     dropped: number; // invalid or blank suggestions the hub discarded
     error?: string; // provider error for a failed chunk
   }>;
-  profile: unknown;
+  progress?: {
+    pass: "instructions" | "correction"; // preference-guided pass, then the correct-text pass
+    section: "reading" | "writing" | "checking";
+  } | null; // null when no part is running; absent on hubs that predate it
+  profile?: "pending" | "updated" | "unchanged" | "failed"; // background author-profile update
   createdAt: string;
   finishedAt?: string;
 }
 ```
+
+`progress` and `profile` are optional for the add-in: an older hub that omits
+them, or sends a value the add-in does not know, is read as "no progress" /
+"no profile status". The analysis becomes terminal as soon as its suggestions
+are saved, so `profile` is often `pending` in the final snapshot; the add-in
+does not wait for it.
 
 The add-in polls every second while `status` is `running`, then:
 

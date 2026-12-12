@@ -176,6 +176,7 @@ describe("ApplySuggestionsHandler", () => {
           },
         ],
         snapshot,
+        expect.any(Function),
         expect.any(Function)
       );
     });
@@ -220,6 +221,65 @@ describe("ApplySuggestionsHandler", () => {
   });
 
   describe("event emission", () => {
+    it("emits the start of the applying phase before the document is touched", async () => {
+      const emitter = new PipelineEventEmitter();
+      const events: string[] = [];
+      emitter.subscribe({
+        onPhaseStart: (phase, message) => events.push(`start:${phase}:${message}`),
+      });
+      const docPort = makeMockDocumentPort();
+      vi.mocked(docPort.applySuggestions).mockImplementation(async () => {
+        events.push("apply");
+        return makeInsertionResult();
+      });
+      const ctx = makePipelineContext([makeSuggestion()], docPort, { emitter });
+
+      await handler.handle(ctx, next);
+
+      expect(events).toEqual(["start:applying:Marcando sugerencias en el documento...", "apply"]);
+    });
+
+    it("emits a marking event for each suggestion the document reports it is about to write", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onSuggestionMarking = vi.fn();
+      emitter.subscribe({ onSuggestionMarking });
+      const marked = makeSuggestion({ id: "s1" });
+      const docPort = makeMockDocumentPort();
+      vi.mocked(docPort.applySuggestions).mockImplementation(
+        async (_targets, _snapshot, _onProgress, onMarking) => {
+          onMarking?.({ suggestion: marked, position: 1, total: 2 });
+          return makeInsertionResult();
+        }
+      );
+      const ctx = makePipelineContext([marked], docPort, { emitter });
+
+      await handler.handle(ctx, next);
+
+      expect(onSuggestionMarking).toHaveBeenCalledExactlyOnceWith({
+        suggestion: marked,
+        position: 1,
+        total: 2,
+      });
+    });
+
+    it("keeps forwarding the per-suggestion progress of the document as progress events", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onProgress = vi.fn();
+      emitter.subscribe({ onProgress });
+      const docPort = makeMockDocumentPort();
+      vi.mocked(docPort.applySuggestions).mockImplementation(
+        async (_targets, _snapshot, report) => {
+          report?.("applying", 1, 1, "Aplicando sugerencia 1 de 1...");
+          return makeInsertionResult();
+        }
+      );
+      const ctx = makePipelineContext([makeSuggestion()], docPort, { emitter });
+
+      await handler.handle(ctx, next);
+
+      expect(onProgress).toHaveBeenCalledExactlyOnceWith(1, 1, "Aplicando sugerencia 1 de 1...");
+    });
+
     it("emits phaseComplete with 'applying'", async () => {
       const emitter = new PipelineEventEmitter();
       const emitPhaseComplete = vi.spyOn(emitter, "emitPhaseComplete");
