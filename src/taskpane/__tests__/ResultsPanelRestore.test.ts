@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LedgerEntry, LedgerReviewRecord } from "../../domain/review/ReviewLedger.types";
+import type { LedgerEntry, LedgerReviewRecord } from "../../domain/review/ReviewLedger";
 import { computeResultsPanelChipCounts } from "../ResultsPanelFilters";
 import {
   acceptResultsPanelSuggestion,
@@ -8,10 +8,11 @@ import {
   resetResultsPanelState,
   restoreResultsPanel,
 } from "../ResultsPanelStore";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import { getTaskpaneShellState, resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds a ledger entry for one suggestion with the given review outcome. */
 function entry(
   id: string,
   review: LedgerReviewRecord,
@@ -28,6 +29,7 @@ function entry(
   };
 }
 
+/** Builds panel dependencies whose actions are resolved doubles. */
 function makeDeps(): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
@@ -54,6 +56,7 @@ function makeDeps(): ResultsPanelDeps {
   };
 }
 
+/** Returns the card of a suggestion, failing the test when the panel does not hold it. */
 function cardOf(id: string) {
   const card = getResultsPanelState().cards.find((candidate) => candidate.suggestion.id === id);
   if (!card) {

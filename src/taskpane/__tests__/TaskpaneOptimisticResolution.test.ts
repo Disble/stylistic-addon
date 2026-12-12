@@ -1,8 +1,8 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow.types";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import {
   acceptResultsPanelSuggestion,
   getResultsPanelState,
@@ -17,6 +17,7 @@ import { getTaskpaneShellState, resetTaskpaneShellState } from "../TaskpaneShell
 import { ResultSuggestionCard } from "../components/ResultSuggestionCard";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds a mediator result for an accepted suggestion, letting a test override any field. */
 function result(
   overrides: Partial<SuggestionResolutionMediatorResult> = {}
 ): SuggestionResolutionMediatorResult {
@@ -40,12 +41,14 @@ function result(
   };
 }
 
+/** A promise a test settles by hand, to hold a resolution in flight. */
 type Deferred = {
   promise: Promise<SuggestionResolutionMediatorResult>;
   resolve: (value: SuggestionResolutionMediatorResult) => void;
   reject: (error: Error) => void;
 };
 
+/** Creates a deferred mediator result that the test resolves or rejects later. */
 function deferred(): Deferred {
   let resolve!: Deferred["resolve"];
   let reject!: Deferred["reject"];
@@ -56,6 +59,7 @@ function deferred(): Deferred {
   return { promise, resolve, reject };
 }
 
+/** Fills the panel with applied suggestions so a test can resolve them. */
 function seed(deps: ResultsPanelDeps, ids: string[] = ["s-1"]): void {
   setResultsPanelData(
     ids.map((id) => makeSuggestion({ id })),
@@ -77,12 +81,14 @@ function seed(deps: ResultsPanelDeps, ids: string[] = ["s-1"]): void {
   );
 }
 
+/** Returns the card of a suggestion, failing the test when the panel does not hold it. */
 function card(id: string) {
   const found = getResultsPanelState().cards.find((entry) => entry.suggestion.id === id);
   if (!found) throw new Error(`missing card ${id}`);
   return found;
 }
 
+/** Renders the markup of one card of the panel. */
 function renderCard(id: string): string {
   return renderToStaticMarkup(
     React.createElement(ResultSuggestionCard, {

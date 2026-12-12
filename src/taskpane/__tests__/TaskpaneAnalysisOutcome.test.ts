@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReviewLedger } from "../../domain/review/ReviewLedger";
-import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger.types";
+import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger";
 import {
   createOffice,
   createTaskpaneDocument,
@@ -18,9 +18,11 @@ import {
   importTaskpaneRuntime,
 } from "./TaskpaneRuntimeTestHelper";
 
+/** Notice the panel shows when a new review replaces settled cards. */
 const NEW_REVIEW_NOTICE =
   "Empezó una revisión nueva. La anterior se cerró y su historial ya no se guarda.";
 
+/** Apply result of an analysis that applied one suggestion and left it pending in the document. */
 const APPLIED = {
   successCount: 1,
   failedSuggestions: [],

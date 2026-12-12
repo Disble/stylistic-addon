@@ -1,7 +1,7 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import {
   acceptResultsPanelSuggestion,
   getResultsPanelState,
@@ -15,6 +15,7 @@ import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { ResultSuggestionCard } from "../components/ResultSuggestionCard";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds panel dependencies with resolved doubles, letting a test override any of them. */
 function createResultsPanelDeps(overrides: Partial<ResultsPanelDeps> = {}): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
@@ -58,6 +59,7 @@ function createResultsPanelDeps(overrides: Partial<ResultsPanelDeps> = {}): Resu
   };
 }
 
+/** Fills the panel with one applied or not-applied suggestion for the feedback tests. */
 function seedResultsPanel(deps: ResultsPanelDeps, failed = false) {
   const suggestion = makeSuggestion({ id: failed ? "s-fail" : "s-1" });
   setResultsPanelData(
@@ -89,6 +91,7 @@ function seedResultsPanel(deps: ResultsPanelDeps, failed = false) {
   return suggestion;
 }
 
+/** Renders the markup of one card of the panel, failing the test when the card is missing. */
 function renderCardMarkup(cardId: string): string {
   const card = getResultsPanelState().cards.find((entry) => entry.suggestion.id === cardId);
   if (!card) {

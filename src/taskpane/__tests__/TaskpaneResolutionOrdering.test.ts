@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow.types";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { SuggestionResolutionMediatorResult } from "../../domain/suggestion/SuggestionResolutionWorkflow";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import {
   acceptResultsPanelSuggestion,
   resetResultsPanelState,
@@ -8,16 +8,17 @@ import {
   whenResultsPanelResolutionsIdle,
 } from "../ResultsPanelStore";
 import { handleCleanup, handleDisableTrackChanges } from "../TaskpaneBootstrap";
-import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap.types";
+import type { TaskpaneBootstrapRuntime } from "../TaskpaneBootstrap";
 import { handleAnalyze, handleRetryAnalysisQuery } from "../TaskpaneAnalysisHandlers";
 import {
   clearTaskpaneAsyncAnalysisSession,
   setTaskpaneAsyncAnalysisSnapshot,
 } from "../TaskpaneAsyncAnalysisSession";
-import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers.types";
+import type { TaskpaneAnalysisHandlersRuntime } from "../TaskpaneAnalysisHandlers";
 import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Mediator result of a suggestion accepted in a pending review. */
 const ACCEPTED = {
   status: "accepted",
   taskpaneState: {
@@ -66,6 +67,7 @@ function clickAcceptAndHold(): { release: () => void; events: string[] } {
   return { release, events };
 }
 
+/** Lets queued timers and microtasks run before the next assertion. */
 function flush(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }

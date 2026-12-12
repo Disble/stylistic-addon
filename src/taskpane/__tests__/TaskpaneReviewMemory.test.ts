@@ -17,6 +17,7 @@ import {
   importTaskpaneRuntime,
 } from "./TaskpaneRuntimeTestHelper";
 
+/** Builds a ledger snapshot holding one pending entry per given suggestion id. */
 function snapshotWith(...ids: string[]) {
   return ReviewLedger.empty()
     .recordAnalysis({

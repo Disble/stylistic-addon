@@ -6,14 +6,9 @@ import type {
   SuggestionNavigationResult,
 } from "../../domain/suggestion/Suggestion.types";
 import "./TaskpaneFluentMocks";
-export {
-  createOffice,
-  createTaskpaneDocument,
-  FakeClassList,
-  FakeDocument,
-  FakeElement,
-} from "./TaskpaneDomTestHelper";
+export { createOffice, createTaskpaneDocument } from "./TaskpaneDomTestHelper";
 
+/** Hoisted doubles of the taskpane adapters and pipeline, shared with the module mocks below. */
 const hoistedTaskpaneMocks = vi.hoisted(() => ({
   orchestratorHandlers: [] as unknown[],
   run: vi.fn<(ctx: any) => Promise<void>>(),
@@ -46,6 +41,7 @@ const hoistedTaskpaneMocks = vi.hoisted(() => ({
   getPendingSuggestionIds: vi.fn<() => Promise<ReadonlySet<string>>>(),
 }));
 
+/** Hoisted doubles of the React root, shared with the react-dom module mock. */
 const hoistedReactMocks = vi.hoisted(() => ({
   createRoot: vi.fn(),
   render: vi.fn(),
@@ -278,7 +274,7 @@ export function deferred<T>() {
  */
 export async function importTaskpane() {
   vi.resetModules();
-  return import("../index");
+  return import("../main");
 }
 
 /**

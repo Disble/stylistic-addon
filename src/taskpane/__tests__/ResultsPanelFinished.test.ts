@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { LedgerEntry } from "../../domain/review/ReviewLedger.types";
+import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import { selectIsReviewFinished } from "../ResultsPanelFilters";
 import {
   getResultsPanelState,
@@ -8,10 +8,11 @@ import {
   resetResultsPanelState,
   restoreResultsPanel,
 } from "../ResultsPanelStore";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds a ledger entry for one suggestion with the given review outcome. */
 function entry(id: string, review: LedgerEntry["review"]): LedgerEntry {
   return {
     analysisId: "a1",
@@ -22,6 +23,7 @@ function entry(id: string, review: LedgerEntry["review"]): LedgerEntry {
   };
 }
 
+/** Builds panel dependencies whose actions are all doubles. */
 const deps = (): ResultsPanelDeps => ({
   navigateToText: vi.fn(),
   acceptSuggestion: vi.fn(),
@@ -30,6 +32,7 @@ const deps = (): ResultsPanelDeps => ({
   reinstateSuggestions: vi.fn().mockResolvedValue(undefined),
 });
 
+/** Restores the panel from the entries and reports whether the review counts as finished. */
 function finished(entries: LedgerEntry[]): boolean {
   restoreResultsPanel(entries, deps());
   return selectIsReviewFinished(getResultsPanelState());

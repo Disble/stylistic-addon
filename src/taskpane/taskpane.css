@@ -21,159 +21,16 @@ body {
   overflow: hidden;
 }
 
-/* Sections */
-.stylistic-section {
-  margin-bottom: 16px;
-  flex-shrink: 0;
-}
-
-/* Labels */
-.stylistic-label {
-  display: block;
-  margin-bottom: 4px;
-  color: #605e5c;
-  font-weight: 600;
-}
-
-/* Select dropdown */
-.stylistic-select {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid #d2d0ce;
-  border-radius: 4px;
-  background: #fff;
-  color: #323130;
-  cursor: pointer;
-  appearance: auto;
-}
-
-.stylistic-select:focus {
-  outline: none;
-  border-color: #0078d7;
-  box-shadow: 0 0 0 1px #0078d7;
-}
-
-/* Buttons */
-.stylistic-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 14px;
-  border: 1px solid #d2d0ce;
-  border-radius: 4px;
-  background: #fff;
-  color: #323130;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  text-align: left;
-}
-
-.stylistic-btn:hover {
-  background: #f3f2f1;
-  border-color: #0078d7;
-}
-
-.stylistic-btn:active {
-  background: #edebe9;
-}
-
-.stylistic-btn--primary {
-  background: #0f6cbd;
-  color: #fff;
-  border-color: #0f6cbd;
-}
-
-.stylistic-btn--primary:hover {
-  background: #106ebe;
-  border-color: #106ebe;
-}
-
-.stylistic-btn--primary:active {
-  background: #005a9e;
-}
-
-.stylistic-btn--secondary {
-  background: #605e5c;
-  color: #fff;
-  border-color: #605e5c;
-}
-
-.stylistic-btn--secondary:hover {
-  background: #4e4d4b;
-  border-color: #4e4d4b;
-}
-
-.stylistic-btn--secondary:active {
-  background: #3b3a39;
-}
-
-.stylistic-btn--warning {
-  background: #fff4e5;
-  color: #8a3b00;
-  border-color: #ca5010;
-}
-
-.stylistic-btn--warning:hover {
-  background: #fde7cf;
-  border-color: #a1460a;
-}
-
-.stylistic-btn--warning:active {
-  background: #f7d6b5;
-}
-
-.stylistic-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 /* Progress bar */
 .progress-container {
   margin-bottom: 16px;
   flex-shrink: 0;
 }
 
-.progress-bar-track {
-  width: 100%;
-  height: 6px;
-  background: #edebe9;
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.progress-bar-fill {
-  height: 100%;
-  width: 0%;
-  background: #0078d7;
-  border-radius: 3px;
-  transition: width 0.3s ease;
-}
-
 .progress-text {
   margin: 6px 0 0;
   color: #605e5c;
   text-align: center;
-}
-
-/* Status bar */
-.stylistic-status {
-  flex-shrink: 0;
-  padding: 8px 12px;
-  border-radius: 4px;
-  text-align: center;
-  font-size: 12px;
-  margin-bottom: 8px;
-}
-
-.stylistic-status.success {
-  background: #dff6dd;
-  color: #107c10;
-}
-
-.stylistic-status.error {
-  background: #fde7e9;
-  color: #a80000;
 }
 
 /* ─── Results Panel ─────────────────────────────────────────────────────── */
@@ -184,12 +41,6 @@ body {
   overflow-y: auto;
   margin-top: 0;
   padding-bottom: 8px;
-}
-
-.results-title {
-  margin: 0 0 8px;
-  font-weight: 600;
-  color: #323130;
 }
 
 .results-summary {
@@ -260,19 +111,6 @@ body {
 }
 
 /* Card layout */
-.card-meta {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-}
-
-/* Clickable content area (meta is in li directly, diff + justification are here).
-   This div is a SIBLING of card-footer, so button clicks never bubble into it. */
-.card-clickable-area {
-  cursor: pointer;
-}
 
 .card-diff {
   margin: 4px 0 8px;
@@ -283,196 +121,13 @@ body {
   line-height: 1.45;
 }
 
-.card-footer {
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-}
-
-/* ─── Badges ────────────────────────────────────────────────────────────── */
-
-.result-category {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 600;
-  color: #fff;
-  background: #0f6cbd;
-  padding: 2px 7px;
-  border-radius: 10px;
-  text-transform: lowercase;
-}
-
-.result-severity {
-  display: inline-block;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 10px;
-  text-transform: lowercase;
-}
-
-.result-severity--high {
-  background: #fde7e9;
-  color: #c50f1f;
-}
-
-.result-severity--medium {
-  background: #fff4e5;
-  color: #8a3b00;
-}
-
-.result-severity--low {
-  background: #dce9ff;
-  color: #004ea8;
-}
-
-.result-type-badge {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 10px;
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: lowercase;
-}
-
-.result-type-badge--comment {
-  background-color: #e8e0f0;
-  color: #6b3fa0;
-  border: 1px solid #c9b3e0;
-}
-
 /* ─── Diff ──────────────────────────────────────────────────────────────── */
-
-.result-original {
-  color: #a80000;
-  opacity: 0.7;
-  font-size: 12px;
-}
-
-.result-suggested {
-  color: #107c10;
-  font-weight: 600;
-  font-size: 13.5px;
-}
 
 .suggestion-card.result-rejected .result-suggested {
   text-decoration: line-through;
 }
 
-/* ─── Text content ──────────────────────────────────────────────────────── */
-
-.result-justification {
-  display: block;
-  color: #605e5c;
-  font-size: 11px;
-  line-height: 1.4;
-  margin-top: 8px;
-}
-
-.result-failed {
-  display: block;
-  color: #a80000;
-  font-style: italic;
-  margin: 4px 0;
-}
-
-.result-already-resolved-note {
-  font-size: 11px;
-  color: #666;
-  margin-left: 4px;
-}
-
-.result-cc-not-found-note {
-  display: block;
-  font-size: 11px;
-  color: #ca5010;
-  margin-top: 4px;
-}
-
-/* ─── Action Buttons ────────────────────────────────────────────────────── */
-
-.result-actions {
-  display: flex;
-  gap: 4px;
-}
-
-.result-action-btn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  transition: background 0.1s;
-}
-
-.result-action-btn[data-action="accept"] {
-  background: #d1fad1;
-  color: #107c10;
-  border-color: #a3dba3;
-}
-
-.result-action-btn[data-action="accept"]:hover {
-  background: #a3dba3;
-}
-
-.result-action-btn[data-action="reject"] {
-  background: #fad1d1;
-  color: #a80000;
-  border-color: #dba3a3;
-}
-
-.result-action-btn[data-action="reject"]:hover {
-  background: #dba3a3;
-}
-
-.result-action-btn--text {
-  width: auto;
-  padding: 0 8px;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.result-action-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 /* ─── Feedback Button + Accordion ──────────────────────────────────────── */
-
-.feedback-btn {
-  width: 28px;
-  height: 28px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: #dcecff;
-  color: #0b5cab;
-  cursor: pointer;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  transition: background 0.1s;
-}
-
-.feedback-btn:hover {
-  background: #bfdfff;
-}
-
-.feedback-accordion {
-  max-height: 0;
-  overflow: hidden;
-  transition: max-height 0.2s ease;
-}
-
-.feedback-accordion--open {
-  max-height: 80px;
-}
 
 .feedback-textarea {
   width: 100%;
@@ -500,15 +155,4 @@ body {
   flex-shrink: 0;
   padding-bottom: 12px;
   background: #fafafa;
-}
-
-/* ─── Sideload message ──────────────────────────────────────────────────── */
-
-.sideload-msg {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  height: 100%;
 }

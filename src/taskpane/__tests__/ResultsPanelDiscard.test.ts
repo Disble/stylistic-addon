@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DiscardedLedgerEntry, LedgerEntry } from "../../domain/review/ReviewLedger.types";
+import type { DiscardedLedgerEntry, LedgerEntry } from "../../domain/review/ReviewLedger";
 import {
   discardResultsPanelFailures,
   discardResultsPanelSuggestion,
@@ -9,12 +9,13 @@ import {
   resetResultsPanelState,
   restoreResultsPanel,
   showResultsPanelToast,
+  RESULTS_PANEL_TOAST_DURATION_MS,
 } from "../ResultsPanelStore";
-import { RESULTS_PANEL_TOAST_DURATION_MS } from "../ResultsPanelStore.constants";
-import type { ResultsPanelDeps } from "../SuggestionCardRenderer.types";
+import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
 import { resetTaskpaneShellState } from "../TaskpaneShellStore";
 import { makeSuggestion } from "./TaskpaneTestHelper";
 
+/** Builds a ledger entry for one suggestion with the given review outcome. */
 function entry(
   id: string,
   review: LedgerEntry["review"],
@@ -30,11 +31,14 @@ function entry(
   };
 }
 
+/** Builds a ledger entry whose suggestion could not be located in the text. */
 const notFound = (id: string) =>
   entry(id, { kind: "apply-failed", reason: "not-found", message: "no encontrado" });
+/** Builds a ledger entry whose suggestion failed to apply for a reason other than not-found. */
 const otherFailure = (id: string) =>
   entry(id, { kind: "apply-failed", reason: "command-error", message: "falló" });
 
+/** Builds the panel dependencies with resolved doubles, letting a test override any of them. */
 function makeDeps(overrides: Partial<ResultsPanelDeps> = {}): ResultsPanelDeps {
   return {
     navigateToText: vi.fn().mockResolvedValue({ status: "navigated" }),
@@ -46,7 +50,9 @@ function makeDeps(overrides: Partial<ResultsPanelDeps> = {}): ResultsPanelDeps {
   };
 }
 
+/** Lists the suggestion ids of the cards the panel shows, in order. */
 const ids = () => getResultsPanelState().cards.map((card) => card.suggestion.id);
+/** Lists each shown card as `id:group`, to assert where it sits. */
 const groups = () =>
   getResultsPanelState().cards.map((card) => `${card.suggestion.id}:${card.cardGroup}`);
 

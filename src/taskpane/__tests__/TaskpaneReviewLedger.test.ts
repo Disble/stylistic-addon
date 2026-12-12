@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DocumentSnapshot } from "../../domain/addressing/DocumentSnapshot.types";
 import { ReviewLedger } from "../../domain/review/ReviewLedger";
-import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger.types";
+import type { ReviewLedgerSnapshot } from "../../domain/review/ReviewLedger";
 import {
   createOffice,
   createTaskpaneDocument,
@@ -19,6 +19,7 @@ import {
   importTaskpaneRuntime,
 } from "./TaskpaneRuntimeTestHelper";
 
+/** Apply result of an analysis that applied one suggestion and left it pending in the document. */
 const APPLIED = {
   successCount: 1,
   failedSuggestions: [],
@@ -39,6 +40,7 @@ const RETRIED_SNAPSHOT: DocumentSnapshot = {
   ],
 };
 
+/** Builds the ledger snapshot a previous session left in the document. */
 function storedSnapshot(
   analysisId: string,
   ids: string[],
@@ -55,6 +57,7 @@ function storedSnapshot(
     .toSnapshot();
 }
 
+/** Lists the `analysis/suggestion:kind` ids of the last ledger snapshot that was saved. */
 function lastSavedIds(mocks: ReturnType<typeof getTaskpaneMocks>): string[] {
   const calls = mocks.ledgerSave.mock.calls;
   const snapshot = calls[calls.length - 1][0] as ReviewLedgerSnapshot;
