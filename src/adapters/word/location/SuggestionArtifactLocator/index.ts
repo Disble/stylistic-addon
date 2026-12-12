@@ -1,0 +1,1 @@
+export { SuggestionArtifactLocator } from "./SuggestionArtifactLocator";

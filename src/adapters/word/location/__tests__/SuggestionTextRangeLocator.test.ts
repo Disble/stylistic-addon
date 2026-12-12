@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
-import type { TextLocator } from "../../WordTextLocatorContext.types";
+import type { TextLocator } from "../../WordTextLocatorContext";
 import { SuggestionTextRangeLocator } from "../SuggestionTextRangeLocator";
 
+/** Suggestion the range locator tests search for. */
 const suggestion: Suggestion = {
   id: "s1",
   context: "Contexto con texto original.",

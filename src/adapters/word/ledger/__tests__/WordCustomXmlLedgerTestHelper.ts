@@ -2,6 +2,7 @@ import { vi } from "vitest";
 
 import { installWordWithContext } from "../../__tests__/WordAdapterTestHelper";
 
+/** Custom XML part as the fake store keeps it. */
 interface StoredPart {
   id: string;
   namespaceUri: string;

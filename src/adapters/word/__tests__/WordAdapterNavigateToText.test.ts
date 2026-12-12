@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WordAdapter } from "../WordAdapter";
-import type { TextLocator } from "../WordTextLocatorContext.types";
+import type { TextLocator } from "../WordTextLocatorContext";
 import {
   installRejectingWord,
   installWordWithContext,
@@ -9,6 +9,7 @@ import {
   makeSuggestion,
 } from "./WordAdapterActionTestHelper";
 
+/** Range type the text locator resolves to. */
 type LocatedRange = Awaited<ReturnType<NonNullable<TextLocator["locate"]>>>;
 
 describe("WordAdapter.navigateToText", () => {

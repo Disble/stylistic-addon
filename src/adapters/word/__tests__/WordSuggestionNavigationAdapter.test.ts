@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TextLocator } from "../WordTextLocatorContext.types";
+import type { TextLocator } from "../WordTextLocatorContext";
 import { installWordWithContext, makeSuggestion } from "./WordAdapterActionTestHelper";
 import { WordSuggestionNavigationAdapter } from "../WordSuggestionNavigationAdapter";
 

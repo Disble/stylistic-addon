@@ -1,5 +1,5 @@
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
-import type { TextLocator } from "../WordTextLocatorContext.types";
+import type { TextLocator } from "../WordTextLocatorContext";
 
 /**
  * Finds a suggestion's anchor in the document by its text, without changing

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installRejectingWord } from "./WordAdapterTestHelper";
 import { WordAdapter } from "../WordAdapter";
 
+/** Pending comment fixture inserted by the tests. */
 const COMMENTS = [{ suggestionId: "s-1", tag: "stylistic:track-change:s-1", content: "c" }];
 
 describe("WordAdapter.insertPendingComments", () => {

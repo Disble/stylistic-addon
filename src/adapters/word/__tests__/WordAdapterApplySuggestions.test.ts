@@ -4,7 +4,7 @@ import {
   createParagraphHost,
   makeSnapshotParagraph,
   makeTarget,
-} from "../location/__tests__/ParagraphTargetLocatorTestHelper";
+} from "../location/ParagraphTargetLocator/__tests__/ParagraphTargetLocatorTestHelper";
 // The helper registers the command mock, so it is imported before the adapter.
 import { getCommandMocks, installWordWithContext } from "./WordAdapterTestHelper";
 import { WordAdapter } from "../WordAdapter";
