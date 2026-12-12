@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpClient } from "../../../infrastructure/http/HttpClient";
 import { HubFeedbackAdapter } from "../HubFeedbackAdapter";
 
+/** Fetch stub shape that records each request the adapter makes. */
 type FetchMock = ReturnType<typeof vi.fn> & typeof fetch;
 
+/** Hub API v1 base URL the adapter under test targets. */
 const BASE_URL = "https://localhost:3000/api/v1";
 
 describe("HubFeedbackAdapter", () => {

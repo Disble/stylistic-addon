@@ -7,6 +7,10 @@
  * hub's per-chunk results map back to the add-in's chunks. Suggestion ids are
  * issued by the hub and stay unique for good.
  *
+ * The document's title goes with the analysis only to a hub that accepts it:
+ * an older hub refuses a request that carries `title`, so the hub's version is
+ * read first, and the title is left out when that version cannot be read.
+ *
  * Every refusal is translated into `AnalysisRequestError` carrying the hub's
  * problem `detail`, so the taskpane can show the real cause.
  *
@@ -18,11 +22,16 @@ import type {
   AnalysisRequest,
   AnalysisSnapshot,
   ChunkAnalysisResult,
-} from "../../domain/analysis/Analysis.types";
-import { AnalysisRequestError } from "../../domain/analysis/AnalysisRequestError";
-import type { IAnalysisPort } from "../../domain/ports";
-import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
-import type { HttpClient } from "../../infrastructure/http/HttpClient";
+} from "../../../domain/analysis/Analysis.types";
+import { AnalysisRequestError } from "../../../domain/analysis/AnalysisRequestError";
+import type { IAnalysisPort } from "../../../domain/ports";
+import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
+import type { HttpClient } from "../../../infrastructure/http/HttpClient";
+import {
+  HUB_ANALYSIS_TITLE_MAX_LENGTH,
+  HUB_ANALYSIS_TITLE_MIN_VERSION,
+} from "./HubAnalysisAdapter.constants";
+import { isHubVersionAtLeast } from "./HubAnalysisAdapter.helpers";
 import type {
   HubAnalysis,
   HubAnalysisRequestBody,
@@ -30,7 +39,7 @@ import type {
   HubStatus,
   HubSuggestion,
 } from "./HubAnalysisAdapter.types";
-import { readHubErrorDetail, readHubErrorStatus } from "./HubProblemParser.helpers";
+import { readHubErrorDetail, readHubErrorStatus } from "../HubProblemParser.helpers";
 
 /** Talks to the hub's analysis resources on behalf of the pipeline. */
 export class HubAnalysisAdapter implements IAnalysisPort {
@@ -53,8 +62,10 @@ export class HubAnalysisAdapter implements IAnalysisPort {
 
   /** Starts one analysis for every chunk of the request. */
   async startAnalysis(request: AnalysisRequest): Promise<AnalysisSnapshot> {
+    const title = await this.titleTheHubAccepts(request.documentTitle);
     const body: HubAnalysisRequestBody = {
       genre: request.genre,
+      ...(title === undefined ? {} : { title }),
       chunks: request.chunks.map((chunk) => ({ id: String(chunk.index), text: chunk.text })),
     };
     const path = `/documents/${encodeURIComponent(request.documentUuid)}/analyses`;
@@ -72,6 +83,22 @@ export class HubAnalysisAdapter implements IAnalysisPort {
   async cancelAnalysis(analysisId: string): Promise<void> {
     const path = `/analyses/${encodeURIComponent(analysisId)}/cancel`;
     await this.call(() => this.http.post<HubAnalysis>(path, undefined));
+  }
+
+  /** Returns the title to send, or undefined when there is none or the hub would refuse it. */
+  private async titleTheHubAccepts(documentTitle: string | undefined): Promise<string | undefined> {
+    if (!documentTitle) {
+      return undefined;
+    }
+
+    try {
+      const status = await this.http.get<HubStatus>("/status");
+      return isHubVersionAtLeast(status.version, HUB_ANALYSIS_TITLE_MIN_VERSION)
+        ? documentTitle.slice(0, HUB_ANALYSIS_TITLE_MAX_LENGTH)
+        : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Runs a hub request, translating any failure into `AnalysisRequestError`. */

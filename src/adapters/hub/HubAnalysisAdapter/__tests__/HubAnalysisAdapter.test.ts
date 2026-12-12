@@ -1,15 +1,19 @@
 /* global RequestInit */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AnalysisRequestError } from "../../../domain/analysis/AnalysisRequestError";
-import type { AnalysisRequest } from "../../../domain/analysis/Analysis.types";
-import { HttpClient } from "../../../infrastructure/http/HttpClient";
+import { AnalysisRequestError } from "../../../../domain/analysis/AnalysisRequestError";
+import type { AnalysisRequest } from "../../../../domain/analysis/Analysis.types";
+import { HttpClient } from "../../../../infrastructure/http/HttpClient";
 import { HubAnalysisAdapter } from "../HubAnalysisAdapter";
 
+/** Fetch stub shape that records each request the adapter makes. */
 type FetchMock = ReturnType<typeof vi.fn> & typeof fetch;
 
+/** Hub API v1 base URL the adapter under test targets. */
 const BASE_URL = "https://localhost:3000/api/v1";
+/** Document identifier used in every request and route. */
 const DOCUMENT_UUID = "11111111-1111-4111-8111-111111111111";
 
+/** Builds a JSON hub response with the given status and body. */
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -17,6 +21,7 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
+/** Builds an RFC 9457 problem response like the hub's refusals. */
 function problemResponse(status: number, code: string, detail: string): Response {
   return new Response(JSON.stringify({ type: "about:blank", title: code, status, detail, code }), {
     status,
@@ -24,6 +29,7 @@ function problemResponse(status: number, code: string, detail: string): Response
   });
 }
 
+/** Builds a hub analysis resource, with fields overridable per test. */
 function hubAnalysis(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: "8e0f8a52-6c1f-4a7e-9d43-1b6b1f1d2c3a",
@@ -70,6 +76,7 @@ function hubAnalysis(overrides: Record<string, unknown> = {}): Record<string, un
   };
 }
 
+/** Builds a one-chunk analysis request for the test document. */
 function makeRequest(): AnalysisRequest {
   return {
     documentUuid: DOCUMENT_UUID,
@@ -207,6 +214,83 @@ describe("HubAnalysisAdapter", () => {
           },
         ],
       });
+    });
+
+    it("sends the document title to a hub that accepts it, after reading the hub's version", async () => {
+      fetchImpl
+        .mockResolvedValueOnce(jsonResponse(200, { version: "1.3.0", analysis: { ready: true } }))
+        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+
+      await adapter.startAnalysis({ ...makeRequest(), documentTitle: "Chapter 3" });
+
+      const [statusUrl, statusInit] = fetchImpl.mock.calls[0] as [string, RequestInit];
+      expect(statusUrl).toBe(`${BASE_URL}/status`);
+      expect(statusInit.method).toBe("GET");
+      const { url, init } = lastCall();
+      expect(url).toBe(`${BASE_URL}/documents/${DOCUMENT_UUID}/analyses`);
+      expect(JSON.parse(init.body as string)).toEqual({
+        genre: "narrativa-literaria",
+        title: "Chapter 3",
+        chunks: [
+          { id: "0", text: "Era una vez un texto." },
+          { id: "1", text: "Segundo fragmento." },
+        ],
+      });
+    });
+
+    it.each([
+      ["1.3.0", true],
+      ["1.3.1", true],
+      ["1.10.0", true],
+      ["2.0.0", true],
+      ["1.2.1", false],
+      ["1.3.0-beta.1", false],
+      ["0.9.9", false],
+      ["dev", false],
+    ])("with a %s hub sends the title: %s", async (version, sendsTitle) => {
+      fetchImpl
+        .mockResolvedValueOnce(jsonResponse(200, { version, analysis: { ready: true } }))
+        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+
+      await adapter.startAnalysis({ ...makeRequest(), documentTitle: "Chapter 3" });
+
+      const body = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
+      expect("title" in body).toBe(sendsTitle);
+    });
+
+    it("leaves the title out and still starts the analysis when the hub's version cannot be read", async () => {
+      fetchImpl
+        .mockResolvedValueOnce(problemResponse(500, "internal", "Status unavailable"))
+        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis({ status: "running" })));
+
+      const snapshot = await adapter.startAnalysis({
+        ...makeRequest(),
+        documentTitle: "Chapter 3",
+      });
+
+      const body = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
+      expect(body).not.toHaveProperty("title");
+      expect(snapshot.status).toBe("running");
+    });
+
+    it("cuts a title longer than the hub accepts to its first 255 characters", async () => {
+      fetchImpl
+        .mockResolvedValueOnce(jsonResponse(200, { version: "1.3.0", analysis: { ready: true } }))
+        .mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+
+      await adapter.startAnalysis({ ...makeRequest(), documentTitle: "a".repeat(300) });
+
+      const body = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
+      expect(body.title).toBe("a".repeat(255));
+    });
+
+    it("does not read the hub's version when the document has no title", async () => {
+      fetchImpl.mockResolvedValueOnce(jsonResponse(202, hubAnalysis()));
+
+      await adapter.startAnalysis(makeRequest());
+
+      expect(fetchImpl).toHaveBeenCalledOnce();
+      expect(JSON.parse(lastCall().init.body as string)).not.toHaveProperty("title");
     });
 
     it("throws the problem detail and status when the hub refuses", async () => {

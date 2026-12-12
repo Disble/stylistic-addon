@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HttpClient } from "../../../infrastructure/http/HttpClient";
-import { HttpError } from "../../../infrastructure/http/HttpError";
-import { UserCorrectionPreferencesError } from "../../../domain/user-preferences/UserCorrectionPreferencesError";
+import { HttpClient } from "../../../../infrastructure/http/HttpClient";
+import { HttpError } from "../../../../infrastructure/http/HttpError";
+import { UserCorrectionPreferencesError } from "../../../../domain/user-preferences/UserCorrectionPreferencesError";
 import { HubUserCorrectionPreferencesAdapter } from "../HubUserCorrectionPreferencesAdapter";
 
+/** Fetch stub shape that records each request the adapter makes. */
 type FetchMock = ReturnType<typeof vi.fn> & typeof fetch;
 
+/** Creates an empty fetch stub the tests program per case. */
 function createFetchMock(): FetchMock {
   return vi.fn() as unknown as FetchMock;
 }
 
+/** Builds a JSON hub response with the given status and body. */
 function makeJsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -17,6 +20,7 @@ function makeJsonResponse(status: number, body: unknown): Response {
   });
 }
 
+/** Builds the adapter over an HTTP client that uses the given fetch stub. */
 function makeAdapter(fetchImpl: FetchMock): HubUserCorrectionPreferencesAdapter {
   const httpClient = new HttpClient({ baseUrl: "http://api.example", fetchImpl });
   return new HubUserCorrectionPreferencesAdapter(httpClient);
@@ -245,6 +249,19 @@ describe("HubUserCorrectionPreferencesAdapter — error normalization helper", (
 
     await expect(adapter.load()).rejects.toMatchObject({
       reason: "unauthenticated",
+    });
+  });
+});
+
+describe("HubUserCorrectionPreferencesAdapter — non-Error rejections", () => {
+  it("maps a thrown non-Error value to an unknown reason without detail", async () => {
+    const httpClient = {
+      get: vi.fn().mockRejectedValue("just a string"),
+      put: vi.fn(),
+    } as unknown as HttpClient;
+
+    await expect(new HubUserCorrectionPreferencesAdapter(httpClient).load()).rejects.toMatchObject({
+      reason: "unknown",
     });
   });
 });

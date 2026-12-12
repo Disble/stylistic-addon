@@ -1,4 +1,4 @@
-import type { ReportedApplyFailureReason } from "../../domain/DocumentApplication.types";
+import type { ReportedApplyFailureReason } from "../../../domain/DocumentApplication.types";
 
 /** Word host details sent with each report (`Office.context.diagnostics`). */
 export type ApplyFailureHostInfo = {

@@ -86,6 +86,3 @@ export class ConsoleApplySuggestionObservabilityAdapter {
     console.log(`🔎 [ApplySuggestionCommand] "${commandId}": resolver ${label}`, diagnostics);
   }
 }
-
-/** Shared console apply-suggestion observability adapter. */
-export const applySuggestionObservability = new ConsoleApplySuggestionObservabilityAdapter();

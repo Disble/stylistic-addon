@@ -13,9 +13,9 @@
  * @module HubApplyFailureDiagnosticsAdapter
  */
 
-import type { ApplyFailureReport } from "../../domain/DocumentApplication.types";
-import type { IApplyFailureDiagnosticsPort } from "../../domain/ports";
-import type { HttpClient } from "../../infrastructure/http/HttpClient";
+import type { ApplyFailureReport } from "../../../domain/DocumentApplication.types";
+import type { IApplyFailureDiagnosticsPort } from "../../../domain/ports";
+import type { HttpClient } from "../../../infrastructure/http/HttpClient";
 import {
   APPLY_FAILURE_APPLIED_BEFORE_MAX_COUNT,
   APPLY_FAILURE_LABEL_MAX_LENGTH,
@@ -28,7 +28,7 @@ import type {
   ApplyFailureRequestBody,
   ApplyFailureRuntimeInfo,
 } from "./HubApplyFailureDiagnosticsAdapter.types";
-import { readHubErrorDetail } from "./HubProblemParser.helpers";
+import { readHubErrorDetail } from "../HubProblemParser.helpers";
 
 /** Sends non-blocking apply-failure reports to the hub's diagnostics log. */
 export class HubApplyFailureDiagnosticsAdapter implements IApplyFailureDiagnosticsPort {

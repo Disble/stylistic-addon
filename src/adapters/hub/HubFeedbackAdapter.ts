@@ -12,7 +12,7 @@
  */
 
 import type { IFeedbackPort } from "../../domain/ports";
-import type { FeedbackPayload } from "../../domain/suggestion/SuggestionResolutionWorkflow.types";
+import type { FeedbackPayload } from "../../domain/suggestion/SuggestionResolutionWorkflow";
 import type { HttpClient } from "../../infrastructure/http/HttpClient";
 import { readHubErrorDetail } from "./HubProblemParser.helpers";
 

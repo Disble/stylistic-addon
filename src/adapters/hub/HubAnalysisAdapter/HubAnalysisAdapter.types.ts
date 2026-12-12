@@ -1,6 +1,9 @@
-import type { AnalysisStatus, ChunkAnalysisStatus } from "../../domain/analysis/Analysis.types";
-import type { AnalysisProfileId } from "../../domain/Profile.types";
-import type { SuggestionSeverity, SuggestionType } from "../../domain/suggestion/Suggestion.types";
+import type { AnalysisStatus, ChunkAnalysisStatus } from "../../../domain/analysis/Analysis.types";
+import type { AnalysisProfileId } from "../../../domain/Profile.types";
+import type {
+  SuggestionSeverity,
+  SuggestionType,
+} from "../../../domain/suggestion/Suggestion.types";
 
 /** `GET /status` response. */
 export interface HubStatus {
@@ -14,6 +17,7 @@ export interface HubStatus {
 /** `POST /documents/{documentId}/analyses` request body. */
 export interface HubAnalysisRequestBody {
   genre: AnalysisProfileId;
+  title?: string;
   chunks: Array<{ id: string; text: string }>;
 }
 

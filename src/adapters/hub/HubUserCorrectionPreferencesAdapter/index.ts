@@ -1,0 +1,1 @@
+export { HubUserCorrectionPreferencesAdapter } from "./HubUserCorrectionPreferencesAdapter";

@@ -1,11 +1,14 @@
 /* global RequestInit */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HttpClient } from "../../../infrastructure/http/HttpClient";
+import { HttpClient } from "../../../../infrastructure/http/HttpClient";
 import { HubApplyFailureDiagnosticsAdapter } from "../HubApplyFailureDiagnosticsAdapter";
 
+/** Fetch stub shape that records each request the adapter makes. */
 type FetchMock = ReturnType<typeof vi.fn> & typeof fetch;
 
+/** Hub API v1 base URL the adapter under test targets. */
 const BASE_URL = "https://localhost:3000/api/v1";
+/** Apply-failure report posted by the tests. */
 const REPORT = {
   suggestionId: "0123456789abcdef",
   documentId: "8f14e45f-ceea-467a-a866-051b5c2b1b1a",

@@ -17,15 +17,15 @@ import type {
   ApplySuggestionsResult,
   PendingSuggestionComment,
 } from "../../domain/DocumentApplication.types";
-import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents.types";
+import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents";
 import type { IDocumentPort, IResolutionObservabilityPort } from "../../domain/ports";
-import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine.types";
+import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine";
 import type { SelectionSnapshot } from "../../domain/selection/SelectionSnapshot.types";
 import type {
   Suggestion,
   SuggestionNavigationResult,
 } from "../../domain/suggestion/Suggestion.types";
-import type { SuggestionActionResult } from "../../domain/suggestion/SuggestionResolutionWorkflow.types";
+import type { SuggestionActionResult } from "../../domain/suggestion/SuggestionResolutionWorkflow";
 import type { TextSource } from "../../domain/TextSource.types";
 import { NoopResolutionObservabilityAdapter } from "../observability/NoopResolutionObservabilityAdapter";
 import { PendingCommentExecutor } from "./apply-comments/PendingCommentExecutor";
@@ -35,7 +35,7 @@ import { ResolveSuggestionCommand } from "./resolve-suggestion/ResolveSuggestion
 import { WordSelectionMonitorAdapter } from "./WordSelectionMonitorAdapter";
 import { WordSuggestionNavigationAdapter } from "./WordSuggestionNavigationAdapter";
 import { WordDocumentIdentityAdapter } from "./WordDocumentIdentityAdapter";
-import type { TextLocator } from "./WordTextLocatorContext.types";
+import type { TextLocator } from "./WordTextLocatorContext";
 import { getDefaultTextLocator } from "./WordTextLocatorContext";
 import { WordTextSourceAdapter } from "./WordTextSourceAdapter";
 import { WordTrackChangesAdapter } from "./WordTrackChangesAdapter";

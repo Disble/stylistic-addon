@@ -6,18 +6,21 @@ import {
 } from "../../../infrastructure/config";
 import { OfficeUserPreferencesAdapter } from "../OfficeUserPreferencesAdapter";
 
+/** Stand-in for the `OfficeRuntime.storage` key-value API. */
 type StorageMock = {
   getItem: ReturnType<typeof vi.fn>;
   setItem: ReturnType<typeof vi.fn>;
   removeItem: ReturnType<typeof vi.fn>;
 };
 
+/** Installs, or removes when undefined, the `OfficeRuntime` global the adapter reads. */
 function installOfficeRuntime(storage: StorageMock | undefined): void {
   (globalThis as unknown as { OfficeRuntime?: { storage?: StorageMock } }).OfficeRuntime = storage
     ? { storage }
     : undefined;
 }
 
+/** Creates a storage stand-in whose methods are vitest stubs. */
 function makeStorageMock(): StorageMock {
   return {
     getItem: vi.fn(),

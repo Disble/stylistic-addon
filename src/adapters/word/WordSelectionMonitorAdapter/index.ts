@@ -1,0 +1,1 @@
+export { WordSelectionMonitorAdapter } from "./WordSelectionMonitorAdapter";

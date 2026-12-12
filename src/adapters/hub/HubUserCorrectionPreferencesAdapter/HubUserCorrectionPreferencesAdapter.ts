@@ -1,12 +1,12 @@
 /* global console */
 
-import type { IUserCorrectionPreferencesPort } from "../../domain/ports";
-import type { UserCorrectionPreferences } from "../../domain/user-preferences/UserCorrectionPreferences.types";
-import { UserCorrectionPreferencesError } from "../../domain/user-preferences/UserCorrectionPreferencesError";
-import type { HttpClient } from "../../infrastructure/http/HttpClient";
-import { HttpError } from "../../infrastructure/http/HttpError";
+import type { IUserCorrectionPreferencesPort } from "../../../domain/ports";
+import type { UserCorrectionPreferences } from "../../../domain/user-preferences/UserCorrectionPreferences.types";
+import { UserCorrectionPreferencesError } from "../../../domain/user-preferences/UserCorrectionPreferencesError";
+import type { HttpClient } from "../../../infrastructure/http/HttpClient";
+import { HttpError } from "../../../infrastructure/http/HttpError";
 import { HUB_PREFERENCES_PATH } from "./HubUserCorrectionPreferencesAdapter.constants";
-import { readHubErrorDetail } from "./HubProblemParser.helpers";
+import { readHubErrorDetail } from "../HubProblemParser.helpers";
 
 /**
  * Hub-backed implementation of {@link IUserCorrectionPreferencesPort}
