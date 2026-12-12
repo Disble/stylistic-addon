@@ -1,11 +1,14 @@
-import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine.types";
-import type { SuggestionActionResult } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
 import type { CommentOnlySuggestionResolver } from "./CommentOnlySuggestionResolver";
 import type { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";
 import type { ResolveSuggestionOutcome } from "./ResolutionContext";
 import type { ResolutionObservabilityReporter } from "./ResolutionObservabilityAdapter";
 import type { ResolveSuggestionResultFactory } from "./ResolveSuggestionResultFactory";
 import type { SuggestionLocator } from "./SuggestionLocator";
+import {
+  buildCcNotFoundOutcome,
+  locateWithReviewState,
+  toResolveSuggestionOutcome,
+} from "./ResolveSuggestionOutcomeBuilder";
 
 /**
  * Orchestrates the dedicated comment-only resolution branch.
@@ -25,19 +28,13 @@ export class ResolveSuggestionCommentOnlyOrchestrator {
 
   /** Runs the full comment-only workflow inside the active Word batch. */
   async execute(context: Word.RequestContext): Promise<ResolveSuggestionOutcome> {
-    await this.observabilityReporter.emitPhase("locate", "started", {
-      suggestionType: "comment-only",
-    });
-
-    const { candidates, selectedCc, locateStatus } =
-      await this.locator.locateCommentOnlyArtifacts(context);
-    const pendingBefore = await this.stateInspector.inspect(context);
-
-    await this.observabilityReporter.emitPhase("locate", selectedCc ? "succeeded" : "failed", {
-      candidateCount: candidates.length,
-      selectedCcFound: Boolean(selectedCc),
-      locateStatus,
-    });
+    const { selectedCc, locateStatus, pendingBefore } = await locateWithReviewState(
+      context,
+      this.observabilityReporter,
+      this.stateInspector,
+      "comment-only",
+      (ctx) => this.locator.locateCommentOnlyArtifacts(ctx)
+    );
 
     if (locateStatus === "ambiguous-location") {
       const result = await this.resultFactory.buildObservationFailureResult(
@@ -45,17 +42,11 @@ export class ResolveSuggestionCommentOnlyOrchestrator {
         locateStatus,
         pendingBefore
       );
-      return this.toOutcome(result, pendingBefore);
+      return toResolveSuggestionOutcome(result, pendingBefore);
     }
 
     if (!selectedCc) {
-      return {
-        status: "cc-not-found",
-        trackedChangesAffected: 0,
-        commentDeleted: false,
-        pendingBefore,
-        pendingAfter: pendingBefore,
-      };
+      return buildCcNotFoundOutcome(pendingBefore);
     }
 
     const colocatedComment = await this.locator.findColocatedStylisticComment(context, selectedCc);
@@ -66,23 +57,6 @@ export class ResolveSuggestionCommentOnlyOrchestrator {
       pendingBefore,
     });
 
-    return this.toOutcome(result, pendingBefore);
-  }
-
-  /** Keeps the command-facing internal outcome shape stable. */
-  private toOutcome(
-    result: SuggestionActionResult,
-    pendingBefore: DocumentReviewState
-  ): ResolveSuggestionOutcome {
-    return {
-      status: result.status,
-      trackedChangesAffected: result.trackedChangesAffected,
-      commentDeleted: result.commentDeleted,
-      pendingBefore,
-      pendingAfter: result.pendingAfter,
-      error: result.error,
-      executionReport: result.executionReport,
-      ...(result.cleanupPreview ? { cleanupPreview: result.cleanupPreview } : {}),
-    };
+    return toResolveSuggestionOutcome(result, pendingBefore);
   }
 }

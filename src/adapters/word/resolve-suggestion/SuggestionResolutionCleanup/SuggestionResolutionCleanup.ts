@@ -1,11 +1,11 @@
 import {
   STYLISTIC_OPERATIONAL_WRAPPER_TAG_PREFIX,
   STYLISTIC_TAG_PREFIX,
-} from "../../../infrastructure/config";
-import type { CleanupPreview } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
-import { stringifyUnknownError } from "../../../infrastructure/errors/UnknownError.helpers";
-import { computeCleanupPreview } from "../cleanup/CommentCleanup";
-import type { ColocatedCommentContext } from "./ResolutionContext";
+} from "../../../../infrastructure/config";
+import type { CleanupPreview } from "../../../../domain/suggestion/SuggestionResolutionWorkflow";
+import { stringifyUnknownError } from "../../../../infrastructure/errors/UnknownError.helpers";
+import { computeCleanupPreview } from "../../cleanup/CommentCleanup";
+import type { ColocatedCommentContext } from "../ResolutionContext";
 import type { ResolvedTrackChangeMetadataCleanupResult } from "./SuggestionResolutionCleanup.types";
 
 /**

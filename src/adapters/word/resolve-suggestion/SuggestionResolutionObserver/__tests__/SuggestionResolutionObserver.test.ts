@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Suggestion } from "../../../../domain/suggestion/Suggestion.types";
+import type { Suggestion } from "../../../../../domain/suggestion/Suggestion.types";
 import {
   makeOperationalWrapperTag,
   makeOperationalWrapperTitle,
   makeResolveSuggestionContext,
-} from "../../__tests__/WordAdapterActionTestHelper";
-import { SuggestionLocator } from "../SuggestionLocator";
+} from "../../../__tests__/WordAdapterActionTestHelper";
+import { SuggestionLocator } from "../../SuggestionLocator";
 import { SuggestionResolutionObserver } from "../SuggestionResolutionObserver";
 
+/** Casts loosely typed fakes to the arguments the observer accepts. */
 function castToObservationArgs(
   context: ReturnType<typeof makeResolveSuggestionContext>,
   selectedCcOverride?: ReturnType<typeof makeResolveSuggestionContext>["_ccItems"][number]
@@ -19,6 +20,7 @@ function castToObservationArgs(
   };
 }
 
+/** Builds a track-change suggestion for the observer tests. */
 function makeTrackChangeSuggestion(): Suggestion {
   return {
     id: "chunk0-0",

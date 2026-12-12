@@ -1,13 +1,13 @@
-import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine.types";
+import type { DocumentReviewState } from "../../../../domain/review/DocumentReviewStateMachine";
 import type {
   ReplaceSuggestionIdentity,
   SuggestionObservationStatus,
-} from "../../../domain/suggestion/Suggestion.types";
+} from "../../../../domain/suggestion/Suggestion.types";
 import type {
   CleanupPreview,
   ResolutionExecutionReport,
   SuggestionActionResult,
-} from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
+} from "../../../../domain/suggestion/SuggestionResolutionWorkflow";
 
 /** Shared action label used by resolve-suggestion workflows. */
 export type ResolveSuggestionAction = "accept" | "reject";
@@ -58,7 +58,7 @@ export type ResolutionTrackedChangeCollection = {
 };
 
 /** One wrapper selected as part of an explicit operational replace group. */
-export type OperationalWrapperGroupMember = {
+type OperationalWrapperGroupMember = {
   cc: Word.ContentControl;
   identity: ReplaceSuggestionIdentity;
 };
@@ -70,32 +70,40 @@ export type OperationalWrapperGroup = {
   status: "single" | "contiguous" | "mixed" | "ambiguous";
 };
 
-/** Primitive debug metadata captured during observation for telemetry/logging. */
-export type ResolutionObservationDebugMetadata = {
+/** Which wrapper, title and comment the observation selected. */
+type ResolutionSelectionMetadata = {
   selectedCcTag?: string;
   selectedCcTitleKind?: string;
   selectedCommentFound?: boolean;
   observationStatus?: SuggestionObservationStatus;
   identityVersion?: string;
+};
+
+/** How many tracked changes each observed scope held. */
+type ResolutionTrackedChangeCounts = {
   ccTrackedChangesCount?: number;
   ccRangeTrackedChangesCount?: number;
   operationalAnchorTrackedChangesCount?: number;
-  operationalAnchorFound?: boolean;
   commentTrackedChangesCount?: number;
+};
+
+/** Operational anchor and wrapper-group facts of the observation. */
+type ResolutionWrapperMetadata = {
+  operationalAnchorFound?: boolean;
   wrapperGroupId?: string;
   wrapperGroupSize?: number;
   wrapperGroupStatus?: string;
 };
 
+/** Primitive debug metadata captured during observation for telemetry/logging. */
+export type ResolutionObservationDebugMetadata = ResolutionSelectionMetadata &
+  ResolutionTrackedChangeCounts &
+  ResolutionWrapperMetadata;
+
 /** Normalized resolution observation returned to the command orchestrator. */
-export type ResolutionObservation = {
+export type ResolutionObservation = Omit<ReplaceObservationContext, "identity"> & {
   selectedCc: Word.ContentControl;
   selectedComment: ColocatedCommentContext | null;
-  trackedChanges: Word.TrackedChange[];
-  trackedChangesCollection?: ResolutionTrackedChangeCollection;
-  observationStatus: SuggestionObservationStatus;
-  debugMetadata?: ResolutionObservationDebugMetadata;
-  group?: OperationalWrapperGroup;
 };
 
 /** Result of locating candidate artifacts for one suggestion. */

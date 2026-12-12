@@ -5,18 +5,22 @@ import type { ColocatedCommentContext } from "../ResolutionContext";
 import { ResolveSuggestionResultFactory } from "../ResolveSuggestionResultFactory";
 import type { SuggestionResolutionCleanup } from "../SuggestionResolutionCleanup";
 
+/** Review state before the resolution runs. */
 const pendingBefore = {
   pendingStylisticArtifacts: 1,
   hasPendingStylisticArtifacts: true,
   trackChangesActive: true,
 };
+/** Review state after the resolution runs. */
 const pendingAfter = {
   pendingStylisticArtifacts: 0,
   hasPendingStylisticArtifacts: false,
   trackChangesActive: true,
 };
+/** Cleanup preview the resolver reports. */
 const preview = { deletable: 0, kept: 3 };
 
+/** Options that shape the fake environment of one test. */
 type HarnessOptions = {
   ccSyncThrows?: boolean;
   colocatedComment?: ColocatedCommentContext | null;

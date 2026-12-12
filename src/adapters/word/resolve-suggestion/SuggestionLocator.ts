@@ -14,23 +14,34 @@ export class SuggestionLocator {
   async locateCommentOnlyArtifacts(
     context: Word.RequestContext
   ): Promise<LocatedSuggestionArtifacts> {
-    const result = await this.artifactLocator.locateCommentOnlyArtifact(context, this.suggestion);
-
-    console.log(
-      `🎯 [SuggestionLocator] comment-only lookup suggestionId="${this.suggestion.id}" candidates=${result.candidates.length} status=${result.locateStatus}`
+    return this.locateAndLog(
+      "comment-only lookup",
+      () => this.artifactLocator.locateCommentOnlyArtifact(context, this.suggestion),
+      () => ""
     );
-
-    return result;
   }
 
   /** Finds a single strict operational wrapper and rejects ambiguous duplicates before mutation. */
   async locateResolutionArtifacts(
     context: Word.RequestContext
   ): Promise<LocatedSuggestionArtifacts> {
-    const result = await this.artifactLocator.locateOperationalWrapper(context, this.suggestion);
+    return this.locateAndLog(
+      "strict operational lookup",
+      () => this.artifactLocator.locateOperationalWrapper(context, this.suggestion),
+      (result) => ` selected=${result.selectedCc ? 1 : 0}`
+    );
+  }
+
+  /** Runs one artifact lookup and logs its candidate count and status. */
+  private async locateAndLog(
+    label: string,
+    lookup: () => Promise<LocatedSuggestionArtifacts>,
+    describeSelection: (result: LocatedSuggestionArtifacts) => string
+  ): Promise<LocatedSuggestionArtifacts> {
+    const result = await lookup();
 
     console.log(
-      `🎯 [SuggestionLocator] strict operational lookup suggestionId="${this.suggestion.id}" candidates=${result.candidates.length} selected=${result.selectedCc ? 1 : 0} status=${result.locateStatus}`
+      `🎯 [SuggestionLocator] ${label} suggestionId="${this.suggestion.id}" candidates=${result.candidates.length}${describeSelection(result)} status=${result.locateStatus}`
     );
 
     return result;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SuggestionResolutionCleanup } from "../SuggestionResolutionCleanup";
-import type { ColocatedCommentContext } from "../ResolutionContext";
+import type { ColocatedCommentContext } from "../../ResolutionContext";
 
 /**
  * Builds a minimal Word.RequestContext stub for cleanup tests. The sync
@@ -23,6 +23,7 @@ function buildContextStub(): {
   return { context, syncMock };
 }
 
+/** Fake tracked change inside the cleanup document graph. */
 type CleanupGraphTrackedChange = {
   id: string;
   source: "stylistic" | "foreign-review";
@@ -30,6 +31,7 @@ type CleanupGraphTrackedChange = {
   reject: ReturnType<typeof vi.fn>;
 };
 
+/** Fake content control inside the cleanup document graph. */
 type CleanupGraphContentControl = {
   id: string;
   role: "operational-wrapper" | "inserted-side" | "foreign";
@@ -39,6 +41,7 @@ type CleanupGraphContentControl = {
   delete: ReturnType<typeof vi.fn>;
 };
 
+/** Fake comment inside the cleanup document graph. */
 type CleanupGraphComment = {
   id: string;
   label: string;
@@ -48,12 +51,14 @@ type CleanupGraphComment = {
   delete: ReturnType<typeof vi.fn>;
 };
 
+/** Fake document made of tracked changes, content controls and comments. */
 type CleanupDocumentGraph = {
   comments: CleanupGraphComment[];
   contentControls: CleanupGraphContentControl[];
   trackedChanges: CleanupGraphTrackedChange[];
 };
 
+/** Cleanup wired to a fake document graph plus the spies the tests assert on. */
 type IntegratedCleanupHarness = {
   context: Word.RequestContext;
   graph: CleanupDocumentGraph;
@@ -205,6 +210,7 @@ function buildIntegratedCleanupHarness(): IntegratedCleanupHarness {
   };
 }
 
+/** Builds a colocated comment whose deletion runs the given callback. */
 function makeColocatedComment(deleteImpl: () => void = () => undefined): ColocatedCommentContext {
   return {
     comment: { delete: vi.fn(deleteImpl) } as unknown as Word.Comment,

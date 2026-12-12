@@ -2,7 +2,7 @@
 
 import type { IResolutionObservabilityPort } from "../../../domain/ports";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
-import type { SuggestionActionResult } from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
+import type { SuggestionActionResult } from "../../../domain/suggestion/SuggestionResolutionWorkflow";
 import { NoopResolutionObservabilityAdapter } from "../../observability/NoopResolutionObservabilityAdapter";
 import { CommentOnlySuggestionResolver } from "./CommentOnlySuggestionResolver";
 import { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";

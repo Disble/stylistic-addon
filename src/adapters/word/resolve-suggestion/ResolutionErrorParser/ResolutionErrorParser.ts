@@ -1,7 +1,7 @@
 import {
   readUnknownRecordProperty,
   stringifyUnknownError,
-} from "../../../infrastructure/errors/UnknownError.helpers";
+} from "../../../../infrastructure/errors/UnknownError.helpers";
 import type { SerializedOfficeErrorDiagnostics } from "./ResolutionErrorParser.types";
 
 /** Converts unknown runtime errors into safe diagnostic objects for logs and observability. */

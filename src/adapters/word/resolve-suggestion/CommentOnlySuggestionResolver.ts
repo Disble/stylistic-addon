@@ -1,8 +1,8 @@
-import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine.types";
+import type { DocumentReviewState } from "../../../domain/review/DocumentReviewStateMachine";
 import type {
   CleanupPreview,
   SuggestionActionResult,
-} from "../../../domain/suggestion/SuggestionResolutionWorkflow.types";
+} from "../../../domain/suggestion/SuggestionResolutionWorkflow";
 import type { DocumentReviewStateInspector } from "./DocumentReviewStateInspector";
 import type { CommentOnlyResolutionRequest } from "./ResolutionContext";
 import type { ResolveSuggestionResultFactory } from "./ResolveSuggestionResultFactory";

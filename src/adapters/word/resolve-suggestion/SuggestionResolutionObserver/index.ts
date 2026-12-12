@@ -1,0 +1,1 @@
+export { SuggestionResolutionObserver } from "./SuggestionResolutionObserver";

@@ -2,20 +2,20 @@ import type {
   ReplaceSuggestionIdentity,
   Suggestion,
   SuggestionObservationStatus,
-} from "../../../domain/suggestion/Suggestion.types";
+} from "../../../../domain/suggestion/Suggestion.types";
 import {
   isValidOperationalReplaceIdentity,
   parseReplaceIdentityTitle,
-} from "../ReplaceIdentityParser";
-import { OperationalWrapperGroupResolver } from "./OperationalWrapperGroupResolver";
+} from "../../ReplaceIdentityParser";
+import { OperationalWrapperGroupResolver } from "../OperationalWrapperGroupResolver";
 import type {
   ColocatedCommentContext,
   ReplaceObservationContext,
   ResolutionObservation,
   ResolutionObservationDebugMetadata,
   ResolutionTrackedChangeCollection,
-} from "./ResolutionContext";
-import type { SuggestionLocator } from "./SuggestionLocator";
+} from "../ResolutionContext";
+import type { SuggestionLocator } from "../SuggestionLocator";
 import type { ReplaceTrackedChangeSide } from "./SuggestionResolutionObserver.types";
 
 /**

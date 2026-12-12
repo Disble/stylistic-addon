@@ -11,14 +11,17 @@ import type { SuggestionLocator } from "../SuggestionLocator";
 import type { SuggestionResolutionCleanup } from "../SuggestionResolutionCleanup";
 import type { SuggestionResolutionObserver } from "../SuggestionResolutionObserver";
 
+/** Review state before the resolution runs. */
 const pendingBefore = {
   pendingStylisticArtifacts: 1,
   hasPendingStylisticArtifacts: true,
   trackChangesActive: true,
 };
 
+/** Cleanup preview reported after the resolution. */
 const previewAfter = { deletable: 0, kept: 2 };
 
+/** Review state after the resolution runs. */
 const pendingAfter = {
   pendingStylisticArtifacts: 0,
   hasPendingStylisticArtifacts: false,
@@ -39,6 +42,7 @@ function makeTrackChangeSuggestion(): Suggestion {
   };
 }
 
+/** Builds a suggestion that only deletes text. */
 function makeDeleteOnlySuggestion(): Suggestion {
   return {
     ...makeTrackChangeSuggestion(),
@@ -49,6 +53,7 @@ function makeDeleteOnlySuggestion(): Suggestion {
   };
 }
 
+/** Builds a suggestion that only changes formatting. */
 function makeFormattingSuggestion(): Suggestion {
   return {
     ...makeTrackChangeSuggestion(),
@@ -356,6 +361,7 @@ describe("ResolveSuggestionTrackChangeOrchestrator metadata cleanup", () => {
   });
 });
 
+/** Options that shape the fake environment of one test. */
 type HarnessOptions = {
   executeThrows?: boolean;
   metadataFails?: boolean;
