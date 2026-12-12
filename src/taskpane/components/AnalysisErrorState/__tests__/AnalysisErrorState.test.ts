@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisErrorState } from "../AnalysisErrorState";
 
+/** Renders the error state to static markup for the given retry kind. */
 function renderAnalysisErrorState(retryKind: "full-retry" | "retry-query"): string {
   return renderToStaticMarkup(
     React.createElement(AnalysisErrorState, {

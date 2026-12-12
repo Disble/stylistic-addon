@@ -1,4 +1,5 @@
 import type { AnalysisProfileId } from "../../../domain/Profile.types";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Selectable editorial profile option shown in the analyze section. */
 export type AnalysisProfileOption = Readonly<{
@@ -15,8 +16,4 @@ export type AnalysisProfileSectionProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the analysis-profile section. */
-export type AnalysisProfileSectionClasses = Readonly<{
-  root: string;
-  field: string;
-  dropdown: string;
-}>;
+export type AnalysisProfileSectionClasses = ClassSlots<"root" | "field" | "dropdown">;

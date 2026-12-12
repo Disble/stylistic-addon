@@ -1,5 +1,6 @@
 import type * as React from "react";
-import type { TaskpaneAnalysisErrorState } from "../../TaskpaneShellStore.types";
+import type { TaskpaneAnalysisErrorState } from "../../TaskpaneShellStore";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Props required to render the hero-style analysis-error surface. */
 export type AnalysisErrorStateProps = Readonly<{
@@ -17,10 +18,6 @@ export type AnalysisErrorRetryPresentation = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the analysis-error surface. */
-export type AnalysisErrorStateClasses = Readonly<{
-  illustration: string;
-  illustrationDoc: string;
-  illustrationAlert: string;
-  guidance: string;
-  retryButton: string;
-}>;
+export type AnalysisErrorStateClasses = ClassSlots<
+  "illustration" | "illustrationDoc" | "illustrationAlert" | "guidance" | "retryButton"
+>;

@@ -1,39 +1,9 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 
-const heroIn = {
-  from: { opacity: 0, transform: "translateY(8px)" },
-  to: { opacity: 1, transform: "translateY(0)" },
-};
-
-const sparklePulse = {
-  "0%, 100%": { opacity: 0.35, transform: "scale(0.85)" },
-  "50%": { opacity: 1, transform: "scale(1.1)" },
-};
+import { sparklePulse } from "./HeroEmptyState.constants";
 
 /** Creates Griffel classes for the hero empty-state surface and illustration. */
 export const useHeroEmptyStateStyles = makeStyles({
-  root: {
-    flex: "1 1 auto",
-    display: "flex",
-    flexDirection: "column",
-    minHeight: 0,
-    paddingTop: tokens.spacingVerticalL,
-    paddingBottom: tokens.spacingVerticalL,
-    rowGap: tokens.spacingVerticalM,
-    animationName: heroIn,
-    animationDuration: tokens.durationGentle,
-    animationTimingFunction: tokens.curveDecelerateMid,
-    animationFillMode: "both",
-  },
-  illustrationWrapper: {
-    flex: "1 1 auto",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "column",
-    rowGap: tokens.spacingVerticalM,
-    minHeight: 0,
-  },
   illustration: {
     width: "200px",
     maxWidth: "100%",
@@ -90,11 +60,5 @@ export const useHeroEmptyStateStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,
-  },
-  actions: {
-    flexShrink: 0,
-    display: "flex",
-    flexDirection: "column",
-    rowGap: tokens.spacingVerticalS,
   },
 });

@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { INITIAL_TASKPANE_SHELL_STATE } from "../../../TaskpaneShellStore.constants";
-import type { TaskpaneShellState } from "../../../TaskpaneShellStore.types";
+import { INITIAL_TASKPANE_SHELL_STATE } from "../../../TaskpaneShellStore";
+import type { TaskpaneShellState } from "../../../TaskpaneShellStore";
 import { resolveAppSurfaces } from "../App.helpers";
 
+/** Builds a shell state from the initial one with the given overrides. */
 function shell(overrides: Partial<TaskpaneShellState> = {}): TaskpaneShellState {
   return { ...INITIAL_TASKPANE_SHELL_STATE, isRestoringReview: false, ...overrides };
 }
 
+/** Shell state fragment for a running analysis, reused across cases. */
 const running = {
   isAnalyzeLoading: true,
   progress: { ...INITIAL_TASKPANE_SHELL_STATE.progress, visible: true },

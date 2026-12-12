@@ -1,4 +1,5 @@
 import type * as React from "react";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Props required to render the empty-state hero wrapper. */
 export type HeroEmptyStateProps = Readonly<{
@@ -8,15 +9,15 @@ export type HeroEmptyStateProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the hero empty state. */
-export type HeroEmptyStateClasses = Readonly<{
-  root: string;
-  illustrationWrapper: string;
-  illustration: string;
-  sparkle1: string;
-  sparkle2: string;
-  sparkle3: string;
-  title: string;
-  subtitle: string;
-  status: string;
-  actions: string;
-}>;
+export type HeroEmptyStateClasses = ClassSlots<
+  | "root"
+  | "illustrationWrapper"
+  | "illustration"
+  | "sparkle1"
+  | "sparkle2"
+  | "sparkle3"
+  | "title"
+  | "subtitle"
+  | "status"
+  | "actions"
+>;

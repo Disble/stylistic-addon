@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { App } from "../App";
 import type { AppProps } from "../App.types";
 
+/** Builds the minimal valid App props with spy callbacks. */
 function appProps(): AppProps {
   return {
     onAnalyze: vi.fn(),

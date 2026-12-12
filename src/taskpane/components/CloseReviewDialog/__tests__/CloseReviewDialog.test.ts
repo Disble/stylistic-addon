@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { CloseReviewDialog } from "../CloseReviewDialog";
 
+/** React element carrying optional children and arbitrary props, as the tree walker sees it. */
 type Node = React.ReactElement<{ children?: React.ReactNode; [key: string]: unknown }>;
 
 /** Walks an element tree without rendering it (the dialog surface lives in a portal). */
@@ -16,6 +17,7 @@ function walk(node: React.ReactNode, visit: (element: Node) => void): void {
   });
 }
 
+/** Collects every text fragment found under an element tree. */
 function texts(root: React.ReactNode): string[] {
   const found: string[] = [];
   const collect = (node: React.ReactNode): void =>
@@ -27,6 +29,7 @@ function texts(root: React.ReactNode): string[] {
   return found;
 }
 
+/** Collects every button element found under an element tree. */
 function buttons(root: React.ReactNode): Node[] {
   const found: Node[] = [];
   walk(root, (element) => {
@@ -35,6 +38,7 @@ function buttons(root: React.ReactNode): Node[] {
   return found;
 }
 
+/** Returns the visible label of a button element. */
 function labelOf(button: Node): string {
   return texts(button.props.children).join("");
 }

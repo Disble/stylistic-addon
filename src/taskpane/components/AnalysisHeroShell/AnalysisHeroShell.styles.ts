@@ -1,9 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 
-const heroIn = {
-  from: { opacity: 0, transform: "translateY(8px)" },
-  to: { opacity: 1, transform: "translateY(0)" },
-};
+import { heroIn } from "./AnalysisHeroShell.constants";
 
 /** Creates Griffel classes for the shared analysis hero shell layout. */
 export const useAnalysisHeroShellStyles = makeStyles({

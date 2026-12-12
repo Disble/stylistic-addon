@@ -1,4 +1,5 @@
-import type { TaskpaneShellProgress } from "../../TaskpaneShellStore.types";
+import type { useAnalysisProgressHeroStyles } from "./AnalysisProgressHero.styles";
+import type { TaskpaneShellProgress } from "../../TaskpaneShellStore";
 
 /** Props required to render the hero-style analysis-in-progress surface. */
 export type AnalysisProgressHeroProps = Readonly<{
@@ -8,21 +9,24 @@ export type AnalysisProgressHeroProps = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the analysis-progress hero. */
-export type AnalysisProgressHeroClasses = Readonly<{
-  illustration: string;
-  illustrationDoc: string;
-  illustrationWand: string;
-  illustrationSparkle: string;
-  illustrationSparkle1: string;
-  illustrationSparkle2: string;
-  illustrationSparkle3: string;
-  illustrationLine: string;
-  illustrationLineDelay1: string;
-  illustrationLineDelay2: string;
-  illustrationLineDelay3: string;
-  illustrationLineDelay4: string;
-  illustrationLineDelay5: string;
-  illustrationLineDelay6: string;
-  progressField: string;
-  primaryButton: string;
-}>;
+export type AnalysisProgressHeroClasses = Readonly<
+  Pick<
+    ReturnType<typeof useAnalysisProgressHeroStyles>,
+    | "illustration"
+    | "illustrationDoc"
+    | "illustrationWand"
+    | "illustrationSparkle"
+    | "illustrationSparkle1"
+    | "illustrationSparkle2"
+    | "illustrationSparkle3"
+    | "illustrationLine"
+    | "illustrationLineDelay1"
+    | "illustrationLineDelay2"
+    | "illustrationLineDelay3"
+    | "illustrationLineDelay4"
+    | "illustrationLineDelay5"
+    | "illustrationLineDelay6"
+    | "progressField"
+    | "primaryButton"
+  >
+>;

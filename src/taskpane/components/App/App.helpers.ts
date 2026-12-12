@@ -1,4 +1,4 @@
-import type { TaskpaneShellState } from "../../TaskpaneShellStore.types";
+import type { TaskpaneShellState } from "../../TaskpaneShellStore";
 import type { AppSurfaces } from "./App.types";
 
 /**

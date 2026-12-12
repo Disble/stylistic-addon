@@ -2,6 +2,7 @@ import type {
   SettingsLoadPreferences,
   SettingsSavePreferences,
 } from "../SettingsView/SettingsView.types";
+import type { ClassSlots } from "../../ClassSlots";
 
 /** Root taskpane application callbacks provided by the composition layer. */
 export type AppProps = Readonly<{
@@ -27,7 +28,4 @@ export type AppSurfaces = Readonly<{
 }>;
 
 /** Griffel class slots consumed by the App component. */
-export type AppClasses = Readonly<{
-  workflow: string;
-  toolbar: string;
-}>;
+export type AppClasses = ClassSlots<"workflow" | "toolbar">;

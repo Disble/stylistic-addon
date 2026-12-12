@@ -84,7 +84,9 @@ export function App({
       <div className={classes.workflow}>
         {isRestoringReview && <ReviewRestoringSkeleton />}
         {isIdle && !isRestoringReview && (
-          <HeroEmptyState statusMessage={shellState.isReviewClosed ? REVIEW_CLOSED_MESSAGE : undefined}>
+          <HeroEmptyState
+            statusMessage={shellState.isReviewClosed ? REVIEW_CLOSED_MESSAGE : undefined}
+          >
             {analyzeSection}
             {selectionPreviewSection}
           </HeroEmptyState>
