@@ -8,7 +8,12 @@ import reactPlugin from "eslint-plugin-react";
 import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 import vitest from "eslint-plugin-vitest";
+// dharness:eslint-import begin — rewritten by `dharness sync`; edits here are lost.
+import dharnessPlugin from "dharness-eslint-plugin";
+import dharnessLayer from "./.dharness/eslint.config.mjs";
+// dharness:eslint-import end
 
+/** Globals vitest provides to test files without an import. */
 const vitestGlobals = {
   afterAll: "readonly",
   afterEach: "readonly",
@@ -21,7 +26,70 @@ const vitestGlobals = {
   vi: "readonly",
 };
 
+/** Test file globs that the implementation-module rules never apply to. */
+const testFileGlobs = ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/__tests__/**/*.{ts,tsx}"];
+
+/** Selector matching top-level type, interface and enum declarations. */
+const topLevelTypeSelector =
+  "Program > TSTypeAliasDeclaration, Program > TSInterfaceDeclaration, Program > TSEnumDeclaration";
+
+/** Selector matching exported type, interface and enum declarations. */
+const exportedTypeSelector =
+  "Program > ExportNamedDeclaration:has(> TSTypeAliasDeclaration, > TSInterfaceDeclaration, > TSEnumDeclaration)";
+
+/**
+ * Builds the restricted-syntax entries that keep a role of component files free of types and constants.
+ * @param {string} subject Plain-language name of the file kind, for example "Component .tsx files".
+ * @returns {object[]} Entries banning type declarations, type exports, constants and constant exports.
+ */
+function noTypesOrConstants(subject) {
+  return [
+    {
+      selector: topLevelTypeSelector,
+      message: `${subject} must not declare types/interfaces/enums. Move them to ComponentName.types.ts.`,
+    },
+    {
+      selector: exportedTypeSelector,
+      message: `${subject} must not export types/interfaces/enums. Move them to ComponentName.types.ts.`,
+    },
+    {
+      selector: "Program > VariableDeclaration[kind='const']",
+      message: `${subject} must not declare top-level constants. Move them to ComponentName.constants.ts.`,
+    },
+    {
+      selector: "Program > ExportNamedDeclaration:has(> VariableDeclaration[kind='const'])",
+      message: `${subject} must not export top-level constants. Move them to ComponentName.constants.ts.`,
+    },
+  ];
+}
+
+/** Restricted-syntax entries that keep makeStyles inside ComponentName.styles.ts. */
+const makeStylesRestrictions = [
+  {
+    selector: "ImportSpecifier[imported.name='makeStyles']",
+    message:
+      "makeStyles must be declared in ComponentName.styles.ts and consumed from hooks/components through that sibling module.",
+  },
+  {
+    selector: "CallExpression[callee.name='makeStyles']",
+    message:
+      "makeStyles calls must live in ComponentName.styles.ts, never inside component or hook files.",
+  },
+];
+
+/**
+ * Builds the restricted-syntax rule for one role of component files.
+ * @param {object[]} entries Restriction entries for the role.
+ * @returns {object} Rules object with no-restricted-syntax set to error.
+ */
+function restrictedSyntaxRules(entries) {
+  return { "no-restricted-syntax": ["error", ...entries] };
+}
+
 export default [
+  // dharness:eslint-layer begin — rewritten by `dharness sync`; edits here are lost.
+  ...dharnessLayer({ plugin: dharnessPlugin }),
+  // dharness:eslint-layer end
   {
     ignores: ["coverage/**", "dist/**"],
   },
@@ -88,7 +156,7 @@ export default [
   },
   {
     files: ["src/**/*.types.ts"],
-    ignores: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/__tests__/**/*.{ts,tsx}"],
+    ignores: testFileGlobs,
     rules: {
       "jsdoc/require-jsdoc": [
         "error",
@@ -101,12 +169,7 @@ export default [
   },
   {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: [
-      "src/**/*.types.ts",
-      "src/**/*.test.ts",
-      "src/**/*.test.tsx",
-      "src/**/__tests__/**/*.{ts,tsx}",
-    ],
+    ignores: ["src/**/*.types.ts", "src/**/*.schema.ts", ...testFileGlobs],
     rules: {
       "jsdoc/require-jsdoc": [
         "error",
@@ -128,15 +191,13 @@ export default [
     files: ["src/**/*.{ts,tsx}"],
     ignores: [
       "src/**/*.types.ts",
+      "src/**/*.schema.ts",
       "src/**/*.constants.ts",
       "src/**/*.helpers.ts",
       "src/**/*TestHelper.ts",
-      "src/**/*.test.ts",
-      "src/**/*.test.tsx",
-      "src/**/__tests__/**/*.{ts,tsx}",
+      ...testFileGlobs,
       "src/domain/ports.ts",
       "src/infrastructure/config.ts",
-      "src/taskpane/taskpane.ts",
       "src/**/index.ts",
       "src/**/index.tsx",
     ],
@@ -183,7 +244,7 @@ export default [
   },
   {
     files: ["src/**/*.constants.ts"],
-    ignores: ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/__tests__/**/*.{ts,tsx}"],
+    ignores: testFileGlobs,
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -198,135 +259,42 @@ export default [
   },
   {
     files: ["src/taskpane/components/**/*.tsx"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "Program > TSTypeAliasDeclaration, Program > TSInterfaceDeclaration, Program > TSEnumDeclaration",
-          message:
-            "Component .tsx files must not declare types/interfaces/enums. Move them to ComponentName.types.ts.",
-        },
-        {
-          selector:
-            "Program > ExportNamedDeclaration:has(> TSTypeAliasDeclaration, > TSInterfaceDeclaration, > TSEnumDeclaration)",
-          message:
-            "Component .tsx files must not export types/interfaces/enums. Move them to ComponentName.types.ts.",
-        },
-        {
-          selector: "Program > VariableDeclaration[kind='const']",
-          message:
-            "Component .tsx files must not declare top-level constants. Move them to ComponentName.constants.ts.",
-        },
-        {
-          selector: "Program > ExportNamedDeclaration:has(> VariableDeclaration[kind='const'])",
-          message:
-            "Component .tsx files must not export top-level constants. Move them to ComponentName.constants.ts.",
-        },
-        {
-          selector: "Program > FunctionDeclaration",
-          message:
-            "Component .tsx files must not declare top-level helpers. Move them to ComponentName.helpers.ts or inline them inside the component when truly local.",
-        },
-        {
-          selector:
-            "Program > ExportNamedDeclaration:has(> FunctionDeclaration[id.name!=/^[A-Z]/])",
-          message:
-            "Component .tsx files must not export top-level helpers. Keep only the component export in ComponentName.tsx.",
-        },
-        {
-          selector: "ImportSpecifier[imported.name='makeStyles']",
-          message:
-            "makeStyles must be declared in ComponentName.styles.ts and consumed from hooks/components through that sibling module.",
-        },
-        {
-          selector: "CallExpression[callee.name='makeStyles']",
-          message:
-            "makeStyles calls must live in ComponentName.styles.ts, never inside component or hook files.",
-        },
-      ],
-    },
+    rules: restrictedSyntaxRules([
+      ...noTypesOrConstants("Component .tsx files"),
+      {
+        selector: "Program > FunctionDeclaration",
+        message:
+          "Component .tsx files must not declare top-level helpers. Move them to ComponentName.helpers.ts or inline them inside the component when truly local.",
+      },
+      {
+        selector: "Program > ExportNamedDeclaration:has(> FunctionDeclaration[id.name!=/^[A-Z]/])",
+        message:
+          "Component .tsx files must not export top-level helpers. Keep only the component export in ComponentName.tsx.",
+      },
+      ...makeStylesRestrictions,
+    ]),
   },
   {
     files: ["src/taskpane/components/**/*.hooks.ts"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "Program > TSTypeAliasDeclaration, Program > TSInterfaceDeclaration, Program > TSEnumDeclaration",
-          message:
-            "Component hook files must not declare types/interfaces/enums. Move them to ComponentName.types.ts.",
-        },
-        {
-          selector:
-            "Program > ExportNamedDeclaration:has(> TSTypeAliasDeclaration, > TSInterfaceDeclaration, > TSEnumDeclaration)",
-          message:
-            "Component hook files must not export types/interfaces/enums. Move them to ComponentName.types.ts.",
-        },
-        {
-          selector: "Program > VariableDeclaration[kind='const']",
-          message:
-            "Component hook files must not declare top-level constants. Move them to ComponentName.constants.ts.",
-        },
-        {
-          selector: "Program > ExportNamedDeclaration:has(> VariableDeclaration[kind='const'])",
-          message:
-            "Component hook files must not export top-level constants. Move them to ComponentName.constants.ts.",
-        },
-        {
-          selector: "Program > FunctionDeclaration[id.name!=/^use[A-Z]/]",
-          message:
-            "Component hook files must not declare non-hook top-level helpers. Move them to ComponentName.helpers.ts.",
-        },
-        {
-          selector:
-            "Program > ExportNamedDeclaration:has(> FunctionDeclaration[id.name!=/^use[A-Z]/])",
-          message:
-            "Component hook files must not export non-hook helpers. Move them to ComponentName.helpers.ts.",
-        },
-        {
-          selector: "ImportSpecifier[imported.name='makeStyles']",
-          message:
-            "makeStyles must be declared in ComponentName.styles.ts and consumed from hooks/components through that sibling module.",
-        },
-        {
-          selector: "CallExpression[callee.name='makeStyles']",
-          message:
-            "makeStyles calls must live in ComponentName.styles.ts, never inside component or hook files.",
-        },
-      ],
-    },
+    rules: restrictedSyntaxRules([
+      ...noTypesOrConstants("Component hook files"),
+      {
+        selector: "Program > FunctionDeclaration[id.name!=/^use[A-Z]/]",
+        message:
+          "Component hook files must not declare non-hook top-level helpers. Move them to ComponentName.helpers.ts.",
+      },
+      {
+        selector:
+          "Program > ExportNamedDeclaration:has(> FunctionDeclaration[id.name!=/^use[A-Z]/])",
+        message:
+          "Component hook files must not export non-hook helpers. Move them to ComponentName.helpers.ts.",
+      },
+      ...makeStylesRestrictions,
+    ]),
   },
   {
     files: ["src/taskpane/components/**/*.helpers.ts"],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "Program > TSTypeAliasDeclaration, Program > TSInterfaceDeclaration, Program > TSEnumDeclaration",
-          message:
-            "Component helper files must not declare types/interfaces/enums. Move them to ComponentName.types.ts.",
-        },
-        {
-          selector:
-            "Program > ExportNamedDeclaration:has(> TSTypeAliasDeclaration, > TSInterfaceDeclaration, > TSEnumDeclaration)",
-          message:
-            "Component helper files must not export types/interfaces/enums. Move them to ComponentName.types.ts.",
-        },
-        {
-          selector: "Program > VariableDeclaration[kind='const']",
-          message:
-            "Component helper files must not declare top-level constants. Move them to ComponentName.constants.ts.",
-        },
-        {
-          selector: "Program > ExportNamedDeclaration:has(> VariableDeclaration[kind='const'])",
-          message:
-            "Component helper files must not export top-level constants. Move them to ComponentName.constants.ts.",
-        },
-      ],
-    },
+    rules: restrictedSyntaxRules(noTypesOrConstants("Component helper files")),
   },
   {
     files: ["src/**/*.{ts,tsx}"],
