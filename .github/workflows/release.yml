@@ -65,6 +65,10 @@ jobs:
           grep -q '<Id>5d0c6b1e-7f2a-4c3e-9b8d-1a2f3e4c5d6e</Id>' dist/manifest.xml \
             || { echo "dist/manifest.xml does not carry the hub's production add-in id"; exit 1; }
 
+      # Nothing is signed or published unless the built pane mounts in headless Chrome.
+      - name: Smoke-test the task pane bundle
+        run: bun run smoke:bundle
+
       - name: Pack and sign
         env:
           STYLISTIC_COMPONENT_KEY: ${{ secrets.STYLISTIC_COMPONENT_KEY }}

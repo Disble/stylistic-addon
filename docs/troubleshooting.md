@@ -10,7 +10,7 @@ Common issues and their solutions when developing or using Stylistic.
 
 **Cause:** webpack and TypeScript resolved the same import to different files. `main.helpers.ts` imports `./taskpane`. TypeScript resolves it to the `taskpane/` module folder, but webpack's `resolve.extensions` listed `.html`, so it picked `taskpane.html` first and bundled an HTML string with no exports. webpack only warned about the missing exports, and the build passed.
 
-**Fix:** `resolve.extensions` lists only code extensions (`.ts`, `.tsx`, `.js`), so a folder import resolves the way TypeScript resolves it. `module.strictExportPresence` turns any missing export into a build error, so `bun run build:*` (and CI, which runs `build:hub`) fails instead of shipping a broken bundle.
+**Fix:** `resolve.extensions` lists only code extensions (`.ts`, `.tsx`, `.js`), so a folder import resolves the way TypeScript resolves it. `module.strictExportPresence` turns any missing export into a build error, so `bun run build:*` (and CI, which runs `build:hub`) fails instead of shipping a broken bundle. `bun run smoke:bundle` then loads the built pane in headless Chrome, in CI and before release signing, so a pane that does not mount fails the release (see `docs/testing.md`).
 
 ---
 
