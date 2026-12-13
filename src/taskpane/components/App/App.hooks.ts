@@ -3,6 +3,7 @@ import { selectIsReviewFinished } from "../../ResultsPanelFilters";
 import { useResultsPanelStore } from "../../ResultsPanelStore";
 import { useTaskpaneShellStore } from "../../TaskpaneShellStore";
 import { setTaskpaneView, useTaskpaneViewStore } from "../../TaskpaneViewStore";
+import { REVIEW_CLOSED_MESSAGE } from "./App.constants";
 import { resolveAppSurfaces } from "./App.helpers";
 import { useAppStyles } from "./App.styles";
 import type { AppClasses } from "./App.types";
@@ -22,15 +23,16 @@ export function useAppClasses(): AppClasses {
  * Computes mutually-exclusive surface flags (`resolveAppSurfaces`) so the App template chooses one fullscreen surface at a
  * time and avoids stacking the compact analyze CTA on top of a hero state.
  */
-export function useApp() {
+export function useApp(onMount?: () => void) {
   const shellState = useTaskpaneShellStore();
   const viewState = useTaskpaneViewStore();
   const resultsVisible = useResultsPanelStore((state) => state.visible);
   const isReviewFinished = useResultsPanelStore(selectIsReviewFinished);
-  const { isHeroError, isHeroProgress, isIdle, isRestoringReview } = resolveAppSurfaces(
-    shellState,
-    resultsVisible
-  );
+  const surfaces = resolveAppSurfaces(shellState, resultsVisible);
+
+  React.useEffect(() => {
+    onMount?.();
+  }, [onMount]);
 
   const handleOpenSettings = React.useCallback(() => {
     setTaskpaneView("settings");
@@ -43,11 +45,9 @@ export function useApp() {
   return {
     shellState,
     viewState,
-    isIdle,
-    isRestoringReview,
+    ...surfaces,
+    idleStatusMessage: shellState.isReviewClosed ? REVIEW_CLOSED_MESSAGE : undefined,
     isReviewFinished,
-    isHeroError,
-    isHeroProgress,
     handleOpenSettings,
     handleCloseSettings,
   };

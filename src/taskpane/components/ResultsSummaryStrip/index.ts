@@ -1,0 +1,1 @@
+export { ResultsSummaryStrip } from "./ResultsSummaryStrip";

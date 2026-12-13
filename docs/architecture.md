@@ -138,6 +138,19 @@ surfaces are mutually exclusive at the App level:
   until the bootstrap has read the review saved in the document
   (`isRestoringReview`, cleared after the restored cards are in place or the
   read fails). Without it the hero flashes before the restored cards replace it.
+
+  The waiting screen is driven by pipeline events, not by a parallel path.
+  `createAnalysisWaitingObserver` subscribes to the same emitter as the
+  progress observer and feeds `TaskpaneShellStore.waiting`
+  (`AnalysisWaitingState`: stage, last hub view, per-section start stamps,
+  the suggestion being marked). `deriveWaitingView(state, nowMs, message)` is a
+  pure view model: the five-node journey (Texto, Instrucciones, Corrección,
+  Ubicación, Marcado), the Leyendo/Anotando/Repasando pills, the editor-voice
+  lines, the quill, and the marking card with its real tally. The category
+  pills and "+1" notices of the correction pass are illustration driven by a
+  local clock, never data. When the analysis ends the pane goes straight to
+  the results, where `ResultsSummaryStrip` states how many changes were marked
+  and folds away after about five seconds.
 - **`view === "settings"`** → `SettingsView` page (back arrow, "Settings"
   title, the analysis-profile preference selector, the correction
   instructions and the apply-failure reporting and Word comments switches,

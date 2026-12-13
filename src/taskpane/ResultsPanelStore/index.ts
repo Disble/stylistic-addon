@@ -17,6 +17,8 @@ export {
   revealResultsPanel,
   showResultsPanelToast,
   dismissResultsPanelToast,
+  showResultsPanelStrip,
+  dismissResultsPanelStrip,
 } from "./ResultsPanelStore";
 export type {
   ResultsCardGroup,

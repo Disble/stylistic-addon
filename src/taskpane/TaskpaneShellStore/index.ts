@@ -26,6 +26,10 @@ export {
   setTaskpaneDisableTrackChangesLoading,
   setTaskpaneRestoringReview,
   resetTaskpaneShellState,
+  beginTaskpaneAnalysisWaiting,
+  recordTaskpaneWaitingPhase,
+  recordTaskpaneAnalysisView,
+  recordTaskpaneSuggestionMarking,
 } from "./TaskpaneShellStore";
 export {
   INITIAL_TASKPANE_SHELL_STATE,

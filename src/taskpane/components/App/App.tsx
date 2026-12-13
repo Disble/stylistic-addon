@@ -12,7 +12,6 @@ import { SettingsToolbar } from "../SettingsToolbar";
 import { SettingsView } from "../SettingsView";
 import { StatusBar } from "../StatusBar";
 import { closeReview } from "../../TaskpaneReviewClosing";
-import { REVIEW_CLOSED_MESSAGE } from "./App.constants";
 import type { AppProps } from "./App.types";
 import { useApp, useAppClasses } from "./App.hooks";
 
@@ -45,20 +44,14 @@ export function App({
   const {
     shellState,
     viewState,
-    isIdle,
-    isRestoringReview,
+    idleStatusMessage,
     isReviewFinished,
-    isHeroError,
-    isHeroProgress,
+    surface,
     handleOpenSettings,
     handleCloseSettings,
-  } = useApp();
+  } = useApp(onMount);
   const classes = useAppClasses();
   const selectionPreview = useSelectionPreview();
-
-  React.useEffect(() => {
-    onMount?.();
-  }, [onMount]);
 
   if (viewState.view === "settings") {
     return (
@@ -79,41 +72,45 @@ export function App({
   );
   const selectionPreviewSection = <SelectionPreview {...selectionPreview} />;
 
+  const surfaces = {
+    restoring: <ReviewRestoringSkeleton />,
+    idle: (
+      <HeroEmptyState statusMessage={idleStatusMessage}>
+        {analyzeSection}
+        {selectionPreviewSection}
+      </HeroEmptyState>
+    ),
+    error: (
+      <AnalysisErrorState
+        error={shellState.analysisError}
+        onRetryAnalysis={onRetryAnalysis}
+        onRetryAnalysisQuery={onRetryAnalysisQuery}
+      >
+        {selectionPreviewSection}
+      </AnalysisErrorState>
+    ),
+    progress: (
+      <AnalysisProgressHero
+        loadPreferences={loadPreferences}
+        onCancelAnalysis={onCancelAnalysis}
+        onRetryAnalysisQuery={onRetryAnalysisQuery}
+        progress={shellState.progress}
+        waiting={shellState.waiting}
+      />
+    ),
+    results: (
+      <>
+        {analyzeSection}
+        {selectionPreviewSection}
+        <ResultsPanel />
+      </>
+    ),
+  };
+
   return (
     <main id="app-body">
       <div className={classes.workflow}>
-        {isRestoringReview && <ReviewRestoringSkeleton />}
-        {isIdle && !isRestoringReview && (
-          <HeroEmptyState
-            statusMessage={shellState.isReviewClosed ? REVIEW_CLOSED_MESSAGE : undefined}
-          >
-            {analyzeSection}
-            {selectionPreviewSection}
-          </HeroEmptyState>
-        )}
-        {isHeroError && (
-          <AnalysisErrorState
-            error={shellState.analysisError}
-            onRetryAnalysis={onRetryAnalysis}
-            onRetryAnalysisQuery={onRetryAnalysisQuery}
-          >
-            {selectionPreviewSection}
-          </AnalysisErrorState>
-        )}
-        {isHeroProgress && (
-          <AnalysisProgressHero
-            onCancelAnalysis={onCancelAnalysis}
-            onRetryAnalysisQuery={onRetryAnalysisQuery}
-            progress={shellState.progress}
-          />
-        )}
-        {!isIdle && !isHeroError && !isHeroProgress && (
-          <>
-            {analyzeSection}
-            {selectionPreviewSection}
-            <ResultsPanel />
-          </>
-        )}
+        {surfaces[surface]}
         <CleanupSection
           isLoading={shellState.isCleanupLoading}
           isVisible={shellState.cleanupVisible}

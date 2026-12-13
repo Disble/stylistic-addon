@@ -47,4 +47,16 @@ describe("resolveAppSurfaces", () => {
     );
     expect(resolveAppSurfaces(shell(), false).isRestoringReview).toBe(false);
   });
+
+  it("names the one surface to show, from the empty home to the results list", () => {
+    const failed = shell({
+      analysisError: { message: "x", retryKind: "full-retry", visible: true },
+    });
+
+    expect(resolveAppSurfaces(shell({ isRestoringReview: true }), false).surface).toBe("restoring");
+    expect(resolveAppSurfaces(shell(), false).surface).toBe("idle");
+    expect(resolveAppSurfaces(failed, false).surface).toBe("error");
+    expect(resolveAppSurfaces(shell(running), true).surface).toBe("progress");
+    expect(resolveAppSurfaces(shell(), true).surface).toBe("results");
+  });
 });

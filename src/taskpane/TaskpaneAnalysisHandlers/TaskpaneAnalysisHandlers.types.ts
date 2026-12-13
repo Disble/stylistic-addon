@@ -1,3 +1,4 @@
+import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { DocumentSnapshot } from "../../domain/addressing/DocumentSnapshot.types";
 import type {
   IAnalysisPort,
@@ -39,6 +40,8 @@ export type PublishedAnalysis = {
   applyResult: ApplySuggestionsResult;
   chunkErrors: string[];
   isSelection: boolean;
+  /** Status of the style-profile update, when the hub reported it. */
+  profile?: ProfileStatus;
 };
 
 /** Mutable state the analysis handlers share between runs. */

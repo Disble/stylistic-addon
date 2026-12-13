@@ -1,3 +1,4 @@
+import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.types";
 import type { LedgerEntry } from "../../domain/review/ReviewLedger";
 import type { Suggestion } from "../../domain/suggestion/Suggestion.types";
@@ -13,12 +14,15 @@ import { setTaskpaneDisableTrackChangesCtaVisible } from "../TaskpaneShellStore"
 import {
   INITIAL_RESULTS_PANEL_STATE,
   RESULTS_PANEL_SESSION,
+  RESULTS_PANEL_STRIP_FOLD_MS,
+  RESULTS_PANEL_STRIP_VISIBLE_MS,
   RESULTS_PANEL_TOAST_DURATION_MS,
   UNDO_DISCARD_LABEL,
   useResultsPanelStore,
 } from "./ResultsPanelStore.constants";
 import {
   buildDiscardToastMessage,
+  clearStripTimer,
   clearToastTimer,
   createCardsFromLedger,
   createInitialCards,
@@ -54,6 +58,7 @@ export function setResultsPanelData(
 
   RESULTS_PANEL_SESSION.context = { deps, isSelection, summaryModel };
   clearToastTimer();
+  clearStripTimer();
   useResultsPanelStore.setState(
     {
       activeFilter: "all",
@@ -92,6 +97,7 @@ export function restoreResultsPanel(
 
   RESULTS_PANEL_SESSION.context = { deps, isSelection, summaryModel };
   clearToastTimer();
+  clearStripTimer();
   useResultsPanelStore.setState(
     {
       activeFilter: "all",
@@ -111,11 +117,13 @@ export function restoreResultsPanel(
 export function resetResultsPanelState(): void {
   RESULTS_PANEL_SESSION.context = { isSelection: false };
   clearToastTimer();
+  clearStripTimer();
   useResultsPanelStore.setState(INITIAL_RESULTS_PANEL_STATE, true);
 }
 
 /** Hides the panel while preserving the last rendered card snapshot. */
 export function hideResultsPanel(): void {
+  dismissResultsPanelStrip();
   useResultsPanelStore.setState({ visible: false });
 }
 
@@ -168,6 +176,39 @@ export function dismissResultsPanelToast(): void {
   clearToastTimer();
   if (useResultsPanelStore.getState().toast) {
     useResultsPanelStore.setState({ toast: undefined });
+  }
+}
+
+/**
+ * Shows the green summary strip above the results: how many changes were
+ * marked and how the style profile stands. It folds away by itself after a few
+ * seconds, and a new strip replaces the one on screen.
+ */
+export function showResultsPanelStrip(
+  markedCount: number,
+  profile: ProfileStatus | undefined
+): void {
+  clearStripTimer();
+  RESULTS_PANEL_SESSION.stripCounter += 1;
+  useResultsPanelStore.setState({
+    strip: { id: RESULTS_PANEL_SESSION.stripCounter, markedCount, profile, isFolding: false },
+  });
+  RESULTS_PANEL_SESSION.stripTimer = setTimeout(() => {
+    useResultsPanelStore.setState((state) =>
+      state.strip ? { strip: { ...state.strip, isFolding: true } } : state
+    );
+    RESULTS_PANEL_SESSION.stripTimer = setTimeout(
+      dismissResultsPanelStrip,
+      RESULTS_PANEL_STRIP_FOLD_MS
+    );
+  }, RESULTS_PANEL_STRIP_VISIBLE_MS);
+}
+
+/** Removes the summary strip on screen, if any. */
+export function dismissResultsPanelStrip(): void {
+  clearStripTimer();
+  if (useResultsPanelStore.getState().strip) {
+    useResultsPanelStore.setState({ strip: undefined });
   }
 }
 

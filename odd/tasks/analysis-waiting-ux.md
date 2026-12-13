@@ -66,9 +66,9 @@ Zero, error and cancel keep their outcome states.
 
 | ID | Specs | Repo | Route | Status | Commit |
 |----|-------|------|-------|--------|--------|
-| T1 | S1, S2 | hub | delegated (writer reason: parallel unit, other repo) | pending | |
-| T2 | S3 | add-in | delegated (writer reason: parallel unit, disjoint surface) | pending | |
-| T3 | S4, S5 | add-in | delegated (context backstop; depends on T2) | pending | |
+| T1 | S1, S2 | hub | delegated (writer reason: parallel unit, other repo) | done | hub `feature/analysis-progress`: 1423633; test fixes c0ae4cd, 67c7024 |
+| T2 | S3 | add-in | delegated (writer reason: parallel unit, disjoint surface) | done | 6f4babb |
+| T3 | S4, S5 | add-in | delegated (context backstop; depends on T2) | done, commit pending | |
 | T4 | S1–S6 | both | inline: seam check, docs review, Word check by the user | pending | |
 
 ## Log
@@ -85,3 +85,19 @@ Zero, error and cancel keep their outcome states.
 - Add-in: `HubAnalysis` is a plain cast with no `profile`/`progress` fields (`HubAnalysisAdapter.types.ts:46-51`).
 - Add-in: apply progress fires only after each paragraph's `Word.run` (`BatchApplyOrchestrator.ts:79-96`), and there is no applying phase start.
 - Typical runs return about 20 suggestions.
+
+**L4. T1/T2 verification (2026-12-12).**
+- Add-in T2: lint and typecheck clean; 1218/1218 tests; coverage gate passed. The dharness fallow audit rejected an unused type re-export (`SuggestionMarkingEvent`), so it was dropped until T3 consumed it.
+- Hub T1: lint flagged role-file shape, so the constants moved to `analysis-progress.constants.ts` and `rank` moved to the helpers. Backend 346/346. `analysis/` is at 100%; `analysis-repository.ts` is at 95.5% and stays above its `important` tier.
+- Hub `dev` (297c8cb) had 6 failing renderer tests before any change. The user chose to fix them first. Causes: CodeMirror parses a new state for only 20 ms, so the trees were partial; one timing test froze the clock after the request had started. Fixed in c0ae4cd. A crash-loop rollback wait got a 10 s timeout. The remaining failures are timeouts that change from run to run, and they only appeared when the add-in suites ran at the same time.
+
+**L5. T3 report (deviations accepted).**
+- Ubicación runs from `onPhaseStart("applying")` to the first marking event, because T2 emits no "analysis complete" event.
+- A skipped instructions pass leaves the node drawn as done, with a screen-reader prefix "Omitido: ".
+- `progress: null` shows "Corrigiendo tu estilo" with no pills.
+- The instructions excerpt loads through the existing `loadPreferences` prop.
+- The strip note has three variants: pending, up to date, and neither.
+- The elapsed m:ss is kept, as in the approved mockup.
+- The profile status is read once at completion, so the strip usually says "se actualiza en segundo plano".
+- Verification: lint and typecheck clean; 1329 tests passed; coverage gate passed.
+

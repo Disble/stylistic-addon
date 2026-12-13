@@ -1,5 +1,5 @@
 import type { TaskpaneShellState } from "../../TaskpaneShellStore";
-import type { AppSurfaces } from "./App.types";
+import type { AppSurfaceName, AppSurfaces } from "./App.types";
 
 /**
  * Picks the one full-viewport surface the workflow shows. An analysis always
@@ -24,5 +24,16 @@ export function resolveAppSurfaces(
   // The saved review is still unread: the empty home screen would flash before its cards.
   const isRestoringReview = isIdle && shellState.isRestoringReview;
 
-  return { isHeroError, isHeroProgress, isIdle, isRestoringReview };
+  let surface: AppSurfaceName = "results";
+  if (isRestoringReview) {
+    surface = "restoring";
+  } else if (isIdle) {
+    surface = "idle";
+  } else if (isHeroError) {
+    surface = "error";
+  } else if (isHeroProgress) {
+    surface = "progress";
+  }
+
+  return { isHeroError, isHeroProgress, isIdle, isRestoringReview, surface };
 }

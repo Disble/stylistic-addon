@@ -4,4 +4,5 @@ export type {
   PipelineObserver,
   ProgressCallback,
   SuggestionMarkingCallback,
+  SuggestionMarkingEvent,
 } from "./PipelineEvents.types";

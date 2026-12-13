@@ -50,6 +50,7 @@ export function useResultsPanel() {
     setFeedbackComment: setResultsPanelFeedbackComment,
     sections: buildResultsPanelSections(visibleCards),
     setFilter: setResultsPanelFilter,
+    strip: state.strip,
     summaryText: state.summaryText,
     toast: state.toast,
     toggleFeedback: toggleResultsPanelFeedback,

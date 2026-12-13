@@ -68,6 +68,14 @@ describe("useApp", () => {
     expect(result.current.shellState).toBe(stores.shell);
   });
 
+  it("offers the closed-review message on the idle home only after a closing", () => {
+    expect(renderHook(() => useApp()).result.current.idleStatusMessage).toBeUndefined();
+
+    stores.shell = { ...stores.shell, isReviewClosed: true };
+
+    expect(renderHook(() => useApp()).result.current.idleStatusMessage).toBe("Revisión cerrada.");
+  });
+
   it("shows the waiting screen while an analysis runs", () => {
     stores.shell = { ...stores.shell, isAnalyzeLoading: true };
 
@@ -95,5 +103,13 @@ describe("useApp", () => {
     result.current.handleCloseSettings();
 
     expect(stores.setTaskpaneView.mock.calls).toEqual([["settings"], ["main"]]);
+  });
+
+  it("tells the composition root once the pane is mounted", () => {
+    const onMount = vi.fn();
+
+    renderHook(() => useApp(onMount));
+
+    expect(onMount).toHaveBeenCalledTimes(1);
   });
 });
