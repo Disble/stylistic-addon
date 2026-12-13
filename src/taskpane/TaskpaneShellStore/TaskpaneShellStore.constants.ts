@@ -39,7 +39,7 @@ export const INITIAL_TASKPANE_SHELL_STATE: TaskpaneShellState = {
     type: "success",
     visible: false,
   },
-  waiting: beginAnalysisWaiting(0),
+  waiting: beginAnalysisWaiting(),
 };
 
 /** Zustand store holding the reactive taskpane shell state. */

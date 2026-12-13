@@ -24,9 +24,8 @@ function suggestion(id: string, category: string): Suggestion {
 
 describe("AnalysisWaitingState", () => {
   it("starts analyzing, with nothing reported by the hub yet", () => {
-    expect(beginAnalysisWaiting(1000)).toEqual({
+    expect(beginAnalysisWaiting()).toEqual({
       stage: "analyzing",
-      startedAtMs: 1000,
       analysis: null,
       sawInstructions: false,
       sectionStartedAtMs: {},
@@ -36,7 +35,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("keeps the document title Word reported, whatever stage the wait is in", () => {
-    const next = recordDocumentTitle(enterAnalysisLocating(beginAnalysisWaiting(0)), "Mi novela");
+    const next = recordDocumentTitle(enterAnalysisLocating(beginAnalysisWaiting()), "Mi novela");
 
     expect(next.documentTitle).toBe("Mi novela");
     expect(next.stage).toBe("locating");
@@ -44,7 +43,7 @@ describe("AnalysisWaitingState", () => {
 
   it("keeps a hub that reports no progress as a view without sections", () => {
     const next = recordAnalysisView(
-      beginAnalysisWaiting(0),
+      beginAnalysisWaiting(),
       { progress: null, profile: "unchanged" },
       500
     );
@@ -55,7 +54,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("stamps the moment each section of a pass starts, once", () => {
-    let state = beginAnalysisWaiting(0);
+    let state = beginAnalysisWaiting();
     state = recordAnalysisView(
       state,
       { progress: { pass: "correction", section: "reading" }, profile: "unchanged" },
@@ -76,7 +75,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("restarts the section clocks when the pass changes and remembers the instructions pass", () => {
-    let state = beginAnalysisWaiting(0);
+    let state = beginAnalysisWaiting();
     state = recordAnalysisView(
       state,
       { progress: { pass: "instructions", section: "checking" }, profile: "unchanged" },
@@ -95,7 +94,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("keeps the section clocks while the hub reports no running part", () => {
-    let state = beginAnalysisWaiting(0);
+    let state = beginAnalysisWaiting();
     state = recordAnalysisView(
       state,
       { progress: { pass: "correction", section: "writing" }, profile: "unchanged" },
@@ -108,7 +107,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("moves to locating once marking starts and to marking with the first suggestion", () => {
-    const locating = enterAnalysisLocating(beginAnalysisWaiting(0));
+    const locating = enterAnalysisLocating(beginAnalysisWaiting());
     expect(locating.stage).toBe("locating");
 
     const first = recordSuggestionMarking(locating, {
@@ -122,7 +121,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("counts a suggestion as marked once the next one starts", () => {
-    let state = enterAnalysisLocating(beginAnalysisWaiting(0));
+    let state = enterAnalysisLocating(beginAnalysisWaiting());
     state = recordSuggestionMarking(state, {
       suggestion: suggestion("a", "Estilo"),
       position: 1,

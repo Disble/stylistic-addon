@@ -15,8 +15,6 @@ type AnalysisMarkingProgress = Readonly<{
 /** Everything the waiting screen shows, gathered from the pipeline events of one analysis. */
 export type AnalysisWaitingState = Readonly<{
   stage: AnalysisWaitingStage;
-  /** Wall-clock time the wait began, in milliseconds. */
-  startedAtMs: number;
   /** Last view the hub reported; `null` until its first poll answers. */
   analysis: AnalysisProgressView | null;
   /** Whether the hub reported an instructions pass; a hub that skips it never does. */

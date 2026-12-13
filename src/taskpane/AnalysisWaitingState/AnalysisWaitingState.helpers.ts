@@ -3,10 +3,9 @@ import type { SuggestionMarkingEvent } from "../../domain/pipeline/PipelineEvent
 import type { AnalysisWaitingState } from "./AnalysisWaitingState.types";
 
 /** Returns the state of a wait that just began: analysing, with nothing reported yet. */
-export function beginAnalysisWaiting(nowMs: number): AnalysisWaitingState {
+export function beginAnalysisWaiting(): AnalysisWaitingState {
   return {
     stage: "analyzing",
-    startedAtMs: nowMs,
     analysis: null,
     sawInstructions: false,
     sectionStartedAtMs: {},

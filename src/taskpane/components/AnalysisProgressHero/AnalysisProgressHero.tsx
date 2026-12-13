@@ -18,7 +18,7 @@ import { useAnalysisProgressHero } from "./AnalysisProgressHero.hooks";
 /**
  * Waiting screen shown while the pipeline works and no result cards exist yet.
  * Everything stacks from the top, left-aligned: a header row (title, document
- * name, elapsed time), the quill and its page, the five-step journey, the
+ * name), the quill and its page, the five-step journey, the
  * editor-voice headline, the pills, the suggestion being marked once Word
  * writes, then the actions pinned at the bottom. Cancelling asks for
  * confirmation first; the query retry stays one click.
@@ -64,10 +64,6 @@ export function AnalysisProgressHero({
             </p>
           )}
         </div>
-        <span className={classes.elapsed} data-testid="analysis-progress-hero-elapsed">
-          <span className={classes.srOnly}>{CANCEL_COPY.elapsed}</span>
-          {view.elapsed}
-        </span>
       </div>
       <div
         aria-live="polite"

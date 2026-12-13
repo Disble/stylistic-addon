@@ -66,7 +66,7 @@ Zero, error and cancel keep their outcome states.
 > "No está la animación de la pluma de escribir, no están los badges arriba. Me has dejado el contador allí, la parte de abajo de la corrección de texto no tenía nada. Todo un desastre, todo está hecho a medias. Necesito que me hagas un fit con lo que yo aprobé de los mockups."
 
 The waiting screen matches the mockup's composition, not only its content:
-- **Header row at the top.** On the left: the title "Analizando tu texto" (16/22, weight 600, fg1) and, under it, the document's name (12/16, fg3, one line with ellipsis; hidden when Word gives no title). On the right: the elapsed m:ss (13/22, fg2, tabular numerals). The centered `Title3` below the journey goes away.
+- **Header row at the top.** On the left: the title "Analizando tu texto" (16/22, weight 600, fg1) and, under it, the document's name (12/16, fg3, one line with ellipsis; hidden when Word gives no title). There is no elapsed time anywhere on the screen (see L9). The centered `Title3` below the journey goes away.
 - **Stacked from the top and left-aligned.** The order is header, stage, journey, the now-text (headline 15/22 weight 600 fg1, detail 12/16 fg3), section pills, category pills, marking card and tally, instructions excerpt, then a spacer and the buttons pinned at the bottom. Pane padding is 20/20/14 and the gap between blocks is 12. The stage keeps its 320×236 box and shrinks to 0.7 while marking.
 - **No hub progress.** Never show the pipeline's "Fragmentos terminados" text. The headline is "Corrigiendo tu estilo" with no detail.
 - **Marking hints.** While marking, the line under "Cancelar" reads "Si cancelas ahora, se conservan los cambios ya marcados.", and the confirmation hint reads "Se conservan los cambios ya marcados.". Before marking, the confirmation hint stays "Se pierde lo que ya llevamos corregido.".
@@ -90,7 +90,7 @@ The live sections, pills, badges and quill motion need the hub's `progress` (S2)
 | T3 | S4, S5 | add-in | delegated (context backstop; depends on T2) | done | 14beca4 |
 | T4 | S1–S6 | both | inline: seam check, docs review, Word check by the user | pending | |
 | T5 | S2 | hub | handed to the hub session `stylisctic-hub-team` (brief `.ignore/hub-brief-analysis-progress.md`) | pending | |
-| T6 | S7 | add-in | delegated (context backstop: long parent session) | in progress | |
+| T6 | S7 | add-in | delegated (context backstop: long parent session); title wiring and pill dots inline | done; Word check pending on the hub release | 38996c9 |
 | T7 | — | add-in | inline: version icon URLs so Office refreshes the ribbon icon (user accepted) | done | e53564e |
 
 ## Log
@@ -156,3 +156,7 @@ The live sections, pills, badges and quill motion need the hub's `progress` (S2)
 > "tú has creado una versión simple porque no tenías lo del hub, y eso me parece un mal hábito. Cuando lo del hub esté listo, no, porque si no después no lo haces nunca. Sin esperarte al hub, vas ahorita mismo a borrarme así sin código muerto, sin helpers por si acaso, y sin nada de esas cosas. Todo lo que es este modo simple que te has creado simplemente porque no tenías el hub en ese momento. Vas a asumir de la mejor forma posible que lo que se está haciendo en el hub va a funcionar y va a salir todo bien y va a empatar perfectamente con lo que tú tienes en el addon."
 - T6 now also removes the no-progress fallback: the optional mapping, the `pipelineMessage` copy and its plumbing, and the "older hub" docs and tests.
 - `progress === null` keeps only its contract meaning, "no part running". While analysing, it renders as the preparing state.
+
+**L9 (2026-12-12). No elapsed counter.**
+> "En las capturas que estoy viendo sigue el contador de tiempo."
+- "Me has dejado el contador allí" (L7) meant the counter itself, not its position. The elapsed m:ss and the wait's start time it was computed from are removed.

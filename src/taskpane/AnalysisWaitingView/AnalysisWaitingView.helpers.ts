@@ -52,12 +52,6 @@ function categoryLabel(category: string): string {
   return tallyMarkedCategories([category])[0]?.label ?? category.trim();
 }
 
-/** Formats a duration in milliseconds as m:ss. */
-function formatElapsed(durationMs: number): string {
-  const seconds = Math.floor(Math.max(0, durationMs) / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 /** Time of the n-th "+1" notice, counted from the start of the writing section. */
 function beatTimeMs(index: number): number {
   const length = BEAT_TIMES_MS.length;
@@ -351,7 +345,6 @@ export function deriveWaitingView(state: AnalysisWaitingState, nowMs: number): W
   return {
     ...copy,
     announcement: [copy.headline, activeSection?.label].filter(Boolean).join(". "),
-    elapsed: formatElapsed(nowMs - state.startedAtMs),
     documentTitle: state.documentTitle,
     cancelHint: state.stage === "marking" ? CANCEL_HINTS.marking : CANCEL_HINTS.beforeMarking,
     journey: buildJourney(state, active),

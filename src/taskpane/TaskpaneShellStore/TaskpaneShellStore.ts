@@ -139,7 +139,7 @@ export function syncTaskpaneAsyncAnalysisProgressSession(): void {
 
 /** Starts a fresh wait on the waiting screen, stamped with the current time. */
 export function beginTaskpaneAnalysisWaiting(): void {
-  useTaskpaneShellStore.setState({ waiting: beginAnalysisWaiting(Date.now()) });
+  useTaskpaneShellStore.setState({ waiting: beginAnalysisWaiting() });
 }
 
 /** Moves the waiting screen along when the pipeline enters a phase that has its own step. */

@@ -47,12 +47,6 @@ export const useAnalysisProgressHeroStyles = makeStyles({
     overflow: "hidden",
     textOverflow: "ellipsis",
   },
-  elapsed: {
-    fontSize: "13px",
-    lineHeight: "22px",
-    fontVariantNumeric: "tabular-nums",
-    color: tokens.colorNeutralForeground2,
-  },
   srOnly: {
     position: "absolute",
     width: "1px",

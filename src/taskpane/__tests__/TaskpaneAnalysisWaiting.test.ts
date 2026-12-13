@@ -45,7 +45,6 @@ describe("analysis waiting wiring", () => {
 
     expect(getTaskpaneShellState().waiting).toMatchObject({
       stage: "analyzing",
-      startedAtMs: 10_000,
       analysis: null,
       marking: null,
     });
@@ -113,7 +112,6 @@ describe("analysis waiting wiring", () => {
 
     expect(getTaskpaneShellState().waiting).toMatchObject({
       stage: "analyzing",
-      startedAtMs: 20_000,
       marking: null,
     });
   });

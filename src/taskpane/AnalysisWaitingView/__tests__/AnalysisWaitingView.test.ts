@@ -15,7 +15,7 @@ import { deriveWaitingView } from "../AnalysisWaitingView.helpers";
 function stateAfter(...views: Array<[AnalysisProgressView, number]>): AnalysisWaitingState {
   return views.reduce(
     (state, [view, at]) => recordAnalysisView(state, view, at),
-    beginAnalysisWaiting(0)
+    beginAnalysisWaiting()
   );
 }
 
@@ -46,7 +46,7 @@ function marking(
   total: number,
   before: Suggestion[] = []
 ): AnalysisWaitingState {
-  let state = enterAnalysisLocating(beginAnalysisWaiting(0));
+  let state = enterAnalysisLocating(beginAnalysisWaiting());
   for (const [index, done] of before.entries()) {
     state = recordSuggestionMarking(state, { suggestion: done, position: index + 1, total });
   }
@@ -60,7 +60,7 @@ function statuses(state: AnalysisWaitingState, nowMs = 0): string[] {
 
 describe("deriveWaitingView journey", () => {
   it("names the five nodes in order", () => {
-    const view = deriveWaitingView(beginAnalysisWaiting(0), 0);
+    const view = deriveWaitingView(beginAnalysisWaiting(), 0);
 
     expect(view.journey.map((node) => node.label)).toEqual([
       "Texto",
@@ -72,7 +72,7 @@ describe("deriveWaitingView journey", () => {
   });
 
   it("sits on Texto until the hub reports", () => {
-    expect(statuses(beginAnalysisWaiting(0))).toEqual([
+    expect(statuses(beginAnalysisWaiting())).toEqual([
       "active",
       "pending",
       "pending",
@@ -124,10 +124,10 @@ describe("deriveWaitingView journey", () => {
   it("fills the track up to the active node", () => {
     const pct = (state: AnalysisWaitingState) => deriveWaitingView(state, 0).trackPercent;
 
-    expect(pct(beginAnalysisWaiting(0))).toBe(0);
+    expect(pct(beginAnalysisWaiting())).toBe(0);
     expect(pct(stateAfter([at("instructions", "reading"), 1]))).toBe(25);
     expect(pct(stateAfter([at("correction", "reading"), 1]))).toBe(53.6);
-    expect(pct(enterAnalysisLocating(beginAnalysisWaiting(0)))).toBe(78.6);
+    expect(pct(enterAnalysisLocating(beginAnalysisWaiting()))).toBe(78.6);
     expect(pct(marking(suggestion(), 1, 1))).toBe(100);
   });
 
@@ -146,7 +146,7 @@ describe("deriveWaitingView journey", () => {
 
 describe("deriveWaitingView copy", () => {
   it("prepares the text before the hub reports", () => {
-    const view = deriveWaitingView(beginAnalysisWaiting(0), 0);
+    const view = deriveWaitingView(beginAnalysisWaiting(), 0);
 
     expect(view.headline).toBe("Preparando tu texto");
     expect(view.detail).toBe("Abriendo el manuscrito en Stylistic Hub…");
@@ -186,7 +186,7 @@ describe("deriveWaitingView copy", () => {
   });
 
   it("validates, then marks, with the position of the suggestion", () => {
-    const locating = deriveWaitingView(enterAnalysisLocating(beginAnalysisWaiting(0)), 0);
+    const locating = deriveWaitingView(enterAnalysisLocating(beginAnalysisWaiting()), 0);
     const second = deriveWaitingView(marking(suggestion({ id: "b" }), 2, 5, [suggestion()]), 0);
 
     expect(locating.headline).toBe("Sugerencias validadas");
@@ -197,7 +197,7 @@ describe("deriveWaitingView copy", () => {
 
   it("never uses the word modelo", () => {
     const texts = [
-      deriveWaitingView(beginAnalysisWaiting(0), 0),
+      deriveWaitingView(beginAnalysisWaiting(), 0),
       deriveWaitingView(stateAfter([at("instructions", "reading"), 1]), 0),
       deriveWaitingView(stateAfter([at("correction", "writing"), 1]), 5000),
       deriveWaitingView(marking(suggestion(), 1, 2), 0),
@@ -209,19 +209,11 @@ describe("deriveWaitingView copy", () => {
   it("announces the headline and the section, never counts", () => {
     const announce = (state: AnalysisWaitingState) => deriveWaitingView(state, 0).announcement;
 
-    expect(announce(beginAnalysisWaiting(0))).toBe("Preparando tu texto");
+    expect(announce(beginAnalysisWaiting())).toBe("Preparando tu texto");
     expect(announce(stateAfter([at("correction", "writing"), 1]))).toBe(
       "Corrigiendo tu estilo. Anotando"
     );
     expect(announce(marking(suggestion(), 3, 20))).toBe("Marcando cambios en Word");
-  });
-
-  it("formats the time elapsed since the wait began", () => {
-    const elapsed = (nowMs: number) => deriveWaitingView(beginAnalysisWaiting(1000), nowMs).elapsed;
-
-    expect(elapsed(1000)).toBe("0:00");
-    expect(elapsed(66_500)).toBe("1:05");
-    expect(elapsed(500)).toBe("0:00");
   });
 });
 
@@ -336,11 +328,11 @@ describe("deriveWaitingView quill", () => {
       sweep: true,
       ink: false,
     });
-    expect(deriveWaitingView(beginAnalysisWaiting(0), 0).stage.motion).toBe("resting");
+    expect(deriveWaitingView(beginAnalysisWaiting(), 0).stage.motion).toBe("resting");
   });
 
   it("rests at the right of the page until it has a suggestion to mark", () => {
-    const stage = deriveWaitingView(enterAnalysisLocating(beginAnalysisWaiting(0)), 0).stage;
+    const stage = deriveWaitingView(enterAnalysisLocating(beginAnalysisWaiting()), 0).stage;
 
     expect(stage.quill).toEqual({ x: 238, y: 168 });
     expect(stage.scale).toBe(1);
@@ -370,7 +362,7 @@ describe("deriveWaitingView quill", () => {
 
   it("says a style update is under way while the profile is pending", () => {
     const pending = recordAnalysisView(
-      beginAnalysisWaiting(0),
+      beginAnalysisWaiting(),
       { progress: null, profile: "pending" },
       1
     );
@@ -378,7 +370,7 @@ describe("deriveWaitingView quill", () => {
 
     expect(note(pending)).toBeNull();
     expect(note(enterAnalysisLocating(pending))).toBe("Aprendiendo tu estilo");
-    expect(note(enterAnalysisLocating(beginAnalysisWaiting(0)))).toBeNull();
+    expect(note(enterAnalysisLocating(beginAnalysisWaiting()))).toBeNull();
   });
 });
 
@@ -420,7 +412,7 @@ describe("deriveWaitingView marking card", () => {
   });
 
   it("has no card before the first suggestion", () => {
-    const view = deriveWaitingView(enterAnalysisLocating(beginAnalysisWaiting(0)), 0);
+    const view = deriveWaitingView(enterAnalysisLocating(beginAnalysisWaiting()), 0);
 
     expect(view.card).toBeNull();
     expect(view.tally).toBeNull();
@@ -446,15 +438,15 @@ describe("deriveWaitingView marking card", () => {
 
     expect(flag(stateAfter([at("instructions", "reading"), 1]))).toBe(true);
     expect(flag(stateAfter([at("correction", "reading"), 1]))).toBe(false);
-    expect(flag(beginAnalysisWaiting(0))).toBe(false);
+    expect(flag(beginAnalysisWaiting())).toBe(false);
   });
 });
 
 describe("deriveWaitingView document name and cancel hints", () => {
   it("carries the document name once Word gave it, and none before", () => {
-    const named = recordDocumentTitle(beginAnalysisWaiting(0), "Segundo Arco – Primera Parte");
+    const named = recordDocumentTitle(beginAnalysisWaiting(), "Segundo Arco – Primera Parte");
 
-    expect(deriveWaitingView(beginAnalysisWaiting(0), 0).documentTitle).toBeNull();
+    expect(deriveWaitingView(beginAnalysisWaiting(), 0).documentTitle).toBeNull();
     expect(deriveWaitingView(named, 0).documentTitle).toBe("Segundo Arco – Primera Parte");
   });
 

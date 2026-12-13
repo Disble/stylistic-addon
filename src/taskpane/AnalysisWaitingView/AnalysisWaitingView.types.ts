@@ -97,8 +97,6 @@ export type WaitingView = Readonly<{
   detail: string;
   /** What the single polite live region says: the headline and the section, never counts. */
   announcement: string;
-  /** Time since the wait began, as m:ss. */
-  elapsed: string;
   /** Name of the document being analysed; `null` when Word gave none. */
   documentTitle: string | null;
   cancelHint: CancelHintView;

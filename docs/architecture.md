@@ -147,7 +147,7 @@ surfaces are mutually exclusive at the App level:
   pure view model: the five-node journey (Texto, Instrucciones, Corrección,
   Ubicación, Marcado), the Leyendo/Anotando/Repasando pills, the editor-voice
   lines, the quill, and the marking card with its real tally. The screen
-  stacks from the top: a header row (title, document name, elapsed time), the
+  stacks from the top: a header row (title and document name, with no elapsed time), the
   quill, the journey, the headline and the pills, with the actions pinned at
   the bottom. The category
   pills and "+1" notices of the correction pass are illustration driven by a

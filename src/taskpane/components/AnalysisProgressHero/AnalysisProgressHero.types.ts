@@ -22,7 +22,6 @@ type AnalysisProgressHeroClasses = ClassSlots<
   | "titleBlock"
   | "title"
   | "documentName"
-  | "elapsed"
   | "srOnly"
   | "now"
   | "headline"
