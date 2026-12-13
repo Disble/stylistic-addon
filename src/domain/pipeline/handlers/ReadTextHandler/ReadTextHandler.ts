@@ -40,6 +40,9 @@ export class ReadTextHandler implements PipelineHandler {
     ctx.documentUuid = documentUuid;
     ctx.documentTitle = documentTitle;
     ctx.snapshot = snapshot;
+    if (documentTitle) {
+      ctx.emitter.emitDocumentTitle(documentTitle);
+    }
     ctx.emitter.emitPhaseComplete("reading");
     console.log(`📖 [ReadTextHandler] OK — ${text.length} chars (${scope})`);
 

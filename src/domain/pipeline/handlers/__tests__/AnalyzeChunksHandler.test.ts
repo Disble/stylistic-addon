@@ -55,6 +55,8 @@ function makeSnapshot(overrides: Partial<AnalysisSnapshot> = {}): AnalysisSnapsh
     analysisId: "a1",
     status: "completed",
     chunks: [makeChunkResult()],
+    progress: null,
+    profile: "unchanged",
     ...overrides,
   };
 }
@@ -384,8 +386,8 @@ describe("AnalyzeChunksHandler", () => {
       await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
 
       expect(onAnalysisProgress.mock.calls).toEqual([
-        [{ progress: { pass: "instructions", section: "reading" } }],
-        [{ progress: { pass: "correction", section: "writing" } }],
+        [{ progress: { pass: "instructions", section: "reading" }, profile: "unchanged" }],
+        [{ progress: { pass: "correction", section: "writing" }, profile: "unchanged" }],
         [{ progress: null, profile: "pending" }],
       ]);
     });
@@ -394,7 +396,10 @@ describe("AnalyzeChunksHandler", () => {
       const emitter = new PipelineEventEmitter();
       const onAnalysisProgress = vi.fn();
       emitter.subscribe({ onAnalysisProgress });
-      const same = { progress: { pass: "correction", section: "reading" } } as const;
+      const same = {
+        progress: { pass: "correction", section: "reading" },
+        profile: "unchanged",
+      } as const;
       const analysisPort = portAnswering(
         running(same),
         running({ progress: { ...same.progress } }),
@@ -405,17 +410,6 @@ describe("AnalyzeChunksHandler", () => {
 
       expect(onAnalysisProgress).toHaveBeenCalledOnce();
       expect(onAnalysisProgress).toHaveBeenCalledWith(same);
-    });
-
-    it("emits a view for an older hub that reports no progress, once", async () => {
-      const emitter = new PipelineEventEmitter();
-      const onAnalysisProgress = vi.fn();
-      emitter.subscribe({ onAnalysisProgress });
-      const analysisPort = portAnswering(running(), makeSnapshot());
-
-      await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
-
-      expect(onAnalysisProgress.mock.calls).toEqual([[{ progress: null }]]);
     });
 
     it("emits the final view when the analysis is already finished before the first poll", async () => {

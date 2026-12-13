@@ -14,6 +14,7 @@ import {
   beginAnalysisWaiting,
   enterAnalysisLocating,
   recordAnalysisView,
+  recordDocumentTitle,
   recordSuggestionMarking,
 } from "../../../AnalysisWaitingState";
 import type { AnalysisWaitingState } from "../../../AnalysisWaitingState";
@@ -27,7 +28,7 @@ import type { AnalysisProgressHeroProps } from "../AnalysisProgressHero.types";
 function makeProps(
   progress: Partial<AnalysisProgressHeroProps["progress"]> = {},
   session: Partial<AnalysisProgressHeroProps["progress"]["asyncSession"]> = {},
-  waiting: AnalysisWaitingState = beginAnalysisWaiting(0)
+  waiting: AnalysisWaitingState = beginAnalysisWaiting()
 ) {
   const onCancelAnalysis = vi.fn();
   const onRetryAnalysisQuery = vi.fn();
@@ -65,7 +66,7 @@ function useModel(
   };
   model.current = {
     classes: styleSlots(),
-    view: deriveWaitingView(waiting, 0, "Analizando"),
+    view: deriveWaitingView(waiting, 0),
     instructions: overrides.instructions ?? null,
     cancel,
   };
@@ -75,51 +76,81 @@ function useModel(
 /** A waiting state in the correction pass, reading. */
 function correcting(section: "reading" | "writing" = "reading"): AnalysisWaitingState {
   return recordAnalysisView(
-    beginAnalysisWaiting(0),
-    { progress: { pass: "correction", section } },
+    beginAnalysisWaiting(),
+    { progress: { pass: "correction", section }, profile: "unchanged" },
     0
   );
 }
 
 describe("AnalysisProgressHero", () => {
   it("renders nothing while the progress is hidden", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
 
     expect(AnalysisProgressHero(makeProps({ visible: false }).props)).toBeNull();
   });
 
   it("describes the wait with a title, the headline and the detail", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
     const view = AnalysisProgressHero(makeProps().props);
 
-    expect(view?.props.testId).toBe("analysis-progress-hero");
-    expect(view?.props.title).toBe("Analizando tu texto");
-    expect(view?.props.message).toBe("Preparando tu texto");
+    expect(view?.props["data-testid"]).toBe("analysis-progress-hero");
+    expect(getByTestId(view, "analysis-progress-hero-title").props.children).toBe(
+      "Analizando tu texto"
+    );
+    expect(getByTestId(view, "analysis-progress-hero-headline").props.children).toBe(
+      "Preparando tu texto"
+    );
+    expect(getByTestId(view, "analysis-progress-hero-detail").props.children).toBe(
+      "Abriendo el manuscrito en Stylistic Hub…"
+    );
+  });
+
+  it("puts the title in the header row, with the document name under it and no elapsed time", () => {
+    useModel(recordDocumentTitle(beginAnalysisWaiting(), "Segundo Arco – Primera Parte"));
+    const view = AnalysisProgressHero(makeProps().props);
+    const [header] = findElements(
+      view,
+      (element) => element.props["data-testid"] === "analysis-progress-hero-header"
+    );
+
+    expect(findByTestId(header, "analysis-progress-hero-title")).toHaveLength(1);
+    expect(findByTestId(view, "analysis-progress-hero-elapsed")).toHaveLength(0);
+    expect(getByTestId(header, "analysis-progress-hero-document").props.children).toBe(
+      "Segundo Arco – Primera Parte"
+    );
+  });
+
+  it("hides the document name when Word gave none", () => {
+    useModel(beginAnalysisWaiting());
+    const view = AnalysisProgressHero(makeProps().props);
+
+    expect(findByTestId(view, "analysis-progress-hero-document")).toHaveLength(0);
+  });
+
+  it("prepares the text while the hub has no part running, whatever the pipeline says", () => {
+    useModel(
+      recordAnalysisView(beginAnalysisWaiting(), { progress: null, profile: "unchanged" }, 0)
+    );
+    const view = AnalysisProgressHero(
+      makeProps({ message: "Fragmentos terminados: 0 de 1." }).props
+    );
+
+    expect(getByTestId(view, "analysis-progress-hero-headline").props.children).toBe(
+      "Preparando tu texto"
+    );
     expect(getByTestId(view, "analysis-progress-hero-detail").props.children).toBe(
       "Abriendo el manuscrito en Stylistic Hub…"
     );
   });
 
   it("draws the quill stage and the journey, with no wand and no progress bar", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
     const view = AnalysisProgressHero(makeProps().props);
 
     expect(findElements(view, (element) => element.type === AnalysisHeroMagic)).toHaveLength(0);
     expect(findByTestId(view, "analysis-progress-hero-bar")).toHaveLength(0);
     expect(findElements(view, (element) => element.props.stage !== undefined)).toHaveLength(1);
     expect(findElements(view, (element) => element.props.nodes !== undefined)).toHaveLength(1);
-  });
-
-  it("shows the elapsed time, spoken as such", () => {
-    useModel(beginAnalysisWaiting(0));
-    const view = AnalysisProgressHero(makeProps().props);
-
-    expect(getByTestId(view, "analysis-progress-hero-elapsed").props.children).toEqual([
-      expect.objectContaining({
-        props: expect.objectContaining({ children: "Tiempo transcurrido: " }),
-      }),
-      "0:00",
-    ]);
   });
 
   it("shows the section pills during a pass and the category pills while correcting", () => {
@@ -131,7 +162,7 @@ describe("AnalysisProgressHero", () => {
   });
 
   it("shows neither pills nor card before the hub reports", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
     const view = AnalysisProgressHero(makeProps().props);
 
     expect(findElements(view, (element) => element.props.sections !== undefined)).toHaveLength(0);
@@ -141,8 +172,8 @@ describe("AnalysisProgressHero", () => {
 
   it("quotes the saved instructions during the instructions pass, and only when there are some", () => {
     const waiting = recordAnalysisView(
-      beginAnalysisWaiting(0),
-      { progress: { pass: "instructions", section: "reading" } },
+      beginAnalysisWaiting(),
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       0
     );
     useModel(waiting, { instructions: "Respeta los regionalismos." });
@@ -175,13 +206,15 @@ describe("AnalysisProgressHero", () => {
       position: 1,
       total: 2,
     };
-    useModel(recordSuggestionMarking(enterAnalysisLocating(beginAnalysisWaiting(0)), first));
+    useModel(recordSuggestionMarking(enterAnalysisLocating(beginAnalysisWaiting()), first));
     const view = AnalysisProgressHero(makeProps().props);
     const [card] = findElements(view, (element) => element.props.card !== undefined);
 
     expect(card.props.card.category).toBe("Estilo");
     expect(card.props.tally).toBe("Llevando cada sugerencia a su lugar…");
-    expect(view?.props.message).toBe("Marcando cambios en Word");
+    expect(getByTestId(view, "analysis-progress-hero-headline").props.children).toBe(
+      "Marcando cambios en Word"
+    );
   });
 
   it("keeps exactly one polite live region, announcing the headline and the section", () => {
@@ -196,9 +229,27 @@ describe("AnalysisProgressHero", () => {
   });
 });
 
+/** A waiting state with Word marking its first suggestion. */
+function markingState(): AnalysisWaitingState {
+  return recordSuggestionMarking(enterAnalysisLocating(beginAnalysisWaiting()), {
+    suggestion: {
+      id: "s1",
+      context: "c",
+      anchor: "a",
+      suggestedText: "b",
+      justification: "j",
+      category: "estilo",
+      severity: "low",
+      type: "track-change",
+    },
+    position: 1,
+    total: 2,
+  });
+}
+
 describe("AnalysisProgressHero actions", () => {
   it("offers no action while nothing can be cancelled or retried", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
     const view = AnalysisProgressHero(makeProps().props);
 
     expect(findByTestId(view, "analysis-progress-hero-cancel-button")).toHaveLength(0);
@@ -206,7 +257,7 @@ describe("AnalysisProgressHero actions", () => {
   });
 
   it("offers Cancelar while polling a known run, and only asks to confirm on click", () => {
-    const cancel = useModel(beginAnalysisWaiting(0));
+    const cancel = useModel(beginAnalysisWaiting());
     const { props, onCancelAnalysis } = makeProps(
       {},
       { phase: "polling", activeAnalysisId: "run-1" }
@@ -221,14 +272,14 @@ describe("AnalysisProgressHero actions", () => {
   });
 
   it("does not offer Cancelar while polling without an active run", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
     const view = AnalysisProgressHero(makeProps({}, { phase: "polling" }).props);
 
     expect(findByTestId(view, "analysis-progress-hero-cancel-button")).toHaveLength(0);
   });
 
   it("asks Seguir esperando or Sí, cancelar, with the hint, once the user asked to cancel", () => {
-    const cancel = useModel(beginAnalysisWaiting(0), { isConfirming: true });
+    const cancel = useModel(beginAnalysisWaiting(), { isConfirming: true });
     const view = AnalysisProgressHero(
       makeProps({}, { phase: "polling", activeAnalysisId: "run-1" }).props
     );
@@ -249,8 +300,32 @@ describe("AnalysisProgressHero actions", () => {
     expect(cancel.confirm).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps quiet under Cancelar before marking, and promises the marked changes while Word marks", () => {
+    const polling = { phase: "polling" as const, activeAnalysisId: "run-1" };
+    useModel(beginAnalysisWaiting());
+    const before = AnalysisProgressHero(makeProps({}, polling).props);
+    useModel(markingState());
+    const during = AnalysisProgressHero(makeProps({}, polling).props);
+
+    expect(findByTestId(before, "analysis-progress-hero-cancel-hint")).toHaveLength(0);
+    expect(getByTestId(during, "analysis-progress-hero-cancel-hint").props.children).toBe(
+      "Si cancelas ahora, se conservan los cambios ya marcados."
+    );
+  });
+
+  it("says the marked changes are kept when confirming a cancel while Word marks", () => {
+    useModel(markingState(), { isConfirming: true });
+    const view = AnalysisProgressHero(
+      makeProps({}, { phase: "polling", activeAnalysisId: "run-1" }).props
+    );
+
+    expect(getByTestId(view, "analysis-progress-hero-cancel-hint").props.children).toBe(
+      "Se conservan los cambios ya marcados."
+    );
+  });
+
   it("offers Reintentar consulta after a retryable failure, and queries again", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
     const { props, onCancelAnalysis, onRetryAnalysisQuery } = makeProps(
       {},
       { phase: "retryable-failure", retryableAnalysisId: "run-1" }
@@ -264,7 +339,7 @@ describe("AnalysisProgressHero actions", () => {
   });
 
   it("replaces Cancelar with the retry once the run ended retryable, whatever its active id", () => {
-    useModel(beginAnalysisWaiting(0));
+    useModel(beginAnalysisWaiting());
     const view = AnalysisProgressHero(
       makeProps(
         {},

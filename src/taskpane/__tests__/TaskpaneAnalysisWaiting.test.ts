@@ -45,7 +45,6 @@ describe("analysis waiting wiring", () => {
 
     expect(getTaskpaneShellState().waiting).toMatchObject({
       stage: "analyzing",
-      startedAtMs: 10_000,
       analysis: null,
       marking: null,
     });
@@ -55,12 +54,26 @@ describe("analysis waiting wiring", () => {
     const emitter = subscribed();
     vi.setSystemTime(12_000);
 
-    emitter.emitAnalysisProgress({ progress: { pass: "instructions", section: "reading" } });
+    emitter.emitAnalysisProgress({
+      progress: { pass: "instructions", section: "reading" },
+      profile: "unchanged",
+    });
 
     const { waiting } = getTaskpaneShellState();
-    expect(waiting.analysis).toEqual({ progress: { pass: "instructions", section: "reading" } });
+    expect(waiting.analysis).toEqual({
+      progress: { pass: "instructions", section: "reading" },
+      profile: "unchanged",
+    });
     expect(waiting.sectionStartedAtMs).toEqual({ reading: 12_000 });
     expect(waiting.sawInstructions).toBe(true);
+  });
+
+  it("keeps the document title the pipeline names", () => {
+    const emitter = subscribed();
+
+    emitter.emitDocumentTitle("Segundo Arco");
+
+    expect(getTaskpaneShellState().waiting.documentTitle).toBe("Segundo Arco");
   });
 
   it("moves to locating when applying starts and ignores the other phases", () => {
@@ -99,7 +112,6 @@ describe("analysis waiting wiring", () => {
 
     expect(getTaskpaneShellState().waiting).toMatchObject({
       stage: "analyzing",
-      startedAtMs: 20_000,
       marking: null,
     });
   });

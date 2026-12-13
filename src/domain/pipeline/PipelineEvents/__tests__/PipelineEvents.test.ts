@@ -306,9 +306,30 @@ describe("PipelineEventEmitter", () => {
     });
 
     it("should not throw for an observer without the method or with no observers", () => {
-      expect(() => emitter.emitAnalysisProgress({ progress: null })).not.toThrow();
+      expect(() =>
+        emitter.emitAnalysisProgress({ progress: null, profile: "unchanged" })
+      ).not.toThrow();
       emitter.subscribe({ onProgress: vi.fn() });
-      expect(() => emitter.emitAnalysisProgress({ progress: null })).not.toThrow();
+      expect(() =>
+        emitter.emitAnalysisProgress({ progress: null, profile: "unchanged" })
+      ).not.toThrow();
+    });
+  });
+
+  describe("emitDocumentTitle", () => {
+    it("should forward the title of the document", () => {
+      const fn = vi.fn();
+      emitter.subscribe({ onDocumentTitle: fn });
+
+      emitter.emitDocumentTitle("Segundo Arco");
+
+      expect(fn).toHaveBeenCalledWith("Segundo Arco");
+    });
+
+    it("should not throw for an observer without the method or with no observers", () => {
+      expect(() => emitter.emitDocumentTitle("T")).not.toThrow();
+      emitter.subscribe({ onProgress: vi.fn() });
+      expect(() => emitter.emitDocumentTitle("T")).not.toThrow();
     });
   });
 

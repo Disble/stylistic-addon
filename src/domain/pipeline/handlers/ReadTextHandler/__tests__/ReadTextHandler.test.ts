@@ -226,6 +226,34 @@ describe("ReadTextHandler", () => {
       expect(onPhaseStart).toHaveBeenCalledWith("reading", "Leyendo texto...");
     });
 
+    it("emits the document title when Word gave one, and nothing when it did not", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onDocumentTitle = vi.fn();
+      emitter.subscribe({ onDocumentTitle });
+      const ctx = makeContext({ emitter });
+      const read = vi.mocked(ctx.documentPort.getTextToAnalyze);
+      read.mockResolvedValueOnce({
+        text: "Content",
+        isSelection: false,
+        documentUuid: "doc-uuid-1",
+        documentTitle: "Chapter 3",
+        snapshot,
+      });
+
+      await handler.handle(ctx, next);
+      expect(onDocumentTitle).toHaveBeenCalledExactlyOnceWith("Chapter 3");
+
+      onDocumentTitle.mockClear();
+      read.mockResolvedValueOnce({
+        text: "Content",
+        isSelection: false,
+        documentUuid: "doc-uuid-1",
+        snapshot,
+      });
+      await handler.handle(ctx, next);
+      expect(onDocumentTitle).not.toHaveBeenCalled();
+    });
+
     it("emits phaseComplete('reading') on success", async () => {
       const emitter = new PipelineEventEmitter();
       const onPhaseComplete = vi.fn();

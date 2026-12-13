@@ -5,20 +5,20 @@ import { TWINKLE_KEYFRAMES, WHEN_REDUCED_MOTION } from "../../AnalysisWaitingMot
 export const useAnalysisSectionPillsStyles = makeStyles({
   root: {
     display: "flex",
-    columnGap: tokens.spacingHorizontalXS,
+    columnGap: "6px",
     flexShrink: 0,
   },
   pill: {
     display: "flex",
     alignItems: "center",
-    columnGap: tokens.spacingHorizontalXS,
+    columnGap: "5px",
     paddingTop: "3px",
     paddingBottom: "3px",
-    paddingLeft: tokens.spacingHorizontalS,
-    paddingRight: tokens.spacingHorizontalS,
-    borderRadius: tokens.borderRadiusXLarge,
+    paddingLeft: "9px",
+    paddingRight: "9px",
+    borderRadius: "12px",
     backgroundColor: "transparent",
-    color: tokens.colorNeutralForeground3,
+    color: "#707070",
     fontSize: tokens.fontSizeBase200,
     lineHeight: tokens.lineHeightBase200,
     fontWeight: tokens.fontWeightRegular,
@@ -38,7 +38,10 @@ export const useAnalysisSectionPillsStyles = makeStyles({
     width: "6px",
     height: "6px",
     borderRadius: "3px",
-    backgroundColor: tokens.colorNeutralStrokeAccessible,
+    backgroundColor: "#C7C7C7",
+  },
+  dotDone: {
+    backgroundColor: tokens.colorBrandBackground,
   },
   dotActive: {
     backgroundColor: tokens.colorBrandBackground,

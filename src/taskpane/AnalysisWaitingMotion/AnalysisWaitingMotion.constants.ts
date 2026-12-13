@@ -40,6 +40,11 @@ export const FOLD_KEYFRAMES = {
   },
 };
 
+/** Keyframes of a ring that turns around once, over and over. */
+export const ORBIT_KEYFRAMES = {
+  to: { transform: "rotate(360deg)" },
+};
+
 /** Easing the waiting screen uses for entrances. */
 export const ENTER_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 

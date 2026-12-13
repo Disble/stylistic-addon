@@ -75,6 +75,10 @@ export class PipelineEventEmitter {
     this.notifyObservers((observer) => observer.onAnalysisProgress?.(view));
   }
 
+  emitDocumentTitle(title: string): void {
+    this.notifyObservers((observer) => observer.onDocumentTitle?.(title));
+  }
+
   emitSuggestionMarking(event: SuggestionMarkingEvent): void {
     this.notifyObservers((observer) => observer.onSuggestionMarking?.(event));
   }

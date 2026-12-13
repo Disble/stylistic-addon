@@ -15,7 +15,5 @@ export const CANCEL_COPY = {
   ask: "Cancelar",
   keepWaiting: "Seguir esperando",
   confirm: "Sí, cancelar",
-  hint: "Se pierde lo que ya llevamos corregido.",
   retryQuery: "Reintentar consulta",
-  elapsed: "Tiempo transcurrido: ",
 } as const;

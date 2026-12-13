@@ -4,6 +4,7 @@ import {
   beginAnalysisWaiting,
   enterAnalysisLocating,
   recordAnalysisView,
+  recordDocumentTitle,
   recordSuggestionMarking,
 } from "../AnalysisWaitingState.helpers";
 
@@ -23,39 +24,50 @@ function suggestion(id: string, category: string): Suggestion {
 
 describe("AnalysisWaitingState", () => {
   it("starts analyzing, with nothing reported by the hub yet", () => {
-    expect(beginAnalysisWaiting(1000)).toEqual({
+    expect(beginAnalysisWaiting()).toEqual({
       stage: "analyzing",
-      startedAtMs: 1000,
       analysis: null,
       sawInstructions: false,
       sectionStartedAtMs: {},
       marking: null,
+      documentTitle: null,
     });
   });
 
-  it("keeps a hub that reports no progress as a view without sections", () => {
-    const next = recordAnalysisView(beginAnalysisWaiting(0), { progress: null }, 500);
+  it("keeps the document title Word reported, whatever stage the wait is in", () => {
+    const next = recordDocumentTitle(enterAnalysisLocating(beginAnalysisWaiting()), "Mi novela");
 
-    expect(next.analysis).toEqual({ progress: null });
+    expect(next.documentTitle).toBe("Mi novela");
+    expect(next.stage).toBe("locating");
+  });
+
+  it("keeps a hub that reports no progress as a view without sections", () => {
+    const next = recordAnalysisView(
+      beginAnalysisWaiting(),
+      { progress: null, profile: "unchanged" },
+      500
+    );
+
+    expect(next.analysis).toEqual({ progress: null, profile: "unchanged" });
     expect(next.sectionStartedAtMs).toEqual({});
     expect(next.sawInstructions).toBe(false);
   });
 
   it("stamps the moment each section of a pass starts, once", () => {
-    let state = beginAnalysisWaiting(0);
+    let state = beginAnalysisWaiting();
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "reading" } },
+      { progress: { pass: "correction", section: "reading" }, profile: "unchanged" },
       100
     );
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "reading" } },
+      { progress: { pass: "correction", section: "reading" }, profile: "unchanged" },
       400
     );
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "writing" } },
+      { progress: { pass: "correction", section: "writing" }, profile: "unchanged" },
       900
     );
 
@@ -63,17 +75,17 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("restarts the section clocks when the pass changes and remembers the instructions pass", () => {
-    let state = beginAnalysisWaiting(0);
+    let state = beginAnalysisWaiting();
     state = recordAnalysisView(
       state,
-      { progress: { pass: "instructions", section: "checking" } },
+      { progress: { pass: "instructions", section: "checking" }, profile: "unchanged" },
       100
     );
     expect(state.sawInstructions).toBe(true);
 
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "reading" } },
+      { progress: { pass: "correction", section: "reading" }, profile: "unchanged" },
       700
     );
 
@@ -82,10 +94,10 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("keeps the section clocks while the hub reports no running part", () => {
-    let state = beginAnalysisWaiting(0);
+    let state = beginAnalysisWaiting();
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "writing" } },
+      { progress: { pass: "correction", section: "writing" }, profile: "unchanged" },
       100
     );
     state = recordAnalysisView(state, { progress: null, profile: "pending" }, 800);
@@ -95,7 +107,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("moves to locating once marking starts and to marking with the first suggestion", () => {
-    const locating = enterAnalysisLocating(beginAnalysisWaiting(0));
+    const locating = enterAnalysisLocating(beginAnalysisWaiting());
     expect(locating.stage).toBe("locating");
 
     const first = recordSuggestionMarking(locating, {
@@ -109,7 +121,7 @@ describe("AnalysisWaitingState", () => {
   });
 
   it("counts a suggestion as marked once the next one starts", () => {
-    let state = enterAnalysisLocating(beginAnalysisWaiting(0));
+    let state = enterAnalysisLocating(beginAnalysisWaiting());
     state = recordSuggestionMarking(state, {
       suggestion: suggestion("a", "Estilo"),
       position: 1,

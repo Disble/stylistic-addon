@@ -5,7 +5,7 @@ import { AnalysisPoller } from "../AnalysisPoller";
 
 /** Builds an analysis snapshot with the given status. */
 function snapshot(status: AnalysisStatus): AnalysisSnapshot {
-  return { analysisId: "a-1", status, chunks: [] };
+  return { analysisId: "a-1", status, chunks: [], progress: null, profile: "unchanged" };
 }
 
 /** Builds a port whose `getAnalysis` is the given stub. */

@@ -18,8 +18,7 @@ function makeInput(overrides: Partial<AnalysisProgressHeroModelInput> = {}) {
   });
   const onCancelAnalysis = vi.fn();
   const input: AnalysisProgressHeroModelInput = {
-    waiting: beginAnalysisWaiting(Date.now()),
-    pipelineMessage: "Analizando",
+    waiting: beginAnalysisWaiting(),
     canCancel: true,
     loadPreferences,
     onCancelAnalysis,
@@ -43,15 +42,13 @@ describe("useAnalysisProgressHero", () => {
     const { result } = renderHook(() => useAnalysisProgressHero(input));
 
     expect(result.current.view.headline).toBe("Preparando tu texto");
-    expect(result.current.view.elapsed).toBe("0:00");
   });
 
   it("moves its clock along while mounted, and stops it on unmount", () => {
     const { input } = makeInput();
-    const { result, unmount } = renderHook(() => useAnalysisProgressHero(input));
+    const { unmount } = renderHook(() => useAnalysisProgressHero(input));
 
-    vi.advanceTimersByTime(6_000);
-    expect(result.current.view.elapsed).toBe("0:06");
+    expect(vi.getTimerCount()).toBe(1);
 
     unmount();
     expect(vi.getTimerCount()).toBe(0);
@@ -63,8 +60,8 @@ describe("useAnalysisProgressHero", () => {
     expect(idle.loadPreferences).not.toHaveBeenCalled();
 
     const waiting = recordAnalysisView(
-      beginAnalysisWaiting(Date.now()),
-      { progress: { pass: "instructions", section: "reading" } },
+      beginAnalysisWaiting(),
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       Date.now()
     );
     const running = makeInput({ waiting });
@@ -74,8 +71,8 @@ describe("useAnalysisProgressHero", () => {
 
   it("hands over the excerpt of the saved instructions once loaded", async () => {
     const waiting = recordAnalysisView(
-      beginAnalysisWaiting(Date.now()),
-      { progress: { pass: "instructions", section: "reading" } },
+      beginAnalysisWaiting(),
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       Date.now()
     );
     const { input } = makeInput({ waiting });
@@ -89,8 +86,8 @@ describe("useAnalysisProgressHero", () => {
 
   it("hides the excerpt when the user has none or the hub fails", async () => {
     const waiting = recordAnalysisView(
-      beginAnalysisWaiting(Date.now()),
-      { progress: { pass: "instructions", section: "reading" } },
+      beginAnalysisWaiting(),
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       Date.now()
     );
     const none = makeInput({

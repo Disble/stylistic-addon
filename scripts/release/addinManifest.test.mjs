@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
 
+/** Loads the CommonJS manifest helpers from this ES module. */
 const require = createRequire(import.meta.url);
+/** The manifest helpers and constants under test. */
 const {
   transformManifest,
   HUB_BASE_URL,
@@ -9,6 +11,7 @@ const {
   PRODUCTION_ADDIN_ID,
 } = require("./addinManifest.cjs");
 
+/** A minimal manifest naming every kind of URL the transform rewrites. */
 const manifest = [
   "<Id>b821964a-4f1e-4939-83c8-0ddba48f3dff</Id>",
   "<Version>1.0.0.0</Version>",
@@ -51,6 +54,26 @@ describe("transformManifest", () => {
     expect(result).toContain('<SupportUrl DefaultValue="https://localhost:41730"/>');
     expect(result).toContain('DefaultValue="https://localhost:41730/taskpane.html"');
     expect(result).not.toContain("localhost:3000");
+  });
+
+  it("versions every icon URL, so Office drops the ribbon icons it cached for an older release", () => {
+    const icons = [
+      '<IconUrl DefaultValue="https://localhost:3000/assets/icon-32.png"/>',
+      '<HighResolutionIconUrl DefaultValue="https://localhost:3000/assets/icon-64.png"/>',
+      '<bt:Image id="Icon.16x16" DefaultValue="https://localhost:3000/assets/icon-16.png"/>',
+    ].join("\n");
+
+    const result = transformManifest(icons, {
+      version: "1.4.1-beta.2",
+      baseUrl: MODULE_BASE_URL,
+    });
+
+    expect(result).toContain(
+      '<IconUrl DefaultValue="https://localhost:41730/m/stylistic-word-addin/assets/icon-32.png?v=1.4.1.2"/>'
+    );
+    expect(result).toContain("assets/icon-64.png?v=1.4.1.2");
+    expect(result).toContain("assets/icon-16.png?v=1.4.1.2");
+    expect(result).not.toMatch(/\.png"/);
   });
 
   it("writes a beta version x.y.z-beta.N as the manifest version x.y.z.N", () => {

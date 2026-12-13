@@ -83,14 +83,23 @@ export type StageView = Readonly<{
   profileNote: string | null;
 }>;
 
+/** The line under the cancel actions, for each step of the cancel flow. */
+type CancelHintView = Readonly<{
+  /** Under Cancelar itself; `null` when there is nothing to promise. */
+  ask: string | null;
+  /** Under Seguir esperando / Sí, cancelar. */
+  confirm: string;
+}>;
+
 /** Everything the waiting screen draws, derived from the state and the clock. */
 export type WaitingView = Readonly<{
   headline: string;
   detail: string;
   /** What the single polite live region says: the headline and the section, never counts. */
   announcement: string;
-  /** Time since the wait began, as m:ss. */
-  elapsed: string;
+  /** Name of the document being analysed; `null` when Word gave none. */
+  documentTitle: string | null;
+  cancelHint: CancelHintView;
   journey: readonly JourneyNodeView[];
   /** How much of the journey track is filled, from 0 to 100. */
   trackPercent: number;

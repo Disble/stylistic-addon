@@ -43,6 +43,9 @@ export interface PipelineObserver {
   /** Called when the pass, section or profile status of the analysis changes while it is polled. */
   onAnalysisProgress?(view: AnalysisProgressView): void;
 
+  /** Called once Word has named the document being analysed; never called when it gives no title. */
+  onDocumentTitle?(title: string): void;
+
   /** Called before the document writes each suggestion, while the applying phase runs. */
   onSuggestionMarking?(event: SuggestionMarkingEvent): void;
 

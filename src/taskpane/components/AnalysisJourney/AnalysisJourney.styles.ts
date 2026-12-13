@@ -31,7 +31,7 @@ export const useAnalysisJourneyStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    rowGap: tokens.spacingVerticalXS,
+    rowGap: "4px",
   },
   circleWrap: {
     position: "relative",
@@ -65,8 +65,8 @@ export const useAnalysisJourneyStyles = makeStyles({
   },
   circlePending: {
     backgroundColor: tokens.colorNeutralBackground1,
-    border: `2px solid ${tokens.colorNeutralStrokeAccessible}`,
-    color: tokens.colorNeutralForeground3,
+    border: "2px solid #8A8A8A",
+    color: "#707070",
   },
   ring: {
     position: "absolute",

@@ -21,7 +21,13 @@ export function AnalysisSectionPills({ sections }: AnalysisSectionPillsProps): R
           data-testid="analysis-section-pill"
           key={pill.section}
         >
-          <span className={mergeClasses(classes.dot, pill.status === "active" && classes.dotActive)} />
+          <span
+            className={mergeClasses(
+              classes.dot,
+              pill.status === "done" && classes.dotDone,
+              pill.status === "active" && classes.dotActive
+            )}
+          />
           <span className={classes.srOnly}>{pill.srPrefix}</span>
           {pill.label}
         </span>

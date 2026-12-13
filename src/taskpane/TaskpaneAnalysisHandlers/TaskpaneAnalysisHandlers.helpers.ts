@@ -26,6 +26,7 @@ import {
   clearTaskpaneProgress,
   getTaskpaneShellState,
   recordTaskpaneAnalysisView,
+  recordTaskpaneDocumentTitle,
   recordTaskpaneSuggestionMarking,
   recordTaskpaneWaitingPhase,
   showTaskpaneAnalysisError,
@@ -261,6 +262,7 @@ export function createAnalysisWaitingObserver(): PipelineObserver {
   return {
     onPhaseStart: recordTaskpaneWaitingPhase,
     onAnalysisProgress: recordTaskpaneAnalysisView,
+    onDocumentTitle: recordTaskpaneDocumentTitle,
     onSuggestionMarking: recordTaskpaneSuggestionMarking,
   };
 }

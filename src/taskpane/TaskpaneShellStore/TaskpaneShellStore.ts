@@ -5,6 +5,7 @@ import {
   beginAnalysisWaiting,
   enterAnalysisLocating,
   recordAnalysisView,
+  recordDocumentTitle,
   recordSuggestionMarking,
 } from "../AnalysisWaitingState";
 import { getTaskpaneAsyncAnalysisSessionState } from "../TaskpaneAsyncAnalysisSession";
@@ -138,7 +139,7 @@ export function syncTaskpaneAsyncAnalysisProgressSession(): void {
 
 /** Starts a fresh wait on the waiting screen, stamped with the current time. */
 export function beginTaskpaneAnalysisWaiting(): void {
-  useTaskpaneShellStore.setState({ waiting: beginAnalysisWaiting(Date.now()) });
+  useTaskpaneShellStore.setState({ waiting: beginAnalysisWaiting() });
 }
 
 /** Moves the waiting screen along when the pipeline enters a phase that has its own step. */
@@ -152,6 +153,13 @@ export function recordTaskpaneWaitingPhase(phase: PipelineState): void {
 export function recordTaskpaneAnalysisView(view: AnalysisProgressView): void {
   useTaskpaneShellStore.setState((state) => ({
     waiting: recordAnalysisView(state.waiting, view, Date.now()),
+  }));
+}
+
+/** Records the name Word gave the document being analysed. */
+export function recordTaskpaneDocumentTitle(title: string): void {
+  useTaskpaneShellStore.setState((state) => ({
+    waiting: recordDocumentTitle(state.waiting, title),
   }));
 }
 

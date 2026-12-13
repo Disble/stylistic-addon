@@ -8,5 +8,5 @@ export type AnalysisSectionPillsProps = Readonly<{
 
 /** Griffel class slots of the section pills. */
 export type AnalysisSectionPillsClasses = ClassSlots<
-  "root" | "pill" | "pillActive" | "pillDone" | "dot" | "dotActive" | "srOnly"
+  "root" | "pill" | "pillActive" | "pillDone" | "dot" | "dotDone" | "dotActive" | "srOnly"
 >;

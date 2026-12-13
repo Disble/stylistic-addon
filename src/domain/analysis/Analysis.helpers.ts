@@ -41,10 +41,7 @@ export function describeNoSuggestionsReason(failures: string[]): string {
 
 /** Extracts what the taskpane shows of an analysis: its progress and profile status. */
 export function toAnalysisProgressView(snapshot: AnalysisSnapshot): AnalysisProgressView {
-  return {
-    progress: snapshot.progress ?? null,
-    ...(snapshot.profile === undefined ? {} : { profile: snapshot.profile }),
-  };
+  return { progress: snapshot.progress, profile: snapshot.profile };
 }
 
 /** Whether two views show the same pass, section and profile status. */

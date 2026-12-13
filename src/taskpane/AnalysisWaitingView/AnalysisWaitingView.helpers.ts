@@ -5,6 +5,7 @@ import {
   BEAT_PERIOD_MS,
   BEAT_SEQUENCE,
   BEAT_TIMES_MS,
+  CANCEL_HINTS,
   CORRECTION_COPY,
   FOCUS_LINES,
   FOCUS_ORDER,
@@ -51,12 +52,6 @@ function categoryLabel(category: string): string {
   return tallyMarkedCategories([category])[0]?.label ?? category.trim();
 }
 
-/** Formats a duration in milliseconds as m:ss. */
-function formatElapsed(durationMs: number): string {
-  const seconds = Math.floor(Math.max(0, durationMs) / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 /** Time of the n-th "+1" notice, counted from the start of the writing section. */
 function beatTimeMs(index: number): number {
   const length = BEAT_TIMES_MS.length;
@@ -81,10 +76,11 @@ function activeNodeIndex(state: AnalysisWaitingState): number {
   if (state.stage === "locating") {
     return 3;
   }
-  if (state.analysis === null) {
+  const progress = state.analysis?.progress ?? null;
+  if (progress === null) {
     return 0;
   }
-  return state.analysis.progress?.pass === "instructions" ? 1 : 2;
+  return progress.pass === "instructions" ? 1 : 2;
 }
 
 /** Where journey node `index` stands when node `active` is the current one. */
@@ -206,15 +202,11 @@ function buildCategories(
 /** Headline and detail of the analysing stage, from what the hub reported. */
 function deriveAnalyzingCopy(
   state: AnalysisWaitingState,
-  layer: IllustrativeLayer,
-  pipelineMessage: string
+  layer: IllustrativeLayer
 ): { headline: string; detail: string } {
   const progress = state.analysis?.progress ?? null;
-  if (state.analysis === null) {
-    return PREPARING_COPY;
-  }
   if (progress === null) {
-    return { headline: CORRECTION_COPY.headline, detail: pipelineMessage };
+    return PREPARING_COPY;
   }
   if (progress.pass === "instructions") {
     return {
@@ -328,13 +320,8 @@ function buildCard(state: AnalysisWaitingState): {
  *
  * @param state - What the pipeline events reported for this wait.
  * @param nowMs - The wall clock, in milliseconds.
- * @param pipelineMessage - The pipeline's own message, shown when the hub reports no section.
  */
-export function deriveWaitingView(
-  state: AnalysisWaitingState,
-  nowMs: number,
-  pipelineMessage: string
-): WaitingView {
+export function deriveWaitingView(state: AnalysisWaitingState, nowMs: number): WaitingView {
   const progress = state.analysis?.progress ?? null;
   const active = activeNodeIndex(state);
   const layer = deriveIllustrativeLayer(state, progress, nowMs);
@@ -351,14 +338,15 @@ export function deriveWaitingView(
   } else if (state.stage === "locating") {
     copy = LOCATING_COPY;
   } else {
-    copy = deriveAnalyzingCopy(state, layer, pipelineMessage);
+    copy = deriveAnalyzingCopy(state, layer);
   }
 
   const activeSection = sections?.find((pill) => pill.status === "active");
   return {
     ...copy,
     announcement: [copy.headline, activeSection?.label].filter(Boolean).join(". "),
-    elapsed: formatElapsed(nowMs - state.startedAtMs),
+    documentTitle: state.documentTitle,
+    cancelHint: state.stage === "marking" ? CANCEL_HINTS.marking : CANCEL_HINTS.beforeMarking,
     journey: buildJourney(state, active),
     trackPercent: TRACK_PERCENT_BY_NODE[active],
     sections,

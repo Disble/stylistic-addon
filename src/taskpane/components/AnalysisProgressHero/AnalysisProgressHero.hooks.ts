@@ -16,7 +16,7 @@ import type {
 export function useAnalysisProgressHero(
   input: AnalysisProgressHeroModelInput
 ): AnalysisProgressHeroModel {
-  const { waiting, pipelineMessage, canCancel, loadPreferences, onCancelAnalysis } = input;
+  const { waiting, canCancel, loadPreferences, onCancelAnalysis } = input;
   const classes = useAnalysisProgressHeroStyles();
 
   const [now, setNow] = React.useState(() => Date.now());
@@ -24,7 +24,7 @@ export function useAnalysisProgressHero(
     const timer = setInterval(() => setNow(Date.now()), CLOCK_INTERVAL_MS);
     return () => clearInterval(timer);
   }, []);
-  const view = deriveWaitingView(waiting, now, pipelineMessage);
+  const view = deriveWaitingView(waiting, now);
 
   // A failure or an empty text leaves the excerpt hidden.
   const [instructions, setInstructions] = React.useState<string | null>(null);

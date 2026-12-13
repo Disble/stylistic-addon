@@ -15,8 +15,6 @@ type AnalysisMarkingProgress = Readonly<{
 /** Everything the waiting screen shows, gathered from the pipeline events of one analysis. */
 export type AnalysisWaitingState = Readonly<{
   stage: AnalysisWaitingStage;
-  /** Wall-clock time the wait began, in milliseconds. */
-  startedAtMs: number;
   /** Last view the hub reported; `null` until its first poll answers. */
   analysis: AnalysisProgressView | null;
   /** Whether the hub reported an instructions pass; a hub that skips it never does. */
@@ -25,4 +23,6 @@ export type AnalysisWaitingState = Readonly<{
   sectionStartedAtMs: Readonly<Partial<Record<AnalysisSection, number>>>;
   /** Marking progress, once Word starts writing suggestions. */
   marking: AnalysisMarkingProgress | null;
+  /** Name of the document being analysed; `null` when Word gave none. */
+  documentTitle: string | null;
 }>;

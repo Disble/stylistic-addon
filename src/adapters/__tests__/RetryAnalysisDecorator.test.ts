@@ -32,7 +32,7 @@ function makeRequest(): AnalysisRequest {
 
 /** Builds an empty analysis snapshot in the given status. */
 function makeSnapshot(status: AnalysisSnapshot["status"] = "running"): AnalysisSnapshot {
-  return { analysisId: "a1", status, chunks: [] };
+  return { analysisId: "a1", status, chunks: [], progress: null, profile: "unchanged" };
 }
 
 describe("RetryAnalysisDecorator", () => {

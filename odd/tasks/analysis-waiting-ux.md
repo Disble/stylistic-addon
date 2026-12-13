@@ -17,7 +17,7 @@ With parallel parts, the reported value is that of the least advanced running pa
 > "creo que sí que puedes poner como esas secciones, pero no le pongas como un contador que va en tiempo real nomás."
 
 **S3. Add-in: snapshot mapping and events.**
-- The Hub adapter maps `progress` and `profile` into `AnalysisSnapshot`. Both are optional, so older Hubs still work.
+- The Hub adapter maps `progress` and `profile` into `AnalysisSnapshot`. Both are required parts of the hub contract (S1, S2); there is no mode for a hub without them (see L8).
 - The pipeline emits analysis progress (pass, section) while polling.
 - The apply phase:
   - emits a phase start;
@@ -62,6 +62,25 @@ Zero, error and cancel keep their outcome states.
 - Follow hexagonal boundaries: React only under `src/taskpane/**`.
 - Follow the file anatomy and the coverage tiers.
 
+**S7. Add-in: fit to the approved mockup (reopened 2026-12-12).**
+> "No está la animación de la pluma de escribir, no están los badges arriba. Me has dejado el contador allí, la parte de abajo de la corrección de texto no tenía nada. Todo un desastre, todo está hecho a medias. Necesito que me hagas un fit con lo que yo aprobé de los mockups."
+
+The waiting screen matches the mockup's composition, not only its content:
+- **Header row at the top.** On the left: the title "Analizando tu texto" (16/22, weight 600, fg1) and, under it, the document's name (12/16, fg3, one line with ellipsis; hidden when Word gives no title). There is no elapsed time anywhere on the screen (see L9). The centered `Title3` below the journey goes away.
+- **Stacked from the top and left-aligned.** The order is header, stage, journey, the now-text (headline 15/22 weight 600 fg1, detail 12/16 fg3), section pills, category pills, marking card and tally, instructions excerpt, then a spacer and the buttons pinned at the bottom. Pane padding is 20/20/14 and the gap between blocks is 12. The stage keeps its 320×236 box and shrinks to 0.7 while marking.
+- **No hub progress.** Never show the pipeline's "Fragmentos terminados" text. The headline is "Corrigiendo tu estilo" with no detail.
+- **Marking hints.** While marking, the line under "Cancelar" reads "Si cancelas ahora, se conservan los cambios ya marcados.", and the confirmation hint reads "Se conservan los cambios ya marcados.". Before marking, the confirmation hint stays "Se pierde lo que ya llevamos corregido.".
+- **Profile chip.** While the profile is still being learned and the screen is running, a chip "Aprendiendo tu estilo" with a slowly orbiting dashed ring sits at the top-left of the stage.
+- **Mockup tokens.**
+  - Marking card: radius 8, shadow `0 2px 8px rgba(15,108,189,0.08)`, category chip radius 10.
+  - Instructions excerpt: quote 13/18, background `#F5F8FC`, radius 6.
+  - Pills: category pill horizontal padding 10, and idle text `#707070`.
+  - Journey: pending border `#8A8A8A`, pending icon `#707070`.
+  - The corner star twinkles only while the quill is not writing.
+- **Verification by look.** Screenshots of the real component next to the mockup, at these states: no progress, Instrucciones · Anotando, Corrección · Leyendo, Corrección · Anotando, Corrección · Repasando, Ubicación, Marcado.
+
+The live sections, pills, badges and quill motion need the hub's `progress` (S2). The add-in session does not ship hub work: it is handed to the hub session (see L7).
+
 ## Tasks
 
 | ID | Specs | Repo | Route | Status | Commit |
@@ -70,6 +89,9 @@ Zero, error and cancel keep their outcome states.
 | T2 | S3 | add-in | delegated (writer reason: parallel unit, disjoint surface) | done | 6f4babb |
 | T3 | S4, S5 | add-in | delegated (context backstop; depends on T2) | done | 14beca4 |
 | T4 | S1–S6 | both | inline: seam check, docs review, Word check by the user | pending | |
+| T5 | S2 | hub | handed to the hub session `stylisctic-hub-team` (brief `.ignore/hub-brief-analysis-progress.md`) | pending | |
+| T6 | S7 | add-in | delegated (context backstop: long parent session); title wiring and pill dots inline | done; Word check pending on the hub release | 38996c9 |
+| T7 | — | add-in | inline: version icon URLs so Office refreshes the ribbon icon (user accepted) | done | e53564e |
 
 ## Log
 
@@ -119,3 +141,22 @@ Zero, error and cancel keep their outcome states.
   - R4-001: `settleProfile` in the test harness waits 15 s on a canceled analysis. Follow-up.
 - T4 next: a Word check by the user. It needs `build:module` of the add-in, plus `build:server` of the Hub worktree with `--server`.
 
+**L7 (2026-12-12). First look in Word, and the hub handoff.**
+- After v1.4.0 was listed in the catalog (hub PR #49), the user saw the screen in Word:
+  > "Mira, ahorita que estoy viendo por primera vez lo que sería esta pantalla funcionando, tengo que decirte que me decepcionó bastante. No está la animación de la pluma de escribir, no están los badges arriba. Me has dejado el contador allí, la parte de abajo de la corrección de texto no tenía nada. Todo un desastre, todo está hecho a medias. Necesito que me hagas un fit con lo que yo aprobé de los mockups."
+- Cause 1: the hub half (T1, `feature/analysis-progress`) was never pushed, so the user's hub sends no `progress`, and every live layer stays off.
+- Cause 2: the add-in reused `AnalysisHeroShell` (centered, title under the journey), and so it departs from the mockup's layout.
+- The user then said:
+  > "No, lo que deberías hacer es hablar con el hub. Lo que pasa es que tú no eres el hub, tú eres addon."
+- So T5 hands the hub work to the hub session `stylisctic-hub-team` (message sent 2026-12-12, brief `.ignore/hub-brief-analysis-progress.md`), and S7 is added for the layout fit.
+- The ribbon icon kept the old logo because Office caches icons by URL. Fixed in e53564e (icon URLs carry `?v=<manifest version>`), accepted by the user: "Así que yo te aceptaré ese fix."
+- Preview harness for verification by look, kept outside git: `.ignore/preview-waiting/` (bundle with `bun build .ignore/preview-waiting/entry.tsx --outdir .ignore/preview-waiting/out --target browser --define process.env.NODE_ENV='"development"'`, screenshot with `node .ignore/preview-waiting/shot.mjs .ignore/preview-waiting/index.html <out.png>`).
+
+**L8 (2026-12-12). No simple mode.**
+> "tú has creado una versión simple porque no tenías lo del hub, y eso me parece un mal hábito. Cuando lo del hub esté listo, no, porque si no después no lo haces nunca. Sin esperarte al hub, vas ahorita mismo a borrarme así sin código muerto, sin helpers por si acaso, y sin nada de esas cosas. Todo lo que es este modo simple que te has creado simplemente porque no tenías el hub en ese momento. Vas a asumir de la mejor forma posible que lo que se está haciendo en el hub va a funcionar y va a salir todo bien y va a empatar perfectamente con lo que tú tienes en el addon."
+- T6 now also removes the no-progress fallback: the optional mapping, the `pipelineMessage` copy and its plumbing, and the "older hub" docs and tests.
+- `progress === null` keeps only its contract meaning, "no part running". While analysing, it renders as the preparing state.
+
+**L9 (2026-12-12). No elapsed counter.**
+> "En las capturas que estoy viendo sigue el contador de tiempo."
+- "Me has dejado el contador allí" (L7) meant the counter itself, not its position. The elapsed m:ss and the wait's start time it was computed from are removed.
