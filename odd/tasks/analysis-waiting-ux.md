@@ -66,9 +66,9 @@ Zero, error and cancel keep their outcome states.
 
 | ID | Specs | Repo | Route | Status | Commit |
 |----|-------|------|-------|--------|--------|
-| T1 | S1, S2 | hub | delegated (writer reason: parallel unit, other repo) | done | hub `feature/analysis-progress`: 1423633; test fixes c0ae4cd, 67c7024 |
+| T1 | S1, S2 | hub | delegated (writer reason: parallel unit, other repo) | done | hub `feature/analysis-progress`: 1423633, 76fa02d, 19ea377; test fixes c0ae4cd, 67c7024 |
 | T2 | S3 | add-in | delegated (writer reason: parallel unit, disjoint surface) | done | 6f4babb |
-| T3 | S4, S5 | add-in | delegated (context backstop; depends on T2) | done, commit pending | |
+| T3 | S4, S5 | add-in | delegated (context backstop; depends on T2) | done | 14beca4 |
 | T4 | S1–S6 | both | inline: seam check, docs review, Word check by the user | pending | |
 
 ## Log
@@ -100,4 +100,20 @@ Zero, error and cancel keep their outcome states.
 - The elapsed m:ss is kept, as in the approved mockup.
 - The profile status is read once at completion, so the strip usually says "se actualiza en segundo plano".
 - Verification: lint and typecheck clean; 1329 tests passed; coverage gate passed.
+
+**L6. Gate fixes and review (2026-12-12).**
+- T3's first commit attempt was rejected by fallow: 22 unused exports, and `App` had cognitive complexity 17. The T3 writer removed the dead exports and moved surface selection into `resolveAppSurfaces`/`useApp`.
+- The add-in `testTimeout` was raised to 60 s, because the taskpane integration tests import the whole pane cold during the hook's parallel run.
+- Production build: 3 size warnings, none of them about resolution. `smoke:bundle` passed.
+- Review assessment, add-in range c672b61..14beca4: medium, `under_budget`, no review.
+- The Hub range was escalated to item 4 (async ordering), so an independent verifier ran.
+  - S1: PASS.
+  - S2: PARTIAL, because a part that kept streaming after a cancel re-created progress that was never cleared.
+  - Fixed in 76fa02d with RED tests. `setProgress` now ignores a non-running analysis, and the workflow records progress only when the section changes, so it no longer writes on every thinking delta.
+- Native review of the Hub range was granted by the user (lenses resilience and reliability).
+- Native review: approved and acknowledged (lineage review-98f8b8709d536825, authority burned). Non-blocking findings:
+  - R3-profile-cancel-unproved: covered by 19ea377, which was mutation-checked; dropping the cancel guard fails the test.
+  - R3-profile-after-hub-fail: an analysis the hub stopped with `fail()` can still learn the profile if its workflow resumes. Open question for the user.
+  - R4-001: `settleProfile` in the test harness waits 15 s on a canceled analysis. Follow-up.
+- T4 next: a Word check by the user. It needs `build:module` of the add-in, plus `build:server` of the Hub worktree with `--server`.
 
