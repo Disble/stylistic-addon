@@ -1,5 +1,3 @@
-/* eslint-disable no-undef */
-
 /**
  * Manifest rewrites shared by every webpack build and the release workflow.
  *
@@ -63,6 +61,9 @@ function transformManifest(content, { version, baseUrl = LOCAL_BASE_URL, id }) {
   if (id) {
     manifest = manifest.replace(/<Id>[^<]*<\/Id>/, `<Id>${id}</Id>`);
   }
+
+  // Office caches ribbon icons by URL and keeps them across releases, so each version gets its own URL.
+  manifest = manifest.replace(/(\/assets\/icon-\d+\.png)"/g, `$1?v=${manifestVersion}"`);
 
   return manifest;
 }

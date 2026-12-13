@@ -58,6 +58,14 @@ This generates and trusts a local CA certificate. Restart with `bun run start` a
 
 ---
 
+### The ribbon still shows the old Stylistic icon after an update
+
+**Symptom:** The hub installed a new version and serves the new icons, but Word's ribbon still shows the old one, even after restarting Word.
+
+**Cause:** Office caches ribbon icons by URL in `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef` and keeps them across add-in versions. Up to 1.4.0, the icon URLs (`assets/icon-32.png`) were the same in every release.
+
+**Fix:** Since 1.4.1, `scripts/release/addinManifest.cjs` adds the manifest version to every icon URL (`assets/icon-32.png?v=1.4.1.0`). Each release then has new URLs, and Office fetches the icons again. A manifest that predates this change only refreshes its icons when the Wef cache is cleared with Word closed.
+
 ### `bun run validate` reports manifest errors
 
 **Symptom:** The validator flags issues in `manifest.xml`.
