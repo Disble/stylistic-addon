@@ -19,7 +19,6 @@ function makeInput(overrides: Partial<AnalysisProgressHeroModelInput> = {}) {
   const onCancelAnalysis = vi.fn();
   const input: AnalysisProgressHeroModelInput = {
     waiting: beginAnalysisWaiting(Date.now()),
-    pipelineMessage: "Analizando",
     canCancel: true,
     loadPreferences,
     onCancelAnalysis,
@@ -64,7 +63,7 @@ describe("useAnalysisProgressHero", () => {
 
     const waiting = recordAnalysisView(
       beginAnalysisWaiting(Date.now()),
-      { progress: { pass: "instructions", section: "reading" } },
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       Date.now()
     );
     const running = makeInput({ waiting });
@@ -75,7 +74,7 @@ describe("useAnalysisProgressHero", () => {
   it("hands over the excerpt of the saved instructions once loaded", async () => {
     const waiting = recordAnalysisView(
       beginAnalysisWaiting(Date.now()),
-      { progress: { pass: "instructions", section: "reading" } },
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       Date.now()
     );
     const { input } = makeInput({ waiting });
@@ -90,7 +89,7 @@ describe("useAnalysisProgressHero", () => {
   it("hides the excerpt when the user has none or the hub fails", async () => {
     const waiting = recordAnalysisView(
       beginAnalysisWaiting(Date.now()),
-      { progress: { pass: "instructions", section: "reading" } },
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       Date.now()
     );
     const none = makeInput({

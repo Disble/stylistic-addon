@@ -4,6 +4,7 @@ import {
   beginAnalysisWaiting,
   enterAnalysisLocating,
   recordAnalysisView,
+  recordDocumentTitle,
   recordSuggestionMarking,
 } from "../AnalysisWaitingState.helpers";
 
@@ -30,13 +31,25 @@ describe("AnalysisWaitingState", () => {
       sawInstructions: false,
       sectionStartedAtMs: {},
       marking: null,
+      documentTitle: null,
     });
   });
 
-  it("keeps a hub that reports no progress as a view without sections", () => {
-    const next = recordAnalysisView(beginAnalysisWaiting(0), { progress: null }, 500);
+  it("keeps the document title Word reported, whatever stage the wait is in", () => {
+    const next = recordDocumentTitle(enterAnalysisLocating(beginAnalysisWaiting(0)), "Mi novela");
 
-    expect(next.analysis).toEqual({ progress: null });
+    expect(next.documentTitle).toBe("Mi novela");
+    expect(next.stage).toBe("locating");
+  });
+
+  it("keeps a hub that reports no progress as a view without sections", () => {
+    const next = recordAnalysisView(
+      beginAnalysisWaiting(0),
+      { progress: null, profile: "unchanged" },
+      500
+    );
+
+    expect(next.analysis).toEqual({ progress: null, profile: "unchanged" });
     expect(next.sectionStartedAtMs).toEqual({});
     expect(next.sawInstructions).toBe(false);
   });
@@ -45,17 +58,17 @@ describe("AnalysisWaitingState", () => {
     let state = beginAnalysisWaiting(0);
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "reading" } },
+      { progress: { pass: "correction", section: "reading" }, profile: "unchanged" },
       100
     );
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "reading" } },
+      { progress: { pass: "correction", section: "reading" }, profile: "unchanged" },
       400
     );
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "writing" } },
+      { progress: { pass: "correction", section: "writing" }, profile: "unchanged" },
       900
     );
 
@@ -66,14 +79,14 @@ describe("AnalysisWaitingState", () => {
     let state = beginAnalysisWaiting(0);
     state = recordAnalysisView(
       state,
-      { progress: { pass: "instructions", section: "checking" } },
+      { progress: { pass: "instructions", section: "checking" }, profile: "unchanged" },
       100
     );
     expect(state.sawInstructions).toBe(true);
 
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "reading" } },
+      { progress: { pass: "correction", section: "reading" }, profile: "unchanged" },
       700
     );
 
@@ -85,7 +98,7 @@ describe("AnalysisWaitingState", () => {
     let state = beginAnalysisWaiting(0);
     state = recordAnalysisView(
       state,
-      { progress: { pass: "correction", section: "writing" } },
+      { progress: { pass: "correction", section: "writing" }, profile: "unchanged" },
       100
     );
     state = recordAnalysisView(state, { progress: null, profile: "pending" }, 800);

@@ -1,4 +1,9 @@
-import type { AnalysisStatus, ChunkAnalysisStatus } from "../../../domain/analysis/Analysis.types";
+import type {
+  AnalysisProgress,
+  AnalysisStatus,
+  ChunkAnalysisStatus,
+  ProfileStatus,
+} from "../../../domain/analysis/Analysis.types";
 import type { AnalysisProfileId } from "../../../domain/Profile.types";
 import type {
   SuggestionSeverity,
@@ -48,8 +53,8 @@ export interface HubAnalysis {
   documentId: string;
   status: AnalysisStatus;
   chunks: HubChunk[];
-  /** Live progress, `{ pass, section }` or `null`; absent on a hub that predates it. Read with `readAnalysisProgress`. */
-  progress?: unknown;
-  /** Background profile update status; absent on a hub that predates it. Read with `readProfileStatus`. */
-  profile?: unknown;
+  /** Live progress, `{ pass, section }`, or `null` when no part is running. */
+  progress: AnalysisProgress | null;
+  /** Background profile update status. */
+  profile: ProfileStatus;
 }

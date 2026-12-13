@@ -25,4 +25,6 @@ export type AnalysisWaitingState = Readonly<{
   sectionStartedAtMs: Readonly<Partial<Record<AnalysisSection, number>>>;
   /** Marking progress, once Word starts writing suggestions. */
   marking: AnalysisMarkingProgress | null;
+  /** Name of the document being analysed; `null` when Word gave none. */
+  documentTitle: string | null;
 }>;

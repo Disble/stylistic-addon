@@ -143,10 +143,13 @@ surfaces are mutually exclusive at the App level:
   `createAnalysisWaitingObserver` subscribes to the same emitter as the
   progress observer and feeds `TaskpaneShellStore.waiting`
   (`AnalysisWaitingState`: stage, last hub view, per-section start stamps,
-  the suggestion being marked). `deriveWaitingView(state, nowMs, message)` is a
+  the document name, the suggestion being marked). `deriveWaitingView(state, nowMs)` is a
   pure view model: the five-node journey (Texto, Instrucciones, Corrección,
   Ubicación, Marcado), the Leyendo/Anotando/Repasando pills, the editor-voice
-  lines, the quill, and the marking card with its real tally. The category
+  lines, the quill, and the marking card with its real tally. The screen
+  stacks from the top: a header row (title, document name, elapsed time), the
+  quill, the journey, the headline and the pills, with the actions pinned at
+  the bottom. The category
   pills and "+1" notices of the correction pass are illustration driven by a
   local clock, never data. When the analysis ends the pane goes straight to
   the results, where `ResultsSummaryStrip` states how many changes were marked

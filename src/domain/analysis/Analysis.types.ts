@@ -51,7 +51,7 @@ export interface ChunkAnalysisResult {
 }
 
 /** Pass of the analysis the hub is working on. */
-export type AnalysisPass = "instructions" | "correction";
+type AnalysisPass = "instructions" | "correction";
 
 /** What the hub is doing within a pass. */
 export type AnalysisSection = "reading" | "writing" | "checking";
@@ -70,11 +70,11 @@ export type ProfileStatus = "pending" | "updated" | "unchanged" | "failed";
 
 /** What the taskpane needs to show of an analysis while it is polled. */
 export interface AnalysisProgressView {
-  /** Where the analysis is; `null` when no part of it is running or the hub does not say. */
+  /** Where the analysis is; `null` when no part of it is running. */
   progress: AnalysisProgress | null;
 
-  /** Profile update status, once the hub reports it. */
-  profile?: ProfileStatus;
+  /** Status of the background profile update. */
+  profile: ProfileStatus;
 }
 
 /** Point-in-time view of an analysis and each of its chunks. */
@@ -88,11 +88,11 @@ export interface AnalysisSnapshot {
   /** Per-chunk outcomes, ordered by chunk index. */
   chunks: ChunkAnalysisResult[];
 
-  /** Live progress; `null` when no part is running, absent on a hub that does not report it. */
-  progress?: AnalysisProgress | null;
+  /** Live progress; `null` when no part is running. */
+  progress: AnalysisProgress | null;
 
-  /** Profile update status; absent on a hub that does not report it. */
-  profile?: ProfileStatus;
+  /** Status of the background profile update. */
+  profile: ProfileStatus;
 }
 
 /** Analysis references the taskpane needs for cancel and retry-query actions. */

@@ -5,6 +5,7 @@ import {
   beginAnalysisWaiting,
   enterAnalysisLocating,
   recordAnalysisView,
+  recordDocumentTitle,
   recordSuggestionMarking,
 } from "../AnalysisWaitingState";
 import { getTaskpaneAsyncAnalysisSessionState } from "../TaskpaneAsyncAnalysisSession";
@@ -152,6 +153,13 @@ export function recordTaskpaneWaitingPhase(phase: PipelineState): void {
 export function recordTaskpaneAnalysisView(view: AnalysisProgressView): void {
   useTaskpaneShellStore.setState((state) => ({
     waiting: recordAnalysisView(state.waiting, view, Date.now()),
+  }));
+}
+
+/** Records the name Word gave the document being analysed. */
+export function recordTaskpaneDocumentTitle(title: string): void {
+  useTaskpaneShellStore.setState((state) => ({
+    waiting: recordDocumentTitle(state.waiting, title),
   }));
 }
 

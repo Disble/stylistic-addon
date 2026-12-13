@@ -11,6 +11,7 @@ export function beginAnalysisWaiting(nowMs: number): AnalysisWaitingState {
     sawInstructions: false,
     sectionStartedAtMs: {},
     marking: null,
+    documentTitle: null,
   };
 }
 
@@ -39,6 +40,14 @@ export function recordAnalysisView(
     sectionStartedAtMs:
       stamps[progress.section] === undefined ? { ...stamps, [progress.section]: nowMs } : stamps,
   };
+}
+
+/** Records the name Word gave the document being analysed. */
+export function recordDocumentTitle(
+  state: AnalysisWaitingState,
+  title: string
+): AnalysisWaitingState {
+  return { ...state, documentTitle: title };
 }
 
 /** Moves the wait to Word locating the suggestions, once the document starts applying them. */

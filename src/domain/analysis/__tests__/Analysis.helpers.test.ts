@@ -35,7 +35,7 @@ function chunk(
 
 /** Wraps chunk results in an analysis snapshot. */
 function snapshotOf(...chunks: ChunkAnalysisResult[]): AnalysisSnapshot {
-  return { analysisId: "a-1", status: "partial", chunks };
+  return { analysisId: "a-1", status: "partial", chunks, progress: null, profile: "unchanged" };
 }
 
 describe("collectAnalysisSuggestions", () => {
@@ -117,14 +117,13 @@ describe("toAnalysisProgressView", () => {
       profile: "pending",
     });
   });
-
-  it("reports a null progress when the hub does not send one, and no profile status", () => {
-    expect(toAnalysisProgressView(snapshotOf())).toEqual({ progress: null });
-  });
 });
 
 describe("isSameAnalysisProgressView", () => {
-  const reading = { progress: { pass: "correction", section: "reading" } } as const;
+  const reading = {
+    progress: { pass: "correction", section: "reading" },
+    profile: "unchanged",
+  } as const;
 
   it("is true for views with the same pass, section and profile", () => {
     expect(
@@ -133,22 +132,38 @@ describe("isSameAnalysisProgressView", () => {
         { progress: { ...reading.progress }, profile: "pending" }
       )
     ).toBe(true);
-    expect(isSameAnalysisProgressView({ progress: null }, { progress: null })).toBe(true);
+    expect(
+      isSameAnalysisProgressView(
+        { progress: null, profile: "unchanged" },
+        { progress: null, profile: "unchanged" }
+      )
+    ).toBe(true);
   });
 
   it("is false when the section, the pass, the presence of progress or the profile differs", () => {
     expect(
-      isSameAnalysisProgressView(reading, { progress: { pass: "correction", section: "writing" } })
+      isSameAnalysisProgressView(reading, {
+        progress: { pass: "correction", section: "writing" },
+        profile: "unchanged",
+      })
     ).toBe(false);
     expect(
       isSameAnalysisProgressView(reading, {
         progress: { pass: "instructions", section: "reading" },
+        profile: "unchanged",
       })
     ).toBe(false);
-    expect(isSameAnalysisProgressView(reading, { progress: null })).toBe(false);
-    expect(isSameAnalysisProgressView({ progress: null }, reading)).toBe(false);
+    expect(isSameAnalysisProgressView(reading, { progress: null, profile: "unchanged" })).toBe(
+      false
+    );
+    expect(isSameAnalysisProgressView({ progress: null, profile: "unchanged" }, reading)).toBe(
+      false
+    );
     expect(
-      isSameAnalysisProgressView({ progress: null }, { progress: null, profile: "failed" })
+      isSameAnalysisProgressView(
+        { progress: null, profile: "unchanged" },
+        { progress: null, profile: "failed" }
+      )
     ).toBe(false);
   });
 });

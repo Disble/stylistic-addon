@@ -17,14 +17,25 @@ export type AnalysisProgressHeroProps = Readonly<{
 
 /** Griffel class slots consumed by the analysis-progress hero. */
 type AnalysisProgressHeroClasses = ClassSlots<
-  "elapsed" | "srOnly" | "supplement" | "detail" | "primaryButton" | "hint"
+  | "root"
+  | "header"
+  | "titleBlock"
+  | "title"
+  | "documentName"
+  | "elapsed"
+  | "srOnly"
+  | "now"
+  | "headline"
+  | "detail"
+  | "spacer"
+  | "actions"
+  | "primaryButton"
+  | "hint"
 >;
 
 /** What the hero hook needs to derive its model. */
 export type AnalysisProgressHeroModelInput = Readonly<{
   waiting: AnalysisWaitingState;
-  /** The pipeline's own message, shown when the hub reports no section. */
-  pipelineMessage: string;
   /** Whether the analysis can be cancelled right now. */
   canCancel: boolean;
   loadPreferences: SettingsLoadPreferences;

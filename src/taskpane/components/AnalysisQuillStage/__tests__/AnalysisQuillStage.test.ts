@@ -46,6 +46,14 @@ describe("AnalysisQuillStage", () => {
     expect(getByTestId(render(), "analysis-quill-sway").props.className).toBe("bob");
   });
 
+  it("twinkles the corner star only while the quill is not writing", () => {
+    const star = (view: unknown) => getByTestId(view, "analysis-quill-corner-star").props.className;
+
+    expect(star(render())).toBe("twinkle");
+    expect(star(render({ motion: "reading" }))).toBe("twinkle");
+    expect(star(render({ motion: "writing", ink: true }))).toBeUndefined();
+  });
+
   it("lets the quill write, with its ink, without swaying", () => {
     const view = render({ motion: "writing", ink: true });
 

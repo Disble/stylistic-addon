@@ -70,6 +70,7 @@ function hubAnalysis(overrides: Record<string, unknown> = {}): Record<string, un
         error: "The model request failed: 400 MissingSessionID",
       },
     ],
+    progress: null,
     profile: "pending",
     createdAt: "2026-10-17T19:54:00.000Z",
     ...overrides,
@@ -178,6 +179,7 @@ describe("HubAnalysisAdapter", () => {
       expect(snapshot).toEqual({
         analysisId: "8e0f8a52-6c1f-4a7e-9d43-1b6b1f1d2c3a",
         status: "partial",
+        progress: null,
         profile: "pending",
         chunks: [
           {
@@ -298,37 +300,6 @@ describe("HubAnalysisAdapter", () => {
       const snapshot = await adapter.getAnalysis("a1");
 
       expect(snapshot.progress).toBeNull();
-    });
-
-    it("leaves progress and profile out when an older hub does not report them", async () => {
-      const { profile: _profile, ...older } = hubAnalysis();
-      fetchImpl.mockResolvedValueOnce(jsonResponse(200, older));
-
-      const snapshot = await adapter.getAnalysis("a1");
-
-      expect(snapshot).not.toHaveProperty("progress");
-      expect(snapshot).not.toHaveProperty("profile");
-    });
-
-    it.each([
-      ["a pass it does not know", { pass: "polish", section: "writing" }],
-      ["a section it does not know", { pass: "correction", section: "dreaming" }],
-      ["a value that is not an object", "writing"],
-      ["an object without a section", { pass: "correction" }],
-    ])("drops a progress with %s", async (_label, progress) => {
-      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ progress })));
-
-      const snapshot = await adapter.getAnalysis("a1");
-
-      expect(snapshot).not.toHaveProperty("progress");
-    });
-
-    it("drops a profile status it does not know", async () => {
-      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ profile: "exploded" })));
-
-      const snapshot = await adapter.getAnalysis("a1");
-
-      expect(snapshot).not.toHaveProperty("profile");
     });
 
     it("cuts a title longer than the hub accepts to its first 255 characters", async () => {

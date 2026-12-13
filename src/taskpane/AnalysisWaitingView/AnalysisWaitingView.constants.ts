@@ -35,7 +35,7 @@ export const SECTION_SR_PREFIX = {
   pending: "Después: ",
 } as const;
 
-/** Headline and detail before the hub has reported anything. */
+/** Headline and detail while the hub has no part running: before its first answer, or between parts. */
 export const PREPARING_COPY = {
   headline: "Preparando tu texto",
   detail: "Abriendo el manuscrito en Stylistic Hub…",
@@ -64,6 +64,18 @@ export const CORRECTION_COPY = {
 export const LOCATING_COPY = {
   headline: "Sugerencias validadas",
   detail: "Ubicándolas en tu documento.",
+} as const;
+
+/** What the waiting screen says about the work a cancel would lose, before and while Word marks. */
+export const CANCEL_HINTS = {
+  beforeMarking: {
+    ask: null,
+    confirm: "Se pierde lo que ya llevamos corregido.",
+  },
+  marking: {
+    ask: "Si cancelas ahora, se conservan los cambios ya marcados.",
+    confirm: "Se conservan los cambios ya marcados.",
+  },
 } as const;
 
 /** Headline while Word marks the suggestions. */

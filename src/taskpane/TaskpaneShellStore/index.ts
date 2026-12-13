@@ -29,6 +29,7 @@ export {
   beginTaskpaneAnalysisWaiting,
   recordTaskpaneWaitingPhase,
   recordTaskpaneAnalysisView,
+  recordTaskpaneDocumentTitle,
   recordTaskpaneSuggestionMarking,
 } from "./TaskpaneShellStore";
 export {

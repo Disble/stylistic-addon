@@ -14,6 +14,7 @@ import {
   beginAnalysisWaiting,
   enterAnalysisLocating,
   recordAnalysisView,
+  recordDocumentTitle,
   recordSuggestionMarking,
 } from "../../../AnalysisWaitingState";
 import type { AnalysisWaitingState } from "../../../AnalysisWaitingState";
@@ -65,7 +66,7 @@ function useModel(
   };
   model.current = {
     classes: styleSlots(),
-    view: deriveWaitingView(waiting, 0, "Analizando"),
+    view: deriveWaitingView(waiting, 0),
     instructions: overrides.instructions ?? null,
     cancel,
   };
@@ -76,7 +77,7 @@ function useModel(
 function correcting(section: "reading" | "writing" = "reading"): AnalysisWaitingState {
   return recordAnalysisView(
     beginAnalysisWaiting(0),
-    { progress: { pass: "correction", section } },
+    { progress: { pass: "correction", section }, profile: "unchanged" },
     0
   );
 }
@@ -92,9 +93,51 @@ describe("AnalysisProgressHero", () => {
     useModel(beginAnalysisWaiting(0));
     const view = AnalysisProgressHero(makeProps().props);
 
-    expect(view?.props.testId).toBe("analysis-progress-hero");
-    expect(view?.props.title).toBe("Analizando tu texto");
-    expect(view?.props.message).toBe("Preparando tu texto");
+    expect(view?.props["data-testid"]).toBe("analysis-progress-hero");
+    expect(getByTestId(view, "analysis-progress-hero-title").props.children).toBe(
+      "Analizando tu texto"
+    );
+    expect(getByTestId(view, "analysis-progress-hero-headline").props.children).toBe(
+      "Preparando tu texto"
+    );
+    expect(getByTestId(view, "analysis-progress-hero-detail").props.children).toBe(
+      "Abriendo el manuscrito en Stylistic Hub…"
+    );
+  });
+
+  it("puts the title and the elapsed time in one header row, with the document name under the title", () => {
+    useModel(recordDocumentTitle(beginAnalysisWaiting(0), "Segundo Arco – Primera Parte"));
+    const view = AnalysisProgressHero(makeProps().props);
+    const [header] = findElements(
+      view,
+      (element) => element.props["data-testid"] === "analysis-progress-hero-header"
+    );
+
+    expect(findByTestId(header, "analysis-progress-hero-title")).toHaveLength(1);
+    expect(findByTestId(header, "analysis-progress-hero-elapsed")).toHaveLength(1);
+    expect(getByTestId(header, "analysis-progress-hero-document").props.children).toBe(
+      "Segundo Arco – Primera Parte"
+    );
+  });
+
+  it("hides the document name when Word gave none", () => {
+    useModel(beginAnalysisWaiting(0));
+    const view = AnalysisProgressHero(makeProps().props);
+
+    expect(findByTestId(view, "analysis-progress-hero-document")).toHaveLength(0);
+  });
+
+  it("prepares the text while the hub has no part running, whatever the pipeline says", () => {
+    useModel(
+      recordAnalysisView(beginAnalysisWaiting(0), { progress: null, profile: "unchanged" }, 0)
+    );
+    const view = AnalysisProgressHero(
+      makeProps({ message: "Fragmentos terminados: 0 de 1." }).props
+    );
+
+    expect(getByTestId(view, "analysis-progress-hero-headline").props.children).toBe(
+      "Preparando tu texto"
+    );
     expect(getByTestId(view, "analysis-progress-hero-detail").props.children).toBe(
       "Abriendo el manuscrito en Stylistic Hub…"
     );
@@ -142,7 +185,7 @@ describe("AnalysisProgressHero", () => {
   it("quotes the saved instructions during the instructions pass, and only when there are some", () => {
     const waiting = recordAnalysisView(
       beginAnalysisWaiting(0),
-      { progress: { pass: "instructions", section: "reading" } },
+      { progress: { pass: "instructions", section: "reading" }, profile: "unchanged" },
       0
     );
     useModel(waiting, { instructions: "Respeta los regionalismos." });
@@ -181,7 +224,9 @@ describe("AnalysisProgressHero", () => {
 
     expect(card.props.card.category).toBe("Estilo");
     expect(card.props.tally).toBe("Llevando cada sugerencia a su lugar…");
-    expect(view?.props.message).toBe("Marcando cambios en Word");
+    expect(getByTestId(view, "analysis-progress-hero-headline").props.children).toBe(
+      "Marcando cambios en Word"
+    );
   });
 
   it("keeps exactly one polite live region, announcing the headline and the section", () => {
@@ -195,6 +240,24 @@ describe("AnalysisProgressHero", () => {
     expect(live[0].props.children).toBe("Corrigiendo tu estilo. Anotando");
   });
 });
+
+/** A waiting state with Word marking its first suggestion. */
+function markingState(): AnalysisWaitingState {
+  return recordSuggestionMarking(enterAnalysisLocating(beginAnalysisWaiting(0)), {
+    suggestion: {
+      id: "s1",
+      context: "c",
+      anchor: "a",
+      suggestedText: "b",
+      justification: "j",
+      category: "estilo",
+      severity: "low",
+      type: "track-change",
+    },
+    position: 1,
+    total: 2,
+  });
+}
 
 describe("AnalysisProgressHero actions", () => {
   it("offers no action while nothing can be cancelled or retried", () => {
@@ -247,6 +310,30 @@ describe("AnalysisProgressHero actions", () => {
     expect(cancel.keepWaiting).toHaveBeenCalledTimes(1);
     confirm.props.onClick();
     expect(cancel.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps quiet under Cancelar before marking, and promises the marked changes while Word marks", () => {
+    const polling = { phase: "polling" as const, activeAnalysisId: "run-1" };
+    useModel(beginAnalysisWaiting(0));
+    const before = AnalysisProgressHero(makeProps({}, polling).props);
+    useModel(markingState());
+    const during = AnalysisProgressHero(makeProps({}, polling).props);
+
+    expect(findByTestId(before, "analysis-progress-hero-cancel-hint")).toHaveLength(0);
+    expect(getByTestId(during, "analysis-progress-hero-cancel-hint").props.children).toBe(
+      "Si cancelas ahora, se conservan los cambios ya marcados."
+    );
+  });
+
+  it("says the marked changes are kept when confirming a cancel while Word marks", () => {
+    useModel(markingState(), { isConfirming: true });
+    const view = AnalysisProgressHero(
+      makeProps({}, { phase: "polling", activeAnalysisId: "run-1" }).props
+    );
+
+    expect(getByTestId(view, "analysis-progress-hero-cancel-hint").props.children).toBe(
+      "Se conservan los cambios ya marcados."
+    );
   });
 
   it("offers Reintentar consulta after a retryable failure, and queries again", () => {

@@ -127,8 +127,9 @@ export function AnalysisQuillStage({ stage, label }: AnalysisQuillStageProps): R
           />
           <g transform="translate(238 74)">
             <path
-              className={classes.twinkle}
+              className={stage.motion === "writing" ? undefined : classes.twinkle}
               d={STAR_PATH}
+              data-testid="analysis-quill-corner-star"
               fill={QUILL_ART.ink}
               transform="scale(.6)"
             />
