@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { isApplyFailureReportingEnabled } from "../../domain/diagnostics/PreferenceGatedApplyFailureDiagnostics";
+import { beginAnalysisWaiting } from "../AnalysisWaitingState";
 import { INITIAL_TASKPANE_ASYNC_ANALYSIS_SESSION_STATE } from "../TaskpaneAsyncAnalysisSession";
 import type { TaskpaneShellState, TaskpaneShellTimers } from "./TaskpaneShellStore.types";
 
@@ -29,8 +30,6 @@ export const INITIAL_TASKPANE_SHELL_STATE: TaskpaneShellState = {
   // On until the user turns it off: today's documents keep their comments.
   insertWordComments: true,
   progress: {
-    current: 0,
-    total: 1,
     message: "",
     visible: false,
     asyncSession: INITIAL_TASKPANE_ASYNC_ANALYSIS_SESSION_STATE,
@@ -40,6 +39,7 @@ export const INITIAL_TASKPANE_SHELL_STATE: TaskpaneShellState = {
     type: "success",
     visible: false,
   },
+  waiting: beginAnalysisWaiting(0),
 };
 
 /** Zustand store holding the reactive taskpane shell state. */

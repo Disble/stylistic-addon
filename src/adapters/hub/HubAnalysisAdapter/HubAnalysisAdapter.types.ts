@@ -48,4 +48,8 @@ export interface HubAnalysis {
   documentId: string;
   status: AnalysisStatus;
   chunks: HubChunk[];
+  /** Live progress, `{ pass, section }` or `null`; absent on a hub that predates it. Read with `readAnalysisProgress`. */
+  progress?: unknown;
+  /** Background profile update status; absent on a hub that predates it. Read with `readProfileStatus`. */
+  profile?: unknown;
 }

@@ -1,55 +1,45 @@
 import * as React from "react";
-import { Button, Field, ProgressBar, mergeClasses } from "@fluentui/react-components";
-import { AnalysisHeroDocumentIllustration } from "../AnalysisHeroDocumentIllustration";
-import { AnalysisHeroDocumentLines } from "../AnalysisHeroDocumentLines";
-import { AnalysisHeroMagic } from "../AnalysisHeroMagic";
+import { Button, Caption1 } from "@fluentui/react-components";
+import { AnalysisCategoryPills } from "../AnalysisCategoryPills";
 import { AnalysisHeroShell } from "../AnalysisHeroShell";
-import { ANALYSIS_PROGRESS_TITLE_ID } from "./AnalysisProgressHero.constants";
+import { AnalysisInstructionsExcerpt } from "../AnalysisInstructionsExcerpt";
+import { AnalysisJourney } from "../AnalysisJourney";
+import { AnalysisMarkingCard } from "../AnalysisMarkingCard";
+import { AnalysisQuillStage } from "../AnalysisQuillStage";
+import { AnalysisSectionPills } from "../AnalysisSectionPills";
+import {
+  ANALYSIS_PROGRESS_TITLE,
+  ANALYSIS_PROGRESS_TITLE_ID,
+  CANCEL_COPY,
+} from "./AnalysisProgressHero.constants";
 import type { AnalysisProgressHeroProps } from "./AnalysisProgressHero.types";
+import { resolveHeroActions } from "./AnalysisProgressHero.helpers";
 import { useAnalysisProgressHero } from "./AnalysisProgressHero.hooks";
 
 /**
- * Hero-shaped analysis-in-progress surface shown while the pipeline is working
- * and no result cards exist yet. Mirrors the idle / error hero composition:
- * centered animated illustration, Fluent typography stack, contextual progress
- * bar, and a stacked action area where Cancel and Retry-query CTAs live as
- * full-width buttons aligned with the rest of the workflow surfaces.
+ * Waiting screen shown while the pipeline works and no result cards exist yet:
+ * the quill and its page, the five-step journey, an editor-voice headline, the
+ * suggestion being marked once Word writes, and the actions. Cancelling asks
+ * for confirmation first; the query retry stays one click.
  */
 export function AnalysisProgressHero({
   progress,
+  waiting,
+  loadPreferences,
   onCancelAnalysis,
   onRetryAnalysisQuery,
 }: AnalysisProgressHeroProps): React.JSX.Element | null {
-  const classes = useAnalysisProgressHero();
+  const { canCancel, canRetryQuery } = resolveHeroActions(progress.asyncSession);
+  const { classes, view, instructions, cancel } = useAnalysisProgressHero({
+    waiting,
+    pipelineMessage: progress.message,
+    canCancel,
+    loadPreferences,
+    onCancelAnalysis,
+  });
   if (!progress.visible) {
     return null;
   }
-
-  const total = progress.total > 0 ? progress.total : 1;
-  const value = Math.min(progress.current, total);
-  const canCancel =
-    progress.asyncSession.phase === "polling" && progress.asyncSession.activeAnalysisId !== null;
-  const canRetryQuery =
-    progress.asyncSession.phase === "retryable-failure" &&
-    progress.asyncSession.retryableAnalysisId !== null;
-
-  const lineClassNames = [
-    classes.illustrationLineDelay1,
-    classes.illustrationLineDelay2,
-    classes.illustrationLineDelay3,
-    classes.illustrationLineDelay4,
-    classes.illustrationLineDelay5,
-    classes.illustrationLineDelay6,
-  ].map((delay) => mergeClasses(classes.illustrationLine, delay));
-  const sparkleClassNames = [
-    classes.illustrationSparkle1,
-    classes.illustrationSparkle2,
-    classes.illustrationSparkle3,
-  ].map((variant) => mergeClasses(classes.illustrationSparkle, variant)) as [
-    string,
-    string,
-    string,
-  ];
 
   return (
     <AnalysisHeroShell
@@ -66,51 +56,87 @@ export function AnalysisProgressHero({
               size="large"
               type="button"
             >
-              Reintentar consulta
+              {CANCEL_COPY.retryQuery}
             </Button>
           )}
-          {canCancel && (
+          {canCancel && !cancel.isConfirming && (
             <Button
               appearance={canRetryQuery ? "subtle" : "secondary"}
               className={classes.primaryButton}
               data-testid="analysis-progress-hero-cancel-button"
-              onClick={() => {
-                void onCancelAnalysis();
-              }}
+              onClick={cancel.ask}
               size="large"
               type="button"
             >
-              Cancelar
+              {CANCEL_COPY.ask}
             </Button>
+          )}
+          {canCancel && cancel.isConfirming && (
+            <>
+              <Button
+                appearance="primary"
+                className={classes.primaryButton}
+                data-testid="analysis-progress-hero-keep-waiting-button"
+                onClick={cancel.keepWaiting}
+                size="large"
+                type="button"
+              >
+                {CANCEL_COPY.keepWaiting}
+              </Button>
+              <Button
+                appearance="secondary"
+                className={classes.primaryButton}
+                data-testid="analysis-progress-hero-confirm-cancel-button"
+                onClick={cancel.confirm}
+                size="large"
+                type="button"
+              >
+                {CANCEL_COPY.confirm}
+              </Button>
+              <p className={classes.hint} data-testid="analysis-progress-hero-cancel-hint">
+                {CANCEL_COPY.hint}
+              </p>
+            </>
           )}
         </>
       }
       illustration={
-        <AnalysisHeroDocumentIllustration
-          documentClassName={classes.illustrationDoc}
-          svgClassName={classes.illustration}
-        >
-          <AnalysisHeroDocumentLines lineClassNames={lineClassNames} />
-          <AnalysisHeroMagic
-            sparkleClassNames={sparkleClassNames}
-            wandClassName={classes.illustrationWand}
-          />
-        </AnalysisHeroDocumentIllustration>
+        <>
+          <span className={classes.elapsed} data-testid="analysis-progress-hero-elapsed">
+            <span className={classes.srOnly}>{CANCEL_COPY.elapsed}</span>
+            {view.elapsed}
+          </span>
+          <AnalysisQuillStage label={view.headline} stage={view.stage} />
+          <AnalysisJourney nodes={view.journey} trackPercent={view.trackPercent} />
+        </>
       }
-      message={progress.message}
+      message={view.headline}
       messageSupplement={
-        <Field className={classes.progressField} validationState="none">
-          <ProgressBar
-            aria-label="Progreso del análisis"
-            data-testid="analysis-progress-hero-bar"
-            max={total}
-            value={value}
-          />
-        </Field>
+        <div className={classes.supplement}>
+          <Caption1 className={classes.detail} data-testid="analysis-progress-hero-detail">
+            {view.detail}
+          </Caption1>
+          {view.sections && <AnalysisSectionPills sections={view.sections} />}
+          {view.categories && <AnalysisCategoryPills categories={view.categories} />}
+          {view.card && view.tally !== null && (
+            <AnalysisMarkingCard card={view.card} tally={view.tally} />
+          )}
+          {view.showInstructions && instructions !== null && (
+            <AnalysisInstructionsExcerpt text={instructions} />
+          )}
+          <div
+            aria-live="polite"
+            className={classes.srOnly}
+            data-testid="analysis-progress-hero-live"
+            role="status"
+          >
+            {view.announcement}
+          </div>
+        </div>
       }
       sectionLabelledById={ANALYSIS_PROGRESS_TITLE_ID}
       testId="analysis-progress-hero"
-      title="Analizando tu texto"
+      title={ANALYSIS_PROGRESS_TITLE}
     />
   );
 }

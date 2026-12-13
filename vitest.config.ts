@@ -11,7 +11,9 @@ export default withCoverageTiers(
     test: {
       globals: true,
       environment: "node",
-      testTimeout: 30000,
+      // The pre-commit hook runs the coverage gate beside lint, typecheck and dharness; the taskpane
+      // integration tests import the whole pane cold and outlast 30 s there while passing alone.
+      testTimeout: 60000,
       include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
       exclude: ["node_modules", "dist", "src/commands/**"],
       coverage: {

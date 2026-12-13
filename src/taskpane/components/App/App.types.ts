@@ -19,12 +19,17 @@ export type AppProps = Readonly<{
   onMount?: () => void;
 }>;
 
+/** The workflow surfaces, one of which shows at a time. */
+export type AppSurfaceName = "restoring" | "idle" | "error" | "progress" | "results";
+
 /** The mutually exclusive full-viewport surfaces the workflow can show. */
 export type AppSurfaces = Readonly<{
   isHeroError: boolean;
   isHeroProgress: boolean;
   isIdle: boolean;
   isRestoringReview: boolean;
+  /** The one surface the workflow shows; the flags above are what it is picked from. */
+  surface: AppSurfaceName;
 }>;
 
 /** Griffel class slots consumed by the App component. */

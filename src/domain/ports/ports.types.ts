@@ -27,7 +27,7 @@ import type {
   AnalysisSnapshot,
 } from "../analysis/Analysis.types";
 import type { AddressedSuggestion, DocumentSnapshot } from "../addressing/DocumentSnapshot.types";
-import type { ProgressCallback } from "../pipeline/PipelineEvents";
+import type { ProgressCallback, SuggestionMarkingCallback } from "../pipeline/PipelineEvents";
 import type { AnalysisProfileId } from "../Profile.types";
 import type { DocumentReviewState } from "../review/DocumentReviewStateMachine";
 import type { ReviewLedgerLoadResult, ReviewLedgerSnapshot } from "../review/ReviewLedger";
@@ -141,11 +141,14 @@ export interface IDocumentPort {
    * @param targets    - Suggestions with the address `addressSuggestions` gave them.
    * @param snapshot   - The snapshot those addresses refer to.
    * @param onProgress - Optional progress callback invoked after each suggestion.
+   * @param onMarking  - Optional callback invoked before each suggestion is written,
+   *                     numbered from 1 in the order they are written.
    */
   applySuggestions(
     targets: AddressedSuggestion[],
     snapshot: DocumentSnapshot,
-    onProgress?: ProgressCallback
+    onProgress?: ProgressCallback,
+    onMarking?: SuggestionMarkingCallback
   ): Promise<ApplySuggestionsResult>;
 
   /**

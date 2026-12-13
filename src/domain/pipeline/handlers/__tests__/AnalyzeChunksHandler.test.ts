@@ -353,6 +353,114 @@ describe("AnalyzeChunksHandler", () => {
     ]);
   });
 
+  describe("analysis progress", () => {
+    /** Analysis port that starts running and then answers each poll with the given snapshots. */
+    function portAnswering(...polls: AnalysisSnapshot[]): IAnalysisPort {
+      const analysisPort = makeMockAnalysisPort();
+      for (const poll of polls) {
+        vi.mocked(analysisPort.getAnalysis).mockResolvedValueOnce(poll);
+      }
+      return analysisPort;
+    }
+
+    /** Running snapshot of one analysis. */
+    const running = (overrides: Partial<AnalysisSnapshot> = {}): AnalysisSnapshot =>
+      makeSnapshot({
+        status: "running",
+        chunks: [makeChunkResult({ status: "running" })],
+        ...overrides,
+      });
+
+    it("emits the pass and section of each poll, and the profile status of the final one", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onAnalysisProgress = vi.fn();
+      emitter.subscribe({ onAnalysisProgress });
+      const analysisPort = portAnswering(
+        running({ progress: { pass: "instructions", section: "reading" } }),
+        running({ progress: { pass: "correction", section: "writing" } }),
+        makeSnapshot({ progress: null, profile: "pending" })
+      );
+
+      await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
+
+      expect(onAnalysisProgress.mock.calls).toEqual([
+        [{ progress: { pass: "instructions", section: "reading" } }],
+        [{ progress: { pass: "correction", section: "writing" } }],
+        [{ progress: null, profile: "pending" }],
+      ]);
+    });
+
+    it("does not repeat a view the observers already have", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onAnalysisProgress = vi.fn();
+      emitter.subscribe({ onAnalysisProgress });
+      const same = { progress: { pass: "correction", section: "reading" } } as const;
+      const analysisPort = portAnswering(
+        running(same),
+        running({ progress: { ...same.progress } }),
+        makeSnapshot({ ...same })
+      );
+
+      await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
+
+      expect(onAnalysisProgress).toHaveBeenCalledOnce();
+      expect(onAnalysisProgress).toHaveBeenCalledWith(same);
+    });
+
+    it("emits a view for an older hub that reports no progress, once", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onAnalysisProgress = vi.fn();
+      emitter.subscribe({ onAnalysisProgress });
+      const analysisPort = portAnswering(running(), makeSnapshot());
+
+      await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
+
+      expect(onAnalysisProgress.mock.calls).toEqual([[{ progress: null }]]);
+    });
+
+    it("emits the final view when the analysis is already finished before the first poll", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onAnalysisProgress = vi.fn();
+      emitter.subscribe({ onAnalysisProgress });
+      const analysisPort = makeMockAnalysisPort();
+      vi.mocked(analysisPort.startAnalysis).mockResolvedValue(
+        makeSnapshot({ profile: "unchanged" })
+      );
+
+      await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
+
+      expect(analysisPort.getAnalysis).not.toHaveBeenCalled();
+      expect(onAnalysisProgress.mock.calls).toEqual([[{ progress: null, profile: "unchanged" }]]);
+    });
+
+    it("keeps reporting finished-chunk progress alongside", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onProgress = vi.fn();
+      emitter.subscribe({ onProgress, onAnalysisProgress: vi.fn() });
+      const analysisPort = portAnswering(makeSnapshot({ progress: null }));
+
+      await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
+
+      expect(onProgress.mock.calls).toEqual([
+        [0, 1, "Analizando 1 fragmento(s)..."],
+        [1, 1, "Fragmentos terminados: 1 de 1."],
+      ]);
+    });
+
+    it("emits no view when polling fails locally", async () => {
+      const emitter = new PipelineEventEmitter();
+      const onAnalysisProgress = vi.fn();
+      emitter.subscribe({ onAnalysisProgress, onAbort: vi.fn() });
+      const analysisPort = makeMockAnalysisPort();
+      vi.mocked(analysisPort.getAnalysis).mockRejectedValue(new Error("offline"));
+      vi.mocked(analysisPort.startAnalysis).mockResolvedValue(running());
+
+      await handler.handle(makePipelineContext({ emitter, analysisPort }), next);
+
+      expect(onAnalysisProgress).not.toHaveBeenCalled();
+    });
+  });
+
   it("refuses to run before the chunking phase has produced chunks", async () => {
     const ctx = makePipelineContext({ chunks: undefined });
 

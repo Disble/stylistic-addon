@@ -178,6 +178,7 @@ describe("HubAnalysisAdapter", () => {
       expect(snapshot).toEqual({
         analysisId: "8e0f8a52-6c1f-4a7e-9d43-1b6b1f1d2c3a",
         status: "partial",
+        profile: "pending",
         chunks: [
           {
             chunkIndex: 0,
@@ -271,6 +272,63 @@ describe("HubAnalysisAdapter", () => {
       const body = JSON.parse(lastCall().init.body as string) as Record<string, unknown>;
       expect(body).not.toHaveProperty("title");
       expect(snapshot.status).toBe("running");
+    });
+
+    it("maps the live progress and the profile status the hub reports", async () => {
+      fetchImpl.mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          hubAnalysis({
+            status: "running",
+            progress: { pass: "correction", section: "writing" },
+            profile: "updated",
+          })
+        )
+      );
+
+      const snapshot = await adapter.getAnalysis("a1");
+
+      expect(snapshot.progress).toEqual({ pass: "correction", section: "writing" });
+      expect(snapshot.profile).toBe("updated");
+    });
+
+    it("keeps a null progress as null, since no part is running", async () => {
+      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ progress: null })));
+
+      const snapshot = await adapter.getAnalysis("a1");
+
+      expect(snapshot.progress).toBeNull();
+    });
+
+    it("leaves progress and profile out when an older hub does not report them", async () => {
+      const { profile: _profile, ...older } = hubAnalysis();
+      fetchImpl.mockResolvedValueOnce(jsonResponse(200, older));
+
+      const snapshot = await adapter.getAnalysis("a1");
+
+      expect(snapshot).not.toHaveProperty("progress");
+      expect(snapshot).not.toHaveProperty("profile");
+    });
+
+    it.each([
+      ["a pass it does not know", { pass: "polish", section: "writing" }],
+      ["a section it does not know", { pass: "correction", section: "dreaming" }],
+      ["a value that is not an object", "writing"],
+      ["an object without a section", { pass: "correction" }],
+    ])("drops a progress with %s", async (_label, progress) => {
+      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ progress })));
+
+      const snapshot = await adapter.getAnalysis("a1");
+
+      expect(snapshot).not.toHaveProperty("progress");
+    });
+
+    it("drops a profile status it does not know", async () => {
+      fetchImpl.mockResolvedValueOnce(jsonResponse(200, hubAnalysis({ profile: "exploded" })));
+
+      const snapshot = await adapter.getAnalysis("a1");
+
+      expect(snapshot).not.toHaveProperty("profile");
     });
 
     it("cuts a title longer than the hub accepts to its first 255 characters", async () => {

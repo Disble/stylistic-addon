@@ -2,6 +2,7 @@ import * as React from "react";
 import { Button, Caption1, Spinner } from "@fluentui/react-components";
 import { ResultSuggestionCard } from "../ResultSuggestionCard";
 import { ResultsSummaryChips } from "../ResultsSummaryChips";
+import { ResultsSummaryStrip } from "../ResultsSummaryStrip";
 import { ReviewToast } from "../ReviewToast";
 import { useResultsPanel } from "./ResultsPanel.hooks";
 
@@ -21,6 +22,7 @@ export function ResultsPanel(): React.JSX.Element | null {
     sections,
     setFeedbackComment,
     setFilter,
+    strip,
     summaryText,
     toast,
     toggleFeedback,
@@ -37,6 +39,15 @@ export function ResultsPanel(): React.JSX.Element | null {
 
   return (
     <div className={classes.root} data-testid="results-panel">
+      {strip ? (
+        <ResultsSummaryStrip
+          isFolding={strip.isFolding}
+          key={strip.id}
+          markedCount={strip.markedCount}
+          profile={strip.profile}
+        />
+      ) : null}
+
       {hasCards ? (
         <ResultsSummaryChips
           activeFilter={activeFilter}

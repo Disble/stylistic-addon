@@ -2,6 +2,7 @@ import {
   publishAnalysisResults,
   queuePendingComments,
   applyRetriedSuggestions,
+  createAnalysisWaitingObserver,
   getAbortRetryKind,
   publishAsyncSessionSnapshot,
   readAsyncRunSessionSnapshot,
@@ -28,7 +29,9 @@ import {
 } from "../TaskpaneAsyncAnalysisSession";
 import {
   clearTaskpaneAnalysisError,
+  beginTaskpaneAnalysisWaiting,
   clearTaskpaneProgress,
+  getTaskpaneShellState,
   hideTaskpaneProgress,
   setTaskpaneAnalyzeLoading,
   setTaskpaneReviewClosed,
@@ -107,7 +110,8 @@ export async function handleRetryAnalysisQuery(
     activeAnalysisId: analysisId,
     retryableAnalysisId: null,
   });
-  updateTaskpaneProgress(0, 1, "Reintentando consulta del backend...");
+  beginTaskpaneAnalysisWaiting();
+  updateTaskpaneProgress("Reintentando consulta del backend...");
 
   const outcome = await queryRetryableAnalysis(runtime, analysisId);
   setTaskpaneAnalyzeLoading(false);
@@ -168,6 +172,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
   }
   startTaskpaneAsyncAnalysisSession();
   syncTaskpaneAsyncAnalysisProgressSession();
+  beginTaskpaneAnalysisWaiting();
   hideResultsPanel();
 
   const emitter = new PipelineEventEmitter();
@@ -184,10 +189,10 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
 
   const uiObserver: PipelineObserver = {
     onPhaseStart(_phase, message) {
-      updateTaskpaneProgress(0, 1, message);
+      updateTaskpaneProgress(message);
     },
-    onProgress(current, total, message) {
-      updateTaskpaneProgress(current, total, message);
+    onProgress(_current, _total, message) {
+      updateTaskpaneProgress(message);
       publishAsyncSessionSnapshot(readAsyncRunSessionSnapshot(ctx));
     },
     onAbort(reason) {
@@ -220,6 +225,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
         applyResult: result,
         chunkErrors,
         isSelection,
+        profile: getTaskpaneShellState().waiting.analysis?.profile,
       });
       void runtime.refreshCleanupVisibility();
       showTaskpaneStatus(
@@ -229,6 +235,7 @@ export async function handleAnalyze(runtime: TaskpaneAnalysisHandlersRuntime): P
     },
   };
 
+  emitter.subscribe(createAnalysisWaitingObserver());
   emitter.subscribe(uiObserver);
   runtime.stateMachine.transition("reading");
 

@@ -17,7 +17,10 @@ import type {
   ApplySuggestionsResult,
   PendingSuggestionComment,
 } from "../../domain/DocumentApplication.types";
-import type { ProgressCallback } from "../../domain/pipeline/PipelineEvents";
+import type {
+  ProgressCallback,
+  SuggestionMarkingCallback,
+} from "../../domain/pipeline/PipelineEvents";
 import type { IDocumentPort, IResolutionObservabilityPort } from "../../domain/ports";
 import type { DocumentReviewState } from "../../domain/review/DocumentReviewStateMachine";
 import type { SelectionSnapshot } from "../../domain/selection/SelectionSnapshot.types";
@@ -78,7 +81,8 @@ export class WordAdapter implements IDocumentPort {
   async applySuggestions(
     targets: AddressedSuggestion[],
     snapshot: DocumentSnapshot,
-    onProgress?: ProgressCallback
+    onProgress?: ProgressCallback,
+    onMarking?: SuggestionMarkingCallback
   ): Promise<ApplySuggestionsResult> {
     const orchestrator = new BatchApplyOrchestrator({
       ensureTrackChangesActive: () =>
@@ -87,7 +91,7 @@ export class WordAdapter implements IDocumentPort {
       deriveDocumentState: (state) => this.trackChangesAdapter.deriveDocumentState(state),
     });
 
-    return orchestrator.run(targets, snapshot, onProgress);
+    return orchestrator.run(targets, snapshot, onProgress, onMarking);
   }
 
   /** Inserts the comments an apply batch left pending, in one `Word.run`. */

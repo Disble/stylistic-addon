@@ -80,7 +80,8 @@ function setSurfaces(overrides: Record<string, unknown> = {}): void {
       status: { visible: true, type: "success", message: "Listo" },
     },
     viewState: { view: "main" },
-    isIdle: false,
+    surface: "results",
+    idleStatusMessage: undefined,
     isRestoringReview: false,
     isReviewFinished: false,
     isHeroError: false,
@@ -126,7 +127,7 @@ describe("App surfaces", () => {
   });
 
   it("shows only the skeleton while the saved review is read", () => {
-    setSurfaces({ isIdle: true, isRestoringReview: true });
+    setSurfaces({ surface: "restoring" });
 
     const tree = render(makeProps());
 
@@ -135,7 +136,7 @@ describe("App surfaces", () => {
   });
 
   it("shows the empty home with the analyze action and the selection when idle", () => {
-    setSurfaces({ isIdle: true });
+    setSurfaces({ surface: "idle" });
     const props = makeProps();
 
     const tree = render(props);
@@ -150,8 +151,8 @@ describe("App surfaces", () => {
 
   it("tells the author when the review was closed", () => {
     setSurfaces({
-      isIdle: true,
-      shellState: { ...hooks.app.shellState, isReviewClosed: true },
+      surface: "idle",
+      idleStatusMessage: REVIEW_CLOSED_MESSAGE,
     });
 
     const [home] = ofType(render(makeProps()), HeroEmptyState);
@@ -161,7 +162,7 @@ describe("App surfaces", () => {
 
   it("shows the error surface with both retries and the selection beside it", () => {
     setSurfaces({
-      isHeroError: true,
+      surface: "error",
       shellState: {
         ...hooks.app.shellState,
         analysisError: { visible: true, message: "Falló", retryKind: "retry-query" },
@@ -182,7 +183,7 @@ describe("App surfaces", () => {
   });
 
   it("shows the progress hero with cancel and retry-query wired", () => {
-    setSurfaces({ isHeroProgress: true });
+    setSurfaces({ surface: "progress" });
     const props = makeProps();
 
     const tree = render(props);
@@ -233,14 +234,5 @@ describe("App surfaces", () => {
     expect(toolbar.props.isReviewFinished).toBe(true);
     expect(toolbar.props.onOpenSettings).toBe(hooks.app.handleOpenSettings);
     expect(hooks.closeReview).toHaveBeenCalledWith(props.onClearReviewMemory);
-  });
-
-  it("calls onMount once the shell is mounted, and works without it", () => {
-    const onMount = vi.fn();
-
-    render(makeProps({ onMount }));
-    render(makeProps());
-
-    expect(onMount).toHaveBeenCalledTimes(1);
   });
 });

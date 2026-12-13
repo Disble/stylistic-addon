@@ -1,32 +1,50 @@
-import type { useAnalysisProgressHeroStyles } from "./AnalysisProgressHero.styles";
+import type { AnalysisWaitingState } from "../../AnalysisWaitingState";
+import type { WaitingView } from "../../AnalysisWaitingView";
+import type { ClassSlots } from "../../ClassSlots";
 import type { TaskpaneShellProgress } from "../../TaskpaneShellStore";
+import type { SettingsLoadPreferences } from "../SettingsView/SettingsView.types";
 
 /** Props required to render the hero-style analysis-in-progress surface. */
 export type AnalysisProgressHeroProps = Readonly<{
   progress: TaskpaneShellProgress;
+  /** What the pipeline events told the waiting screen so far. */
+  waiting: AnalysisWaitingState;
+  /** Reads the user's saved correction instructions, to quote them during their pass. */
+  loadPreferences: SettingsLoadPreferences;
   onCancelAnalysis: () => Promise<void> | void;
   onRetryAnalysisQuery: () => Promise<void> | void;
 }>;
 
 /** Griffel class slots consumed by the analysis-progress hero. */
-export type AnalysisProgressHeroClasses = Readonly<
-  Pick<
-    ReturnType<typeof useAnalysisProgressHeroStyles>,
-    | "illustration"
-    | "illustrationDoc"
-    | "illustrationWand"
-    | "illustrationSparkle"
-    | "illustrationSparkle1"
-    | "illustrationSparkle2"
-    | "illustrationSparkle3"
-    | "illustrationLine"
-    | "illustrationLineDelay1"
-    | "illustrationLineDelay2"
-    | "illustrationLineDelay3"
-    | "illustrationLineDelay4"
-    | "illustrationLineDelay5"
-    | "illustrationLineDelay6"
-    | "progressField"
-    | "primaryButton"
-  >
+type AnalysisProgressHeroClasses = ClassSlots<
+  "elapsed" | "srOnly" | "supplement" | "detail" | "primaryButton" | "hint"
 >;
+
+/** What the hero hook needs to derive its model. */
+export type AnalysisProgressHeroModelInput = Readonly<{
+  waiting: AnalysisWaitingState;
+  /** The pipeline's own message, shown when the hub reports no section. */
+  pipelineMessage: string;
+  /** Whether the analysis can be cancelled right now. */
+  canCancel: boolean;
+  loadPreferences: SettingsLoadPreferences;
+  onCancelAnalysis: () => Promise<void> | void;
+}>;
+
+/** The steps of the cancel confirmation. */
+type AnalysisCancelConfirmation = Readonly<{
+  /** Whether the user asked to cancel and has not answered yet. */
+  isConfirming: boolean;
+  ask: () => void;
+  keepWaiting: () => void;
+  confirm: () => void;
+}>;
+
+/** Everything the hero draws, ready for the presentational component. */
+export type AnalysisProgressHeroModel = Readonly<{
+  classes: AnalysisProgressHeroClasses;
+  view: WaitingView;
+  /** Excerpt of the user's saved correction instructions; `null` when there is none to show. */
+  instructions: string | null;
+  cancel: AnalysisCancelConfirmation;
+}>;

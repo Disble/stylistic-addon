@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ApplySuggestionsResult } from "../../DocumentApplication.types";
-import type { ProgressCallback } from "../../pipeline/PipelineEvents";
+import type { ProgressCallback, SuggestionMarkingCallback } from "../../pipeline/PipelineEvents";
 import type { IDocumentPort } from "../../ports";
 import type { Suggestion } from "../../suggestion/Suggestion.types";
 import { applyAnalysisSuggestions } from "../applyAnalysisSuggestions";
@@ -69,7 +69,23 @@ describe("applyAnalysisSuggestions", () => {
         },
       ],
       snapshot,
-      onProgress
+      onProgress,
+      undefined
+    );
+  });
+
+  it("hands the port the marking callback next to the progress callback", async () => {
+    const port = portReturning(portResult());
+    const onProgress: ProgressCallback = vi.fn();
+    const onMarking: SuggestionMarkingCallback = vi.fn();
+
+    await applyAnalysisSuggestions(port, snapshot, [placed], onProgress, onMarking);
+
+    expect(port.applySuggestions).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Array),
+      snapshot,
+      onProgress,
+      onMarking
     );
   });
 
@@ -81,6 +97,7 @@ describe("applyAnalysisSuggestions", () => {
     expect(port.applySuggestions).toHaveBeenCalledExactlyOnceWith(
       expect.any(Array),
       snapshot,
+      undefined,
       undefined
     );
   });
@@ -126,7 +143,12 @@ describe("applyAnalysisSuggestions", () => {
 
     const result = await applyAnalysisSuggestions(port, snapshot, [refused]);
 
-    expect(port.applySuggestions).toHaveBeenCalledExactlyOnceWith([], snapshot, undefined);
+    expect(port.applySuggestions).toHaveBeenCalledExactlyOnceWith(
+      [],
+      snapshot,
+      undefined,
+      undefined
+    );
     expect(result.failedSuggestions).toHaveLength(1);
   });
 });

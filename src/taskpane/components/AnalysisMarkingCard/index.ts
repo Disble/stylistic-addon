@@ -1,0 +1,1 @@
+export { AnalysisMarkingCard } from "./AnalysisMarkingCard";

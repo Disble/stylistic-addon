@@ -160,6 +160,59 @@ describe("taskpane analysis outcome", () => {
     });
   });
 
+  describe("the summary strip", () => {
+    it("says how many changes were marked and that the profile is still updating", async () => {
+      mocks.run.mockImplementationOnce(async (ctx) => {
+        ctx.completedAnalysisId = "a2";
+        ctx.emitter.emitAnalysisProgress({ progress: null, profile: "pending" });
+        ctx.emitter.emitComplete(
+          [makeSuggestion({ id: "x" }), makeSuggestion({ id: "y" })],
+          { ...APPLIED, successCount: 2 },
+          [],
+          false
+        );
+      });
+      const { appProps, getResultsPanelState } = await openTaskpane();
+
+      await appProps.onAnalyze();
+      await flushTaskpaneWork(40);
+
+      expect(getResultsPanelState().strip).toMatchObject({
+        markedCount: 2,
+        profile: "pending",
+        isFolding: false,
+      });
+    });
+
+    it("leaves the profile out when the hub does not report it", async () => {
+      emitCompletedAnalysis(["new"]);
+      const { appProps, getResultsPanelState } = await openTaskpane();
+
+      await appProps.onAnalyze();
+      await flushTaskpaneWork(40);
+
+      expect(getResultsPanelState().strip).toMatchObject({ markedCount: 1, profile: undefined });
+    });
+
+    it("shows no strip when nothing was marked in the document", async () => {
+      mocks.run.mockImplementationOnce(async (ctx) => {
+        ctx.completedAnalysisId = "a2";
+        ctx.emitter.emitComplete(
+          [makeSuggestion({ id: "x" })],
+          { ...APPLIED, successCount: 0 },
+          [],
+          false
+        );
+      });
+      const { appProps, getResultsPanelState } = await openTaskpane();
+
+      await appProps.onAnalyze();
+      await flushTaskpaneWork(40);
+
+      expect(getResultsPanelState().strip).toBeUndefined();
+    });
+  });
+
   describe("an analysis that ends without results", () => {
     it("brings the earlier cards back when the author cancels it", async () => {
       const running = deferred<void>();

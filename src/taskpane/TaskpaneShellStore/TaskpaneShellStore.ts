@@ -1,3 +1,12 @@
+import type { AnalysisProgressView } from "../../domain/analysis/Analysis.types";
+import type { SuggestionMarkingEvent } from "../../domain/pipeline/PipelineEvents";
+import type { PipelineState } from "../../domain/pipeline/PipelineStateMachine";
+import {
+  beginAnalysisWaiting,
+  enterAnalysisLocating,
+  recordAnalysisView,
+  recordSuggestionMarking,
+} from "../AnalysisWaitingState";
 import { getTaskpaneAsyncAnalysisSessionState } from "../TaskpaneAsyncAnalysisSession";
 import type { AnalysisProfileId } from "../../domain/Profile.types";
 import {
@@ -96,12 +105,10 @@ export function showTaskpaneAnalysisError(
 }
 
 /** Updates the visible progress state. */
-export function updateTaskpaneProgress(current: number, total: number, message: string): void {
+export function updateTaskpaneProgress(message: string): void {
   clearTimeout(TASKPANE_SHELL_TIMERS.hideProgress);
   useTaskpaneShellStore.setState({
     progress: {
-      current,
-      total,
       message,
       visible: true,
       asyncSession: getTaskpaneAsyncAnalysisSessionState(),
@@ -127,6 +134,32 @@ export function clearTaskpaneProgress(): void {
 /** Rehydrates the progress sub-state with the latest async session snapshot. */
 export function syncTaskpaneAsyncAnalysisProgressSession(): void {
   patchTaskpaneProgress({});
+}
+
+/** Starts a fresh wait on the waiting screen, stamped with the current time. */
+export function beginTaskpaneAnalysisWaiting(): void {
+  useTaskpaneShellStore.setState({ waiting: beginAnalysisWaiting(Date.now()) });
+}
+
+/** Moves the waiting screen along when the pipeline enters a phase that has its own step. */
+export function recordTaskpaneWaitingPhase(phase: PipelineState): void {
+  if (phase === "applying") {
+    useTaskpaneShellStore.setState((state) => ({ waiting: enterAnalysisLocating(state.waiting) }));
+  }
+}
+
+/** Records what the hub reported about the analysis in progress. */
+export function recordTaskpaneAnalysisView(view: AnalysisProgressView): void {
+  useTaskpaneShellStore.setState((state) => ({
+    waiting: recordAnalysisView(state.waiting, view, Date.now()),
+  }));
+}
+
+/** Records the suggestion Word is about to mark. */
+export function recordTaskpaneSuggestionMarking(event: SuggestionMarkingEvent): void {
+  useTaskpaneShellStore.setState((state) => ({
+    waiting: recordSuggestionMarking(state.waiting, event),
+  }));
 }
 
 /** Shows a transient status-bar message and auto-hides it. */

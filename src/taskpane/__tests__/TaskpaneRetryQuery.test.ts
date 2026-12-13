@@ -138,6 +138,7 @@ describe("taskpane retry-query", () => {
           },
         ],
         SNAPSHOT,
+        undefined,
         undefined
       );
     });
@@ -167,6 +168,7 @@ describe("taskpane retry-query", () => {
           }),
         ],
         latest,
+        undefined,
         undefined
       );
     });
@@ -186,6 +188,7 @@ describe("taskpane retry-query", () => {
       expect(taskpaneMocks.applySuggestions).toHaveBeenCalledExactlyOnceWith(
         [],
         SNAPSHOT,
+        undefined,
         undefined
       );
       expect(taskpaneMocks.reportApplyFailure).toHaveBeenCalledExactlyOnceWith(

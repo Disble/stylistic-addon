@@ -1,5 +1,5 @@
 import type { Suggestion } from "../suggestion/Suggestion.types";
-import type { AnalysisSnapshot, ChunkAnalysisResult } from "./Analysis.types";
+import type { AnalysisProgressView, AnalysisSnapshot, ChunkAnalysisResult } from "./Analysis.types";
 
 /** Returns every suggestion of an analysis, in chunk order. */
 export function collectAnalysisSuggestions(snapshot: AnalysisSnapshot): Suggestion[] {
@@ -37,6 +37,27 @@ export function describeNoSuggestionsReason(failures: string[]): string {
   return failures.length > 0
     ? `El análisis falló: ${failures.join(" · ")}`
     : "No se encontraron sugerencias editoriales.";
+}
+
+/** Extracts what the taskpane shows of an analysis: its progress and profile status. */
+export function toAnalysisProgressView(snapshot: AnalysisSnapshot): AnalysisProgressView {
+  return {
+    progress: snapshot.progress ?? null,
+    ...(snapshot.profile === undefined ? {} : { profile: snapshot.profile }),
+  };
+}
+
+/** Whether two views show the same pass, section and profile status. */
+export function isSameAnalysisProgressView(
+  left: AnalysisProgressView,
+  right: AnalysisProgressView
+): boolean {
+  return (
+    left.progress?.pass === right.progress?.pass &&
+    left.progress?.section === right.progress?.section &&
+    (left.progress === null) === (right.progress === null) &&
+    left.profile === right.profile
+  );
 }
 
 /** Returns a copy of the chunks ordered by chunk index. */

@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>A6 · Pluma viva</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}button,select,input{font-family:inherit}button{cursor:pointer}
+.root{--brand:#0F6CBD;--brandBg2:#EBF3FC;--amber:#D9984F;--fg1:#242424;--fg2:#424242;--fg3:#616161;--stroke1:#D1D1D1;--stroke2:#E0E0E0;--bg2:#FAFAFA}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes enter{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}@keyframes appear{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.spin{animation:spin 1s linear infinite}.enter{animation:enter .4s cubic-bezier(.22,1,.36,1) both}.appear{transform-box:fill-box;transform-origin:center;animation:appear .4s cubic-bezier(.22,1,.36,1) both}
+@keyframes write{0%{transform:translate(128px,82px)}18%{transform:translate(196px,82px)}21%{transform:translate(128px,100px)}39%{transform:translate(190px,100px)}42%{transform:translate(128px,118px)}60%{transform:translate(196px,118px)}63%{transform:translate(128px,136px)}81%{transform:translate(196px,136px)}88%,95%{transform:translate(214px,120px)}100%{transform:translate(128px,82px)}}
+@keyframes ink0{0%{stroke-dashoffset:68;opacity:1}18%{stroke-dashoffset:0}94%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes ink1{0%,21%{stroke-dashoffset:62;opacity:1}39%{stroke-dashoffset:0}94%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes ink2{0%,42%{stroke-dashoffset:68;opacity:1}60%{stroke-dashoffset:0}94%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes ink3{0%,63%{stroke-dashoffset:68;opacity:1}81%{stroke-dashoffset:0}94%{opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.write{animation:write 8s cubic-bezier(.45,0,.55,1) infinite}.ink0{animation:ink0 8s linear infinite}.ink1{animation:ink1 8s linear infinite}.ink2{animation:ink2 8s linear infinite}.ink3{animation:ink3 8s linear infinite}
+@keyframes bob{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(4deg)}}@keyframes twinkle{0%,100%{transform:scale(.7) rotate(0deg);opacity:.7}50%{transform:scale(1.15) rotate(45deg);opacity:1}}@keyframes ripple{0%{transform:scale(1);opacity:.55}100%{transform:scale(1.6);opacity:0}}
+.bob{transform-origin:0 0;animation:bob 1.1s ease-in-out infinite}.twinkle{transform-box:fill-box;transform-origin:center;animation:twinkle 1.6s ease-in-out infinite}.ripple{animation:ripple 1.6s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes burst{0%{transform:translate(0,0) scale(.3);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1) rotate(90deg);opacity:0}}.burst{transform-box:fill-box;transform-origin:center;animation:burst 1.6s cubic-bezier(.22,1,.36,1) both}
+@keyframes chip{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}.chip{animation:chip .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes orbit{to{transform:rotate(360deg)}}.orbit{animation:orbit 4s linear infinite}@keyframes sweep{0%{transform:translateY(0);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(128px);opacity:0}}.sweep{animation:sweep 1.8s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes readq{0%{transform:translate(124px,72px)}18%,24%{transform:translate(200px,72px)}27%{transform:translate(124px,90px)}43%,49%{transform:translate(194px,90px)}52%{transform:translate(124px,108px)}70%,76%{transform:translate(200px,108px)}79%{transform:translate(124px,126px)}97%,100%{transform:translate(200px,126px)}}.readq{animation:readq 10s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes band{0%,25%{transform:translateY(0)}27%,50%{transform:translateY(18px)}52%,77%{transform:translateY(36px)}79%,100%{transform:translateY(54px)}}.band{animation:band 10s cubic-bezier(.22,1,.36,1) infinite}
+@keyframes fold{from{max-height:90px;opacity:1}to{max-height:0;opacity:0;padding-top:0;padding-bottom:0;margin-bottom:-12px}}.fold{overflow:hidden;animation:fold .5s cubic-bezier(.22,1,.36,1) both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.burst{display:none}.ink0,.ink1,.ink2,.ink3{stroke-dashoffset:0!important}}
+</style>
+</helmet>
+<div class="root" style="width:360px;height:760px;box-sizing:border-box;background:#FFFFFF;font-family:'Segoe UI',-apple-system,system-ui,sans-serif;color:#242424;display:flex;flex-direction:column;gap:12px;padding:20px 20px 14px;overflow:hidden">
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-shrink:0">
+    <div style="min-width:0">
+      <h1 style="margin:0;font-size:16px;line-height:22px;font-weight:600;color:var(--fg1)">{{headTitle}}</h1>
+      <p style="margin:2px 0 0;font-size:12px;line-height:16px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Segundo Arco – Primera Parte</p>
+    </div>
+    <span style="font-size:13px;line-height:22px;font-variant-numeric:tabular-nums;color:var(--fg2)"><span class="sr">Tiempo transcurrido: </span>{{elapsed}}</span>
+  </div>
+  <div class="sr" role="status" aria-live="polite">{{announce}}</div>
+  <sc-if value="{{showStage}}" hint-placeholder-val="{{ true }}">
+  <div style="position:relative;width:320px;height:{{stageH}}px;flex-shrink:0;transition:height .6s cubic-bezier(.22,1,.36,1)">
+    <svg width="320" height="236" viewBox="0 0 320 236" role="img" aria-label="{{stageLabel}}" style="position:absolute;left:0;top:0;transform:scale({{stageK}});transform-origin:50% 0;transition:transform .6s cubic-bezier(.22,1,.36,1)">
+      <defs>
+        <linearGradient id="quillGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0B47C2"></stop><stop offset="1" stop-color="#4C9BF2"></stop></linearGradient>
+        <linearGradient id="swooshGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0F6CBD"></stop><stop offset="1" stop-color="#B4D6FA"></stop></linearGradient>
+      </defs>
+      <g transform="translate(0 14)">
+      <circle cx="160" cy="114" r="106" fill="#F3F8FE"></circle>
+      <g opacity="{{docOpacity}}" style="transition:opacity .4s">
+        <path d="M118 40 H198 L220 62 V172 Q220 180 212 180 H118 Q110 180 110 172 V48 Q110 40 118 40 Z" fill="#FFFFFF" stroke="#96C6FA" stroke-width="1.5"></path>
+        <path d="M198 40 V56 Q198 62 204 62 H220 Z" fill="#B4D6FA"></path>
+        <rect x="128" y="80" width="68" height="4" rx="2" fill="#CFE4FA"></rect>
+        <rect x="128" y="98" width="62" height="4" rx="2" fill="#CFE4FA"></rect>
+        <rect x="128" y="116" width="68" height="4" rx="2" fill="#CFE4FA"></rect>
+        <rect x="128" y="134" width="68" height="4" rx="2" fill="#CFE4FA"></rect>
+        <path class="{{ink0}}" d="M128 82 H196" stroke="#0F6CBD" stroke-width="4" stroke-linecap="round" stroke-dasharray="68" stroke-dashoffset="68" fill="none"></path>
+        <path class="{{ink1}}" d="M128 100 H190" stroke="#0F6CBD" stroke-width="4" stroke-linecap="round" stroke-dasharray="62" stroke-dashoffset="62" fill="none"></path>
+        <path class="{{ink2}}" d="M128 118 H196" stroke="#0F6CBD" stroke-width="4" stroke-linecap="round" stroke-dasharray="68" stroke-dashoffset="68" fill="none"></path>
+        <path class="{{ink3}}" d="M128 136 H196" stroke="#0F6CBD" stroke-width="4" stroke-linecap="round" stroke-dasharray="68" stroke-dashoffset="68" fill="none"></path>
+        <sc-for list="{{marks}}" as="m" hint-placeholder-count="0">
+          <rect class="appear" x="{{m.x}}" y="{{m.y}}" width="{{m.w}}" height="4" rx="2" fill="{{m.fill}}" style="animation-delay:{{m.delay}}s;transition:fill .4s"></rect>
+        </sc-for>
+        <sc-if value="{{thinking}}" hint-placeholder-val="{{ false }}"><rect class="band" x="120" y="75" width="86" height="14" rx="4" fill="#CFE4FA" opacity=".7"></rect></sc-if>
+        <sc-if value="{{checking}}" hint-placeholder-val="{{ false }}"><rect class="sweep" x="114" y="46" width="102" height="3" rx="1.5" fill="#0F6CBD" opacity=".5"></rect></sc-if>
+        <path d="M60 198 C 118 182, 196 206, 250 186" stroke="url(#swooshGrad)" stroke-width="3" stroke-linecap="round" fill="none"></path>
+      </g>
+      <g transform="translate(238 74)"><path class="{{twCls}}" d="M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z" transform="scale(.6)" fill="#0F6CBD"></path></g>
+      <sc-if value="{{showCheck}}" hint-placeholder-val="{{ false }}">
+        <g class="appear"><circle cx="165" cy="110" r="26" fill="#107C10"></circle><path d="M153 110 l8 8 16 -16" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"></path></g>
+      </sc-if>
+      <sc-if value="{{showBadge}}" hint-placeholder-val="{{ false }}">
+        <g class="appear"><rect x="{{badgeX}}" y="160" width="{{badgeW}}" height="24" rx="12" fill="#0F6CBD"></rect><text x="{{badgeTx}}" y="176.5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF" font-family="Segoe UI, sans-serif">{{badge}}</text></g>
+      </sc-if>
+      <g class="{{writeCls}}" style="transform:translate({{qx}}px,{{qy}}px);transition:transform .7s cubic-bezier(.22,1,.36,1)">
+        <g class="{{bobCls}}">
+          <g transform="scale(.82)">
+            <path d="M0 0 C 4 -18, 12 -44, 28 -68 C 42 -88, 62 -102, 88 -110 C 84 -94, 78 -84, 70 -74 C 76 -74, 80 -74, 83 -72 C 72 -58, 62 -48, 50 -40 C 56 -40, 60 -40, 63 -38 C 48 -24, 30 -12, 8 -4 Z" fill="url(#quillGrad)"></path>
+            <path d="M1 -1 C 18 -36, 44 -74, 84 -108" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".85"></path>
+          </g>
+          <path class="{{nibCls}}" d="M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z" fill="#D9984F"></path>
+        </g>
+      </g>
+      <sc-if value="{{showBurst}}" hint-placeholder-val="{{ false }}">
+        <g transform="translate(165 110)">
+          <sc-for list="{{burst}}" as="p" hint-placeholder-count="0">
+            <path class="burst" d="M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z" fill="{{p.fill}}" style="--dx:{{p.dx}}px;--dy:{{p.dy}}px;animation-delay:{{p.delay}}s"></path>
+          </sc-for>
+        </g>
+      </sc-if>
+      </g>
+    </svg>
+    <div aria-hidden="true" style="position:absolute;left:188px;top:50px">
+      <sc-for list="{{toasts}}" as="t" hint-placeholder-count="0">
+        <div class="chip" style="display:{{t.display}};align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:12px;background:#FFFFFF;border:1px solid #F0D2AE;box-shadow:0 2px 8px rgba(217,152,79,0.25);font-size:12px;line-height:16px;font-weight:600;color:#8A5412"><span style="width:8px;height:8px;border-radius:4px;background:#D9984F"></span>{{t.text}}</div>
+      </sc-for>
+    </div>
+    <sc-if value="{{showProfile}}" hint-placeholder-val="{{ false }}">
+      <div class="enter" style="position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:3px 9px 3px 5px;border-radius:12px;background:#FFFFFF;border:1px solid #CFE4FA;font-size:12px;line-height:16px;color:#0F548C">
+        <span class="{{orbitCls}}" style="width:12px;height:12px;box-sizing:border-box;border-radius:6px;border:1.5px dashed #0F6CBD"></span>{{profileText}}
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+  <sc-if value="{{running}}" hint-placeholder-val="{{ true }}">
+  <div style="position:relative;display:grid;grid-template-columns:.8fr 1.3fr 1.1fr 1fr .8fr;flex-shrink:0">
+    <div style="position:absolute;left:8%;right:8%;top:15px;height:2px;background:var(--stroke2)"><div style="height:2px;background:var(--brand);width:{{trackPct}}%;transition:width .6s cubic-bezier(.22,1,.36,1)"></div></div>
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="position:relative;width:32px;height:32px">
+        <sc-if value="{{n0.ring}}" hint-placeholder-val="{{ false }}"><div class="ripple" style="position:absolute;inset:0;border-radius:16px;border:2px solid #0F6CBD"></div></sc-if>
+        <div style="position:absolute;inset:0;box-sizing:border-box;border-radius:16px;background:{{n0.bg}};border:2px solid {{n0.border}};display:flex;align-items:center;justify-content:center;transition:background .4s,border-color .4s">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="{{n0.ic}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="4" rx="1"></rect><rect x="3" y="9" width="10" height="4" rx="1"></rect><path d="M5.5 5h.01M5.5 11h.01"></path></svg>
+        </div>
+      </div>
+      <span style="font-size:12px;line-height:16px;white-space:nowrap;font-weight:{{n0.w}};color:{{n0.tc}}"><span class="sr">{{n0.sr}}</span>Texto</span>
+    </div>
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="position:relative;width:32px;height:32px">
+        <sc-if value="{{n1.ring}}" hint-placeholder-val="{{ false }}"><div class="ripple" style="position:absolute;inset:0;border-radius:16px;border:2px solid #0F6CBD"></div></sc-if>
+        <div style="position:absolute;inset:0;box-sizing:border-box;border-radius:16px;background:{{n1.bg}};border:2px solid {{n1.border}};display:flex;align-items:center;justify-content:center;transition:background .4s,border-color .4s">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="{{n1.ic}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h10M3 11h10"></path><circle cx="6" cy="5" r="1.6"></circle><circle cx="10" cy="11" r="1.6"></circle></svg>
+        </div>
+      </div>
+      <span style="font-size:12px;line-height:16px;white-space:nowrap;font-weight:{{n1.w}};color:{{n1.tc}}"><span class="sr">{{n1.sr}}</span>Instrucciones</span>
+    </div>
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="position:relative;width:32px;height:32px">
+        <sc-if value="{{n2.ring}}" hint-placeholder-val="{{ false }}"><div class="ripple" style="position:absolute;inset:0;border-radius:16px;border:2px solid #0F6CBD"></div></sc-if>
+        <div style="position:absolute;inset:0;box-sizing:border-box;border-radius:16px;background:{{n2.bg}};border:2px solid {{n2.border}};display:flex;align-items:center;justify-content:center;transition:background .4s,border-color .4s">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="{{n2.ic}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 13 C5 8.5, 8 5, 13 3 C12.5 7, 10 10, 5.5 11.5"></path><path d="M3.5 13 L7 9.5"></path></svg>
+        </div>
+      </div>
+      <span style="font-size:12px;line-height:16px;white-space:nowrap;font-weight:{{n2.w}};color:{{n2.tc}}"><span class="sr">{{n2.sr}}</span>Corrección</span>
+    </div>
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="position:relative;width:32px;height:32px">
+        <sc-if value="{{n3.ring}}" hint-placeholder-val="{{ false }}"><div class="ripple" style="position:absolute;inset:0;border-radius:16px;border:2px solid #0F6CBD"></div></sc-if>
+        <div style="position:absolute;inset:0;box-sizing:border-box;border-radius:16px;background:{{n3.bg}};border:2px solid {{n3.border}};display:flex;align-items:center;justify-content:center;transition:background .4s,border-color .4s">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="{{n3.ic}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l1.5 1.5L7 4M3 11l1.5 1.5L7 10M9.5 5.2h3.5M9.5 11.2h3.5"></path></svg>
+        </div>
+      </div>
+      <span style="font-size:12px;line-height:16px;white-space:nowrap;font-weight:{{n3.w}};color:{{n3.tc}}"><span class="sr">{{n3.sr}}</span>Ubicación</span>
+    </div>
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px">
+      <div style="position:relative;width:32px;height:32px">
+        <sc-if value="{{n4.ring}}" hint-placeholder-val="{{ false }}"><div class="ripple" style="position:absolute;inset:0;border-radius:16px;border:2px solid #0F6CBD"></div></sc-if>
+        <div style="position:absolute;inset:0;box-sizing:border-box;border-radius:16px;background:{{n4.bg}};border:2px solid {{n4.border}};display:flex;align-items:center;justify-content:center;transition:background .4s,border-color .4s">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="{{n4.ic}}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h4.5l3 3v8h-7.5z"></path><path d="M9.5 2.5v3h3M7 9h3.5M7 11.5h2.5"></path></svg>
+        </div>
+      </div>
+      <span style="font-size:12px;line-height:16px;white-space:nowrap;font-weight:{{n4.w}};color:{{n4.tc}}"><span class="sr">{{n4.sr}}</span>Marcado</span>
+    </div>
+  </div>
+    <div style="display:flex;flex-direction:column;gap:2px;flex-shrink:0">
+      <span style="font-size:15px;line-height:22px;font-weight:600;color:var(--fg1)">{{nowText}}</span>
+      <span style="font-size:12px;line-height:16px;color:var(--fg3);font-variant-numeric:tabular-nums">{{nowDetail}}</span>
+    </div>
+    <sc-if value="{{showSubs}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        <sc-for list="{{subs}}" as="u" hint-placeholder-count="3">
+          <span style="display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:12px;background:{{u.bg}};color:{{u.color}};font-size:12px;line-height:16px;font-weight:{{u.w}};transition:background .4s"><span class="{{u.cls}}" style="width:6px;height:6px;border-radius:3px;background:{{u.dot}}"></span><span class="sr">{{u.sr}}</span>{{u.label}}</span>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{showCats}}" hint-placeholder-val="{{ false }}">
+      <div aria-hidden="true" style="display:flex;flex-wrap:wrap;gap:6px;flex-shrink:0">
+        <sc-for list="{{cats}}" as="c" hint-placeholder-count="6">
+          <span style="padding:3px 10px;border-radius:12px;font-size:12px;line-height:16px;font-weight:{{c.w}};background:{{c.bg}};color:{{c.color}};border:1px solid {{c.border}};transition:background .6s cubic-bezier(.22,1,.36,1),color .6s,border-color .6s">{{c.name}}</span>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{showCard}}" hint-placeholder-val="{{ false }}">
+      <div style="flex-shrink:0">
+        <sc-for list="{{cards}}" as="k" hint-placeholder-count="0">
+          <div class="enter" style="display:{{k.display}};flex-direction:column;gap:6px;padding:10px 12px;border-radius:8px;background:#FFFFFF;border:1px solid var(--stroke2);box-shadow:0 2px 8px rgba(15,108,189,0.08)">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="padding:2px 8px;border-radius:10px;background:#FBEBD8;color:#8A5412;font-size:12px;line-height:16px;font-weight:600">{{k.cat}}</span>
+              <span style="flex:1;font-size:12px;line-height:16px;color:var(--fg3)">{{k.kind}}</span>
+              <span class="spin" style="width:12px;height:12px;box-sizing:border-box;border-radius:6px;border:2px solid #CFE4FA;border-top-color:#0F6CBD"></span>
+            </div>
+            <sc-if value="{{k.isChange}}" hint-placeholder-val="{{ true }}">
+              <p style="margin:0;font-size:14px;line-height:20px;color:var(--fg1)"><del style="color:#616161">{{k.del}}</del> <ins style="color:#0F548C;text-decoration-color:#0F6CBD">{{k.ins}}</ins></p>
+            </sc-if>
+            <sc-if value="{{k.isComment}}" hint-placeholder-val="{{ false }}">
+              <p style="margin:0;font-size:14px;line-height:20px;color:var(--fg1)"><mark style="background:#FBEBD8;color:inherit;padding:0 2px">{{k.del}}</mark></p>
+            </sc-if>
+            <p style="margin:0;font-size:12px;line-height:16px;color:var(--fg2)">{{k.why}}</p>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin:0;font-size:12px;line-height:16px;color:var(--fg3);flex-shrink:0">{{tallyText}}</p>
+    </sc-if>
+    <sc-if value="{{showInstr}}" hint-placeholder-val="{{ false }}">
+      <figure class="enter" style="margin:0;padding:8px 10px;border-radius:6px;background:#F5F8FC;flex-shrink:0">
+        <figcaption style="font-size:12px;line-height:16px;color:var(--fg3)">Tus instrucciones de corrección</figcaption>
+        <blockquote style="margin:2px 0 0;font-size:13px;line-height:18px;color:var(--fg1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">«Respeta los regionalismos de Costa Rica, no cambies los nombres propios y mantén la raya en los diálogos.»</blockquote>
+      </figure>
+    </sc-if>
+  </sc-if>
+  <sc-if value="{{showOutcome}}" hint-placeholder-val="{{ false }}">
+    <div class="enter" style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:4px 8px">
+      <div style="width:44px;height:44px;border-radius:22px;background:{{oc.iconBg}};display:flex;align-items:center;justify-content:center">
+        <sc-if value="{{oc.ok}}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="{{oc.iconColor}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+        <sc-if value="{{oc.bad}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v6" stroke="{{oc.iconColor}}" stroke-width="1.8" stroke-linecap="round"></path><circle cx="8" cy="12.3" r="1.1" fill="{{oc.iconColor}}"></circle></svg></sc-if>
+        <sc-if value="{{oc.stop}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="{{oc.iconColor}}"></rect></svg></sc-if>
+      </div>
+      <h2 style="margin:4px 0 0;font-size:18px;line-height:24px;font-weight:600;color:var(--fg1)">{{oc.title}}</h2>
+      <p style="margin:0;font-size:13px;line-height:20px;color:var(--fg2)">{{oc.body}}</p>
+      <p style="margin:2px 0 0;font-size:12px;line-height:16px;color:var(--fg3)">{{oc.note}}</p>
+    </div>
+  </sc-if>
+  <sc-if value="{{showResults}}" hint-placeholder-val="{{ false }}">
+    <sc-if value="{{showStrip}}" hint-placeholder-val="{{ true }}">
+    <div class="{{stripCls}}" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:8px;background:#F1FAF1;flex-shrink:0">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style="flex-shrink:0"><circle cx="10" cy="10" r="10" fill="#107C10"></circle><path d="M6 10.2l2.7 2.7L14.2 7.4" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"></path></svg>
+      <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+        <span style="font-size:14px;line-height:20px;font-weight:600;color:var(--fg1)">{{oc.title}}</span>
+        <span style="font-size:12px;line-height:16px;color:var(--fg2)">{{resultsNote}}</span>
+      </div>
+    </div>
+    </sc-if>
+    <div style="display:flex;gap:4px;flex-shrink:0">
+      <sc-for list="{{chips}}" as="h" hint-placeholder-count="4">
+        <span style="display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 8px;box-sizing:border-box;border-radius:14px;white-space:nowrap;border:1px solid {{h.border}};background:{{h.bg}};color:{{h.color}};font-size:12px;font-weight:600"><span style="width:8px;height:8px;border-radius:4px;background:{{h.dot}}"></span>{{h.label}} {{h.count}}</span>
+      </sc-for>
+    </div>
+    <ul aria-label="Sugerencias" style="flex:1;min-height:0;overflow-y:auto;margin:0;padding:0 2px 0 0;list-style:none;display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{results}}" as="r" hint-placeholder-count="3">
+        <li class="enter" style="position:relative;display:flex;flex-direction:column;gap:8px;padding:12px 12px 10px 16px;border-radius:8px;background:#FFFFFF;border:1px solid var(--stroke2);box-shadow:0 1px 3px rgba(0,0,0,0.08);overflow:hidden;flex-shrink:0;animation-delay:{{r.delay}}s">
+          <span style="position:absolute;left:0;top:0;bottom:0;width:4px;background:#0F6CBD"></span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;border:1px solid {{r.catBorder}};background:{{r.catBg}};color:{{r.catFg}};font-size:12px">{{r.cat}}</span>
+            <span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--fg3)"><span style="width:8px;height:8px;border-radius:4px;background:{{r.sevDot}}"></span>{{r.sev}}</span>
+            <sc-if value="{{r.isComment}}" hint-placeholder-val="{{ false }}"><span style="font-size:12px;color:#0F548C">comentario</span></sc-if>
+          </div>
+          <sc-if value="{{r.isChange}}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;flex-direction:column;gap:2px">
+              <span style="font-size:14px;line-height:20px;color:#BC2F32;text-decoration:line-through">{{r.del}}</span>
+              <span style="font-size:14px;line-height:20px;font-weight:600;color:#0E700E">{{r.ins}}</span>
+            </div>
+          </sc-if>
+          <span style="font-size:13px;line-height:18px;color:var(--fg2)">{{r.why}}</span>
+          <div style="display:flex;gap:6px">
+            <button type="button" style="height:28px;padding:0 10px;border-radius:4px;border:1px solid var(--stroke1);background:#FFFFFF;color:var(--fg1);font-size:12px;font-weight:600">{{r.accept}}</button>
+            <button type="button" style="height:28px;padding:0 10px;border-radius:4px;border:1px solid transparent;background:transparent;color:var(--fg2);font-size:12px">{{r.reject}}</button>
+          </div>
+        </li>
+      </sc-for>
+    </ul>
+  </sc-if>
+  <div style="flex:{{spacerFlex}}"></div>
+  <div style="display:flex;flex-direction:column;gap:8px;flex-shrink:0">
+    <sc-if value="{{btnHasP}}" hint-placeholder-val="{{ false }}">
+      <button type="button" onClick="{{btnPAct}}" style="height:40px;border-radius:4px;border:1px solid var(--brand);background:var(--brand);color:#FFFFFF;font-size:14px;font-weight:600">{{btnP}}</button>
+    </sc-if>
+    <sc-if value="{{btnHasS}}" hint-placeholder-val="{{ true }}">
+      <button type="button" onClick="{{btnSAct}}" style="height:40px;border-radius:4px;border:1px solid var(--stroke1);background:#FFFFFF;color:var(--fg1);font-size:14px;font-weight:600">{{btnS}}</button>
+    </sc-if>
+    <sc-if value="{{btnHasHint}}" hint-placeholder-val="{{ false }}">
+      <p style="margin:0;font-size:12px;line-height:16px;color:var(--fg3);text-align:center">{{btnHint}}</p>
+    </sc-if>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px dashed var(--stroke1);flex-shrink:0">
+    <div style="display:flex;align-items:center;gap:8px">
+      <label for="escenario" style="font-size:12px;color:var(--fg3)">Escenario de la demo</label>
+      <select id="escenario" value="{{scenario}}" onChange="{{pickScenario}}" style="flex:1;min-width:0;height:32px;border:1px solid var(--stroke1);border-radius:4px;background:#FFFFFF;color:var(--fg1);font-size:12px;padding:0 6px">
+        <option value="normal">20 sugerencias</option>
+        <option value="one">1 sugerencia</option>
+        <option value="zero">Sin sugerencias</option>
+        <option value="error">El Hub deja de responder</option>
+      </select>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <label for="saltar" style="font-size:12px;color:var(--fg3)">Ir a</label>
+      <select id="saltar" value="{{jumpAt}}" onChange="{{jumpTo}}" style="flex:1;min-width:0;height:32px;border:1px solid var(--stroke1);border-radius:4px;background:#FFFFFF;color:var(--fg1);font-size:12px;padding:0 6px">
+        <option value="0">Inicio</option>
+        <option value="2">Instrucciones · Leyendo</option>
+        <option value="7.2">Instrucciones · Anotando</option>
+        <option value="12.6">Instrucciones · Repasando</option>
+        <option value="14">Corrección · Leyendo</option>
+        <option value="38">Corrección · Anotando</option>
+        <option value="77">Corrección · Repasando</option>
+        <option value="80">Ubicación</option>
+        <option value="82">Marcado</option>
+        <option value="106.5">Resultado</option>
+      </select>
+      <button type="button" onClick="{{cycleSpeed}}" style="height:32px;padding:0 10px;border-radius:4px;border:1px solid var(--stroke1);background:#FFFFFF;color:var(--fg1);font-size:12px;font-variant-numeric:tabular-nums">Velocidad {{speedLabel}}</button>
+    </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":760}}'>
+class Component extends DCLogic {
+  state = { t: 0, speed: 1, scenario: 'normal', cancelAt: null, confirm: false };
+
+  componentDidMount() {
+    this.timer = setInterval(() => {
+      const s = this.state;
+      if (s.cancelAt !== null || s.t >= 130000) return;
+      if (s.scenario === 'error' && s.t >= 46000) return;
+      this.setState({ t: s.t + 100 * s.speed });
+    }, 100);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+
+  sim() {
+    const READ = 2, PREFS = 14, MODEL = 80, LOCATE = 82, PER = 1.2, ERR = 46;
+    const sc = this.state.scenario;
+    const N = { normal: 20, one: 1, zero: 0, error: 20 }[sc];
+    const T = this.state.cancelAt !== null ? this.state.cancelAt : this.state.t / 1000;
+    const MARK_END = LOCATE + N * PER;
+    let phase;
+    if (sc === 'error' && T >= ERR) phase = 'error';
+    else if (T < READ) phase = 'read';
+    else if (T < PREFS) phase = 'prefs';
+    else if (T < MODEL) phase = 'model';
+    else if (N === 0) phase = 'zero';
+    else if (T < LOCATE) phase = 'locate';
+    else if (T < MARK_END) phase = 'mark';
+    else phase = 'done';
+    const live = ['read', 'prefs', 'model', 'locate', 'mark'];
+    if (this.state.cancelAt !== null && live.indexOf(phase) !== -1) phase = 'canceled';
+    const running = live.indexOf(phase) !== -1;
+    const arrive = (i) => 26 + ((i + 1) * (MODEL - 30)) / Math.max(N, 1);
+    let streamed = 0;
+    for (let i = 0; i < N; i++) if (T >= arrive(i)) streamed++;
+    const found = T >= MODEL ? N : 0;
+    const marked = T < LOCATE || N === 0 ? 0 : Math.min(N, Math.floor((T - LOCATE) / PER));
+    const end = phase === 'done' ? MARK_END : phase === 'zero' ? MODEL : phase === 'error' ? ERR : T;
+    const clock = Math.min(T, end);
+    const step = { read: 0, prefs: 1, model: 2, locate: 3, mark: 3 }[phase];
+    return {
+      T, N, phase, running, streamed, found, marked, step, READ, PREFS, MODEL, LOCATE, MARK_END, ERR,
+      elapsed: `${Math.floor(clock / 60)}:${String(Math.floor(clock % 60)).padStart(2, '0')}`,
+      profileLearned: T >= 112,
+    };
+  }
+
+  words(n, one, many) {
+    return `${n} ${n === 1 ? one : many}`;
+  }
+
+  outcome(s) {
+    const profile = s.profileLearned
+      ? 'Tu perfil de estilo ya está actualizado.'
+      : 'Tu perfil de estilo se termina de actualizar en segundo plano. No tienes que hacer nada.';
+    const base = { show: true, ok: false, bad: false, stop: false };
+    if (s.phase === 'done') return { ...base, ok: true, iconBg: '#EBF3FC', iconColor: '#0F6CBD', title: `${this.words(s.N, 'cambio marcado', 'cambios marcados')} en tu documento`, body: 'Revísalos con el control de cambios de Word o desde el panel.', note: profile };
+    if (s.phase === 'zero') return { ...base, ok: true, iconBg: '#F1FAF1', iconColor: '#107C10', title: 'Tu texto no necesita cambios', body: 'No encontramos sugerencias de estilo para este fragmento.', note: profile };
+    if (s.phase === 'error') return { ...base, bad: true, iconBg: '#FDF3F4', iconColor: '#B10E1C', title: 'No pudimos consultar el análisis', body: 'Stylistic Hub dejó de responder. El análisis puede seguir en curso: reintenta la consulta cuando el Hub esté abierto.', note: 'Tu documento no cambió.' };
+    if (s.phase === 'canceled') return { ...base, stop: true, iconBg: '#F5F5F5', iconColor: '#424242', title: 'Análisis cancelado', body: s.marked > 0 ? (s.marked === 1 ? 'Se conserva el cambio que ya estaba marcado.' : `Se conservan los ${s.marked} cambios que ya estaban marcados.`) : 'Tu documento no cambió.', note: '' };
+    return { show: false, ok: false, bad: false, stop: false, iconBg: '', iconColor: '#0F6CBD', title: '', body: '', note: '' };
+  }
+
+  buttons(s, done) {
+    const cancel = () => this.setState({ cancelAt: this.state.t / 1000 });
+    const restart = () => this.setState({ t: 0, cancelAt: null });
+    const retry = () => this.setState({ scenario: 'normal' });
+    const stopAfterError = () => this.setState({ scenario: 'normal', cancelAt: this.state.t / 1000 });
+    const none = () => {};
+    if (s.running) return { s: { label: 'Cancelar', act: cancel }, hint: s.phase === 'mark' ? 'Si cancelas ahora, se conservan los cambios ya marcados.' : '' };
+    if (s.phase === 'error') return { p: { label: 'Reintentar consulta', act: retry }, s: { label: 'Cancelar', act: stopAfterError } };
+    if (s.phase === 'done') return done || { p: { label: 'Ir al primer cambio', act: none } };
+    if (s.phase === 'zero') return { p: { label: 'Entendido', act: none } };
+    return { p: { label: 'Analizar de nuevo', act: restart } };
+  }
+
+  base(s, done) {
+    const oc = this.outcome(s);
+    const b = this.buttons(s, done);
+    const speeds = [1, 4, 10];
+    return {
+      running: s.running,
+      elapsed: s.elapsed,
+      headTitle: s.running ? 'Analizando tu texto' : 'Análisis de estilo',
+      oc,
+      btnHasP: !!b.p, btnP: b.p ? b.p.label : '', btnPAct: b.p ? b.p.act : null,
+      btnHasS: !!b.s, btnS: b.s ? b.s.label : '', btnSAct: b.s ? b.s.act : null,
+      btnHasHint: !!b.hint, btnHint: b.hint || '',
+      scenario: this.state.scenario,
+      pickScenario: (e) => this.setState({ scenario: e.target.value, t: 0, cancelAt: null, confirm: false }),
+      replay: () => this.setState({ t: 0, cancelAt: null, confirm: false }),
+      cycleSpeed: () => this.setState({ speed: speeds[(speeds.indexOf(this.state.speed) + 1) % speeds.length] }),
+      speedLabel: `${this.state.speed}×`,
+    };
+  }
+
+
+  renderVals() {
+    const s = this.sim();
+    const T = s.T;
+
+    // Two model passes, each with the sections the Hub already tells apart: thinking, writing, checking.
+    const pass = !s.running ? 0 : T < s.READ ? 0 : T < s.PREFS ? 1 : T < s.MODEL ? 2 : 0;
+    const sub = pass === 1 ? (T < 7 ? 0 : T < 12.5 ? 1 : 2) : pass === 2 ? (T < 38 ? 0 : T < 77 ? 1 : 2) : -1;
+    const thinking = sub === 0, writing = sub === 1, checking = sub === 2;
+    const subNames = ['Leyendo', 'Anotando', 'Repasando'];
+    const subs = subNames.map((label, k) => ({
+      label,
+      bg: k === sub ? 'var(--brandBg2)' : 'transparent',
+      color: k === sub ? '#0F548C' : k < sub ? 'var(--fg2)' : '#707070',
+      w: k === sub ? 600 : 400,
+      dot: k <= sub ? '#0F6CBD' : '#C7C7C7',
+      cls: k === sub ? 'twinkle' : '',
+      sr: k < sub ? 'Hecho: ' : k === sub ? 'Ahora: ' : 'Después: ',
+    }));
+
+    // Quill: hovers while the model thinks, writes while it writes, rests while the answer is checked,
+    // then visits each change as it is marked in Word.
+    const spots = [];
+    [80, 98, 116, 134].forEach((y) => { for (let i = 0; i < 5; i++) spots.push([128 + i * 13, y, 9]); });
+    let qx = 238, qy = 168;
+    if ((s.phase === 'locate' || s.phase === 'mark') && s.N > 0) {
+      const at = spots[Math.min(s.marked, Math.min(s.N, spots.length) - 1)];
+      qx = at[0] + at[2] / 2; qy = at[1] + 2;
+    }
+    // Correction pass: categories pop out of the quill at an uneven pace. Illustrative, never a count.
+    const order = ['estilo', 'puntuacion', 'lexico', 'gramatica', 'tipografia', 'ortografia'];
+    const names = { ortografia: 'Ortografía', gramatica: 'Gramática', puntuacion: 'Puntuación', tipografia: 'Tipografía', lexico: 'Léxico', estilo: 'Estilo' };
+    const seq = ['ortografia', 'puntuacion', 'estilo', 'lexico', 'gramatica', 'puntuacion', 'estilo', 'tipografia', 'lexico', 'ortografia',
+      'estilo', 'puntuacion', 'gramatica', 'lexico', 'estilo', 'tipografia', 'puntuacion', 'ortografia', 'estilo', 'lexico'];
+    const gaps = seq.map((_, i) => 1.4 + ((i * 37) % 11) / 4);
+    const span = gaps.reduce((a, g) => a + g, 0);
+    const beats = [];
+    for (let i = 0, at = 38.5; i < seq.length; i++) { at += (gaps[i] / span) * 37; beats.push(at); }
+    const inCorrection = pass === 2 && sub === 1;
+    const reading = pass === 2 && sub === 0;
+    const focus = reading ? order[Math.floor(Math.max(0, T - s.PREFS) / 2.6) % order.length] : '';
+    const shown = pass === 2 ? beats.filter((b) => T >= b).length : 0;
+    const fresh = inCorrection && shown > 0 && T - beats[shown - 1] < 1.8;
+    const lit = fresh ? seq[shown - 1] : '';
+    const seen = new Set(seq.slice(0, shown));
+    const toasts = seq.slice(0, shown).map((c, i) => ({ text: `+1 ${names[c]}`, display: i === shown - 1 && fresh ? 'flex' : 'none' }));
+    const catPills = order.map((c) => ({
+      name: names[c],
+      w: c === lit || c === focus ? 600 : 400,
+      bg: c === lit ? '#FBEBD8' : c === focus ? 'var(--brandBg2)' : seen.has(c) ? 'var(--brandBg2)' : '#FFFFFF',
+      color: c === lit ? '#8A5412' : c === focus || seen.has(c) ? '#0F548C' : '#707070',
+      border: c === lit ? '#F0D2AE' : c === focus ? '#96C6FA' : seen.has(c) ? 'transparent' : '#E0E0E0',
+    }));
+    const sketch = pass === 2 ? spots.slice(0, Math.min(shown, spots.length)).map(([x, y, w]) => ({ x, y, w, fill: '#D9984F', delay: 0 })) : [];
+
+    const marks = s.found === 0 ? sketch : spots.slice(0, Math.min(s.found, spots.length)).map(([x, y, w], i) => ({
+      x, y, w, fill: i < s.marked ? '#0F6CBD' : '#D9984F', delay: (i * 0.05).toFixed(2),
+    }));
+
+    // Validated suggestions: real once the answer is checked, so marking can show each one as it lands in Word.
+    const changes = [
+      // [category, anchor, suggested text ('' = comment), justification, severity]
+      ['estilo', 'empezó a caminar lentamente', 'caminó despacio', 'Más directo: sin perífrasis ni adverbios terminados en «mente».', 'medium'],
+      ['puntuacion', '—No lo sé, dijo Marta.', '—No lo sé —dijo Marta.', 'El inciso del narrador va entre rayas.', 'medium'],
+      ['lexico', 'una cosa en el pecho', 'una inquietud en el pecho', '«Cosa» es vago: nombra lo que siente.', 'low'],
+      ['estilo', 'Era muy muy tarde', '', '¿La repetición es intencional? Si no, sobra un «muy».', 'low'],
+      ['gramatica', 'Habían muchas sombras', 'Había muchas sombras', '«Haber» impersonal va en singular.', 'high'],
+      ['puntuacion', 'Sin embargo él', 'Sin embargo, él', 'Coma después del conector.', 'low'],
+      ['estilo', 'la luz de la luna iluminaba', 'la luna iluminaba', 'Evita la redundancia entre «luz» e «iluminaba».', 'medium'],
+      ['lexico', 'empezó a llover', 'comenzó a llover', 'Ya usaste «empezó» dos líneas antes.', 'low'],
+      ['tipografia', '"ya voy"', '«ya voy»', 'Comillas angulares, como en el resto del texto.', 'medium'],
+      ['puntuacion', 'Marta, Luis y Ana, llegaron', 'Marta, Luis y Ana llegaron', 'No va coma entre el sujeto y el verbo.', 'high'],
+      ['estilo', 'Tres frases cortas abren el párrafo', '', 'Varía el ritmo uniendo dos de ellas.', 'low'],
+      ['lexico', 'dijo en voz baja', 'susurró', 'Un verbo preciso dice más con menos.', 'medium'],
+      ['ortografia', 'halla ido', 'haya ido', '«Haya», del verbo haber.', 'high'],
+      ['puntuacion', 'Mira Marta', 'Mira, Marta', 'El vocativo va entre comas.', 'medium'],
+      ['estilo', 'su rostro de ella', 'su rostro', 'El posesivo ya dice de quién es.', 'medium'],
+      ['gramatica', 'delante suyo', 'delante de él', 'Con adverbios de lugar, mejor «de él».', 'high'],
+      ['lexico', 'muy grande', 'inmenso', 'Un adjetivo justo pesa más que «muy».', 'low'],
+      ['tipografia', '- Ven', '—Ven', 'Los diálogos abren con raya, no con guion.', 'medium'],
+      ['puntuacion', 'Al llegar a casa se durmió', 'Al llegar a casa, se durmió', 'Coma tras el complemento antepuesto.', 'low'],
+      ['estilo', 'comenzó a llorar', 'lloró', 'Más directo y con más fuerza.', 'medium'],
+    ];
+    const cats = changes.map((c) => c[0]);
+    const counts = {};
+    cats.slice(0, s.N).forEach((c) => { counts[c] = (counts[c] || 0) + 1; });
+    const breakdown = order.filter((c) => counts[c]).map((c) => `${names[c]} ${counts[c]}`).join(' · ');
+
+    // Phase journey: Hub, instructions pass, correction pass, review, Word.
+    const idx = T < s.READ ? 0 : T < s.PREFS ? 1 : T < s.MODEL ? 2 : T < s.LOCATE ? 3 : 4;
+    const at = s.running ? idx : 5;
+    const node = (k) => {
+      const isDone = k < at, isActive = k === at;
+      return {
+        ring: isActive,
+        bg: isDone ? '#0F6CBD' : '#FFFFFF',
+        border: isDone || isActive ? '#0F6CBD' : '#8A8A8A',
+        ic: isDone ? '#FFFFFF' : isActive ? '#0F6CBD' : '#707070',
+        w: isActive ? 600 : 400,
+        tc: isActive ? 'var(--fg1)' : 'var(--fg3)',
+        sr: isDone ? 'Completado: ' : isActive ? 'En curso: ' : 'Pendiente: ',
+      };
+    };
+
+    const prefsLine = ['Leyendo tus instrucciones con calma…', 'Tomando nota de cómo quieres tu texto…', 'Asegurándonos de no olvidar ninguna…'];
+    const fixLine = ['', 'Anotando sugerencias al margen…', 'Una última lectura antes de entregártelas…'];
+    const head = {
+      read: ['Preparando tu texto', 'Abriendo el manuscrito en Stylistic Hub…'],
+      prefs: ['Aplicando tus instrucciones', prefsLine[sub] || ''],
+      model: ['Corrigiendo tu estilo', fixLine[sub] || ''],
+      locate: [`${this.words(s.N, 'sugerencia validada', 'sugerencias validadas')}`, 'Ubicándolas en tu documento.'],
+      mark: ['Marcando cambios en Word', `${s.marked} de ${s.N}`],
+    }[s.phase] || ['', ''];
+
+    const focusLine = {
+      ortografia: 'Repasando la ortografía con lupa…',
+      puntuacion: 'Revisando cada coma y cada raya…',
+      lexico: 'Buscando la palabra justa…',
+      gramatica: 'Comprobando que cada frase concuerde…',
+      tipografia: 'Mirando comillas, rayas y espacios…',
+      estilo: 'Afinando el ritmo de tus frases…',
+    };
+    if (reading) head[1] = focusLine[focus];
+    if (this.state.scenario === 'error' && s.phase === 'model' && T >= 36) head[1] = 'Stylistic Hub está tardando más de lo normal…';
+
+    const marking = s.phase === 'mark' || s.phase === 'done';
+    const inMark = s.phase === 'mark' && s.N > 0;
+    const cur = Math.min(s.marked, s.N - 1);
+    const cards = changes.slice(0, Math.max(s.N, 0)).map(([cat, del, ins, why], i) => ({
+      cat: names[cat], del, ins, why,
+      isChange: ins !== '', isComment: ins === '',
+      kind: ins !== '' ? 'Cambio con control de cambios' : 'Comentario al margen',
+      display: inMark && i === cur ? 'flex' : 'none',
+    }));
+    const sevName = { high: 'Severidad alta', medium: 'Severidad media', low: 'Severidad baja' };
+    const sevDot = { high: '#D13438', medium: '#EAA300', low: '#D1D1D1' };
+    const catTone = {
+      gramatica: ['#C8D1FA', '#2C3C85', '#93A4F4'], ortografia: ['#D2CCF8', '#3F3682', '#A79CF1'],
+      puntuacion: ['#A6E9ED', '#00666D', '#58D3DB'], estilo: ['#FFDDB3', '#8F4E00', '#FFBA66'],
+      lexico: ['#E1DFDD', '#343231', '#C8C6C4'], tipografia: ['#E1DFDD', '#343231', '#C8C6C4'],
+    };
+    const done = s.phase === 'done';
+    const list = changes.slice(0, Math.max(s.N, 0));
+    const results = list.map(([cat, del, ins, why, sev], i) => ({
+      cat: names[cat], del, ins, why,
+      catBg: catTone[cat][0], catFg: catTone[cat][1], catBorder: catTone[cat][2],
+      sev: sevName[sev], sevDot: sevDot[sev],
+      isChange: ins !== '', isComment: ins === '',
+      accept: ins !== '' ? 'Aceptar' : 'Entendido', reject: ins !== '' ? 'Rechazar' : 'Ignorar',
+      delay: (Math.min(i, 5) * 0.06).toFixed(2),
+    }));
+    const sevCount = (k) => list.filter((c) => c[4] === k).length;
+    const chips = [
+      { label: 'Todas', count: list.length, dot: '#0F6CBD', bg: '#EBF3FC', border: '#96C6FA', color: '#0F548C' },
+      ...['high', 'medium', 'low'].filter((k) => sevCount(k)).map((k) => ({
+        label: { high: 'Alta', medium: 'Media', low: 'Baja' }[k], count: sevCount(k), dot: sevDot[k], bg: '#FFFFFF', border: 'var(--stroke1)', color: 'var(--fg2)',
+      })),
+    ];
+    const doneCounts = {};
+    cats.slice(0, s.marked).forEach((c) => { doneCounts[c] = (doneCounts[c] || 0) + 1; });
+    const tallyText = s.marked > 0
+      ? 'En tu documento: ' + order.filter((c) => doneCounts[c]).map((c) => `${names[c]} ${doneCounts[c]}`).join(' · ')
+      : 'Llevando cada sugerencia a su lugar…';
+    const badge = marking ? `${s.marked}/${s.N}` : String(s.found);
+    const celebrate = s.phase === 'done' || s.phase === 'zero';
+    const burst = Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      const r = i % 2 ? 70 : 100;
+      return { dx: Math.round(Math.cos(a) * r), dy: Math.round(Math.sin(a) * r * 0.8), fill: i % 2 ? '#0F6CBD' : '#D9984F', delay: (i % 3) * 0.08 };
+    });
+    const learning = s.found > 0 && T >= s.MODEL && !s.profileLearned && s.phase !== 'canceled';
+    const base = this.base(s);
+    let oc = base.oc;
+    if (s.phase === 'done') oc = { ...oc, body: `${breakdown}. ${s.N === 1 ? 'Revísalo' : 'Revísalos'} con el control de cambios de Word.` };
+    if (s.phase === 'zero') oc = { ...oc, body: 'Revisamos todo el fragmento y no hizo falta tocar nada.' };
+    const confirming = this.state.confirm && s.running;
+    const btn = confirming
+      ? {
+          btnHasP: true, btnP: 'Seguir esperando', btnPAct: () => this.setState({ confirm: false }),
+          btnHasS: true, btnS: 'Sí, cancelar', btnSAct: () => this.setState({ confirm: false, cancelAt: this.state.t / 1000 }),
+          btnHasHint: true, btnHint: s.phase === 'mark' ? 'Se conservan los cambios ya marcados.' : 'Se pierde lo que ya llevamos corregido.',
+        }
+      : s.running
+        ? { btnSAct: () => this.setState({ confirm: true }) }
+        : s.phase === 'done'
+          ? { btnHasP: false, btnHasS: false, btnHasHint: false }
+          : {};
+    const subLabel = sub >= 0 ? subNames[sub] : '';
+    const announce = s.running ? [head[0], subLabel].filter(Boolean).join('. ') : `${oc.title}. ${oc.body}`;
+
+    return {
+      ...base,
+      ...btn,
+      oc,
+      announce,
+      jumpAt: [0, 2, 7.2, 12.6, 14, 38, 77, 80, 82, 106.5].filter((x) => x <= T + 0.05).pop().toString(),
+      jumpTo: (e) => this.setState({ t: Math.round(parseFloat(e.target.value) * 1000), cancelAt: null, confirm: false }),
+      stageLabel: head[0] || base.oc.title,
+      docOpacity: s.phase === 'error' || s.phase === 'canceled' ? 0.45 : 1,
+      ink0: writing ? 'ink0' : '', ink1: writing ? 'ink1' : '', ink2: writing ? 'ink2' : '', ink3: writing ? 'ink3' : '',
+      marks,
+      writeCls: writing ? 'write' : thinking ? 'readq' : '',
+      bobCls: s.running && !writing ? 'bob' : '',
+      nibCls: s.running || celebrate ? 'twinkle' : '',
+      twCls: (s.running && !writing) || celebrate ? 'twinkle' : '',
+      qx, qy,
+      thinking,
+      checking,
+      showCheck: s.phase === 'zero',
+      showBadge: s.found > 0 && s.phase !== 'canceled',
+      badge,
+      badgeW: badge.length > 2 ? 46 : 28,
+      badgeX: badge.length > 2 ? 182 : 196,
+      badgeTx: badge.length > 2 ? 205 : 210,
+      showBurst: celebrate,
+      burst,
+      showProfile: learning && s.running,
+      orbitCls: learning ? 'orbit' : '',
+      profileText: learning ? 'Aprendiendo tu estilo' : 'Perfil actualizado',
+      trackPct: [0, 25, 53.6, 78.6, 100][Math.min(at, 4)],
+      n0: node(0), n1: node(1), n2: node(2), n3: node(3), n4: node(4),
+      nowText: head[0],
+      nowDetail: head[1],
+      showSubs: pass > 0,
+      subs,
+      showInstr: pass === 1,
+      showCard: inMark,
+      showStage: !done,
+      stageK: inMark ? 0.7 : 1,
+      stageH: inMark ? 166 : 236,
+      showResults: done,
+      showStrip: done && T - s.MARK_END < 5.5,
+      stripCls: done && T - s.MARK_END >= 5 ? 'fold' : 'enter',
+      showOutcome: base.oc.show && !done,
+      spacerFlex: done ? '0' : '1',
+      results,
+      chips,
+      resultsNote: s.profileLearned ? 'Revísalos aquí o con el control de cambios de Word. Tu perfil de estilo ya está al día.' : 'Revísalos aquí o con el control de cambios de Word. Tu perfil de estilo se actualiza en segundo plano.',
+      cards,
+      tallyText,
+      toasts,
+      showCats: inCorrection || reading,
+      cats: catPills,
+    };
+  }
+
+}
+</script>
+</body>
+</html>

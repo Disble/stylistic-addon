@@ -4,12 +4,14 @@ import type { ApplySuggestionsResult } from "../../domain/DocumentApplication.ty
 import type { ReviewLedger } from "../../domain/review/ReviewLedger";
 import { reportApplyFailures } from "../../domain/diagnostics/reportApplyFailures";
 import type { PipelineContext } from "../../domain/pipeline/PipelineContext";
+import type { PipelineObserver } from "../../domain/pipeline/PipelineEvents";
 import { POLL_INTERVAL_MS } from "../../infrastructure/config";
 import { selectHasSettledCards } from "../ResultsPanelFilters";
 import {
   getResultsPanelState,
   queueResultsPanelWordTask,
   restoreResultsPanel,
+  showResultsPanelStrip,
   showResultsPanelToast,
   NEW_REVIEW_NOTICE,
 } from "../ResultsPanelStore";
@@ -23,6 +25,9 @@ import {
   clearTaskpaneAnalysisError,
   clearTaskpaneProgress,
   getTaskpaneShellState,
+  recordTaskpaneAnalysisView,
+  recordTaskpaneSuggestionMarking,
+  recordTaskpaneWaitingPhase,
   showTaskpaneAnalysisError,
   showTaskpaneStatus,
   syncTaskpaneAsyncAnalysisProgressSession,
@@ -117,6 +122,10 @@ export async function publishAnalysisResults(
         runtime.cardRendererDeps
       );
     }
+    if (analysis.applyResult.successCount > 0) {
+      // After the render or restore: replacing the panel clears any strip.
+      showResultsPanelStrip(analysis.applyResult.successCount, analysis.profile);
+    }
   } finally {
     // Even when showing the results fails, the applied suggestions get their comments.
     queuePendingComments(runtime, analysis.applyResult.pendingComments);
@@ -171,6 +180,7 @@ export async function applyRetriedSuggestions(
     applyResult,
     chunkErrors: describeAnalysisFailures(snapshot),
     isSelection,
+    profile: snapshot.profile,
   });
   showTaskpaneStatus(
     buildApplyStatusMessage(applyResult, isSelection),
@@ -239,4 +249,18 @@ export function showRetryQueryFailedAgain(
   const reason = `La consulta volvió a fallar localmente: ${message}. Puedes reintentar otra vez.`;
   showTaskpaneAnalysisError(reason, "retry-query");
   showTaskpaneStatus(reason, "error");
+}
+
+/**
+ * Builds the observer that keeps the waiting screen's state current: what the
+ * hub reports while it is polled, when Word starts applying, and which
+ * suggestion Word is marking. It listens on the same emitter as the progress
+ * observer, so the screen has no event path of its own.
+ */
+export function createAnalysisWaitingObserver(): PipelineObserver {
+  return {
+    onPhaseStart: recordTaskpaneWaitingPhase,
+    onAnalysisProgress: recordTaskpaneAnalysisView,
+    onSuggestionMarking: recordTaskpaneSuggestionMarking,
+  };
 }

@@ -169,4 +169,23 @@ describe("WordAdapter.applySuggestions", () => {
     expect(onProgress).toHaveBeenCalledTimes(2);
     expect(onProgress).toHaveBeenLastCalledWith("applying", 2, 2, "Aplicando sugerencia 2 de 2...");
   });
+
+  it("passes the marking callback through to the orchestrator", async () => {
+    const { context, snapshot, paragraph } = createContext(
+      { p1: "Contexto uno" },
+      ["stylistic:track-change:s-1"],
+      "trackAll"
+    );
+    installWordWithContext(context);
+    const target = makeTarget("s-1", paragraph("p1"), "uno");
+    const onMarking = vi.fn();
+
+    await adapter.applySuggestions([target], snapshot, undefined, onMarking);
+
+    expect(onMarking).toHaveBeenCalledExactlyOnceWith({
+      suggestion: target.suggestion,
+      position: 1,
+      total: 1,
+    });
+  });
 });

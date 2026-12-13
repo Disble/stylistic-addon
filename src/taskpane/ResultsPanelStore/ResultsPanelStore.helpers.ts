@@ -238,6 +238,14 @@ export function clearToastTimer(): void {
   }
 }
 
+/** Cancels the pending fold or removal of the summary strip on screen. */
+export function clearStripTimer(): void {
+  if (RESULTS_PANEL_SESSION.stripTimer !== undefined) {
+    clearTimeout(RESULTS_PANEL_SESSION.stripTimer);
+    RESULTS_PANEL_SESSION.stripTimer = undefined;
+  }
+}
+
 /** Finds one card of the panel by suggestion id. */
 export function findResultsPanelCard(cardId: string): ResultsPanelCardState | undefined {
   return useResultsPanelStore.getState().cards.find((card) => card.suggestion.id === cardId);

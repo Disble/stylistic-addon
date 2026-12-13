@@ -289,6 +289,48 @@ describe("PipelineEventEmitter", () => {
     });
   });
 
+  describe("emitAnalysisProgress", () => {
+    it("should forward the progress view", () => {
+      const fn = vi.fn();
+      emitter.subscribe({ onAnalysisProgress: fn });
+
+      emitter.emitAnalysisProgress({
+        progress: { pass: "correction", section: "writing" },
+        profile: "pending",
+      });
+
+      expect(fn).toHaveBeenCalledWith({
+        progress: { pass: "correction", section: "writing" },
+        profile: "pending",
+      });
+    });
+
+    it("should not throw for an observer without the method or with no observers", () => {
+      expect(() => emitter.emitAnalysisProgress({ progress: null })).not.toThrow();
+      emitter.subscribe({ onProgress: vi.fn() });
+      expect(() => emitter.emitAnalysisProgress({ progress: null })).not.toThrow();
+    });
+  });
+
+  describe("emitSuggestionMarking", () => {
+    it("should forward the suggestion with its position and the total", () => {
+      const fn = vi.fn();
+      emitter.subscribe({ onSuggestionMarking: fn });
+      const suggestion = makeSuggestion({ id: "s7" });
+
+      emitter.emitSuggestionMarking({ suggestion, position: 2, total: 5 });
+
+      expect(fn).toHaveBeenCalledWith({ suggestion, position: 2, total: 5 });
+    });
+
+    it("should not throw for an observer without the method or with no observers", () => {
+      const event = { suggestion: makeSuggestion(), position: 1, total: 1 };
+      expect(() => emitter.emitSuggestionMarking(event)).not.toThrow();
+      emitter.subscribe({ onProgress: vi.fn() });
+      expect(() => emitter.emitSuggestionMarking(event)).not.toThrow();
+    });
+  });
+
   describe("emitPhaseComplete", () => {
     it("should forward the completed phase", () => {
       const fn = vi.fn();

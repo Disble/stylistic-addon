@@ -1,63 +1,46 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 
-import { wandWiggle, sparklePulseFast, linePulse } from "./AnalysisProgressHero.constants";
-
-/** Creates Griffel classes for the hero-style analysis-progress surface and illustration. */
+/** Creates Griffel classes for the waiting screen's own parts; its pieces style themselves. */
 export const useAnalysisProgressHeroStyles = makeStyles({
-  illustration: {
-    width: "200px",
-    maxWidth: "100%",
-    height: "auto",
-    flexShrink: 0,
+  elapsed: {
+    alignSelf: "flex-end",
+    paddingRight: tokens.spacingHorizontalM,
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    fontVariantNumeric: "tabular-nums",
+    color: tokens.colorNeutralForeground3,
   },
-  illustrationDoc: {
-    color: tokens.colorBrandForeground1,
+  srOnly: {
+    position: "absolute",
+    width: "1px",
+    height: "1px",
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap",
   },
-  illustrationWand: {
-    transformOrigin: "190px 22px",
-    transformBox: "fill-box",
-    animationName: wandWiggle,
-    animationDuration: "1800ms",
-    animationIterationCount: "infinite",
-    animationTimingFunction: "ease-in-out",
-  },
-  illustrationSparkle: {
-    transformOrigin: "center",
-    transformBox: "fill-box",
-    animationName: sparklePulseFast,
-    animationIterationCount: "infinite",
-    animationTimingFunction: "ease-in-out",
-  },
-  illustrationSparkle1: {
-    animationDuration: "1400ms",
-  },
-  illustrationSparkle2: {
-    animationDuration: "1600ms",
-    animationDelay: "300ms",
-  },
-  illustrationSparkle3: {
-    animationDuration: "1200ms",
-    animationDelay: "600ms",
-  },
-  illustrationLine: {
-    animationName: linePulse,
-    animationIterationCount: "infinite",
-    animationTimingFunction: "ease-in-out",
-    animationDuration: "1800ms",
-  },
-  illustrationLineDelay1: { animationDelay: "0ms" },
-  illustrationLineDelay2: { animationDelay: "120ms" },
-  illustrationLineDelay3: { animationDelay: "240ms" },
-  illustrationLineDelay4: { animationDelay: "360ms" },
-  illustrationLineDelay5: { animationDelay: "480ms" },
-  illustrationLineDelay6: { animationDelay: "600ms" },
-  progressField: {
+  supplement: {
     alignSelf: "stretch",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    rowGap: tokens.spacingVerticalS,
     boxSizing: "border-box",
     paddingLeft: tokens.spacingHorizontalM,
     paddingRight: tokens.spacingHorizontalM,
   },
+  detail: {
+    textAlign: "center",
+    color: tokens.colorNeutralForeground3,
+    fontVariantNumeric: "tabular-nums",
+  },
   primaryButton: {
     boxSizing: "border-box",
+  },
+  hint: {
+    margin: 0,
+    textAlign: "center",
+    fontSize: tokens.fontSizeBase200,
+    lineHeight: tokens.lineHeightBase200,
+    color: tokens.colorNeutralForeground3,
   },
 });

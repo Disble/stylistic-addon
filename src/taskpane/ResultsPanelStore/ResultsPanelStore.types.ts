@@ -1,3 +1,4 @@
+import type { ProfileStatus } from "../../domain/analysis/Analysis.types";
 import type { SuggestionApplicationFailure } from "../../domain/DocumentApplication.types";
 import type { Suggestion, SuggestionState } from "../../domain/suggestion/Suggestion.types";
 import type { ResultsPanelDeps } from "../SuggestionCardRenderer";
@@ -36,12 +37,25 @@ type ResultsPanelToast = Readonly<{
   action?: ResultsPanelToastAction;
 }>;
 
+/** The green strip that says how many changes were marked; it leaves by itself. */
+type ResultsPanelStrip = Readonly<{
+  /** A new `id` is a new strip, even with the same counts. */
+  id: number;
+  /** How many suggestions the document marked. */
+  markedCount: number;
+  /** Status of the style-profile update, when the hub reported it. */
+  profile: ProfileStatus | undefined;
+  /** Whether the strip is folding away, just before it is removed. */
+  isFolding: boolean;
+}>;
+
 /** Root Zustand state for the taskpane results panel. */
 export type ResultsPanelState = Readonly<{
   activeFilter: ResultsPanelFilter;
   cards: readonly ResultsPanelCardState[];
   summaryText: string;
   toast?: ResultsPanelToast;
+  strip?: ResultsPanelStrip;
   visible: boolean;
 }>;
 
@@ -60,6 +74,10 @@ export type ResultsPanelSession = {
   toastTimer: ReturnType<typeof setTimeout> | undefined;
   /** Counter that gives each toast a distinct id. */
   toastCounter: number;
+  /** Timer that folds, then removes, the summary strip on screen, if any. */
+  stripTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counter that gives each summary strip a distinct id. */
+  stripCounter: number;
 };
 
 /** Optional extras when the panel is rebuilt from review-ledger entries. */

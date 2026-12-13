@@ -10,7 +10,8 @@
  * @module PipelineEvents
  */
 
-import type { PipelineObserver } from "./PipelineEvents.types";
+import type { AnalysisProgressView } from "../../analysis/Analysis.types";
+import type { PipelineObserver, SuggestionMarkingEvent } from "./PipelineEvents.types";
 import type { ApplySuggestionsResult } from "../../DocumentApplication.types";
 import type { Suggestion } from "../../suggestion/Suggestion.types";
 import type { PipelineState } from "../PipelineStateMachine";
@@ -68,6 +69,14 @@ export class PipelineEventEmitter {
 
   emitProgress(current: number, total: number, message: string): void {
     this.notifyObservers((observer) => observer.onProgress?.(current, total, message));
+  }
+
+  emitAnalysisProgress(view: AnalysisProgressView): void {
+    this.notifyObservers((observer) => observer.onAnalysisProgress?.(view));
+  }
+
+  emitSuggestionMarking(event: SuggestionMarkingEvent): void {
+    this.notifyObservers((observer) => observer.onSuggestionMarking?.(event));
   }
 
   emitPhaseComplete(phase: PipelineState): void {

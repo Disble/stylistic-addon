@@ -357,6 +357,90 @@ describe("BatchApplyOrchestrator.run", () => {
     ]);
   });
 
+  describe("marking events", () => {
+    it("announces each suggestion just before it is written, in the order they are written, numbered from 1 across paragraphs", async () => {
+      const { snapshot, paragraph } = setUp({ p1: "uno dos", p2: "tres" });
+      const events: string[] = [];
+      hoistedCommandMocks.applyAt.mockImplementation(async (target) => {
+        events.push(`apply:${target.suggestion.id}`);
+        return { success: true, commandId: target.suggestion.id };
+      });
+      const onMarking = vi.fn(
+        (event: { suggestion: { id: string }; position: number; total: number }) => {
+          events.push(`mark:${event.suggestion.id}:${event.position}/${event.total}`);
+        }
+      );
+      const targets = [
+        makeTarget("a", paragraph("p1"), "uno"),
+        makeTarget("b", paragraph("p1"), "dos"),
+        makeTarget("c", paragraph("p2"), "tres"),
+      ];
+
+      await makeOrchestrator().run(targets, snapshot, undefined, onMarking);
+
+      expect(events).toEqual([
+        "mark:b:1/3",
+        "apply:b",
+        "mark:a:2/3",
+        "apply:a",
+        "mark:c:3/3",
+        "apply:c",
+      ]);
+      expect(onMarking.mock.calls[0][0].suggestion).toBe(targets[1].suggestion);
+    });
+
+    it("does not announce a target that could not be bound", async () => {
+      installWord([{ key: "p1", text: "uno dos" }]);
+      const snapshotParagraph = makeSnapshotParagraph("p1", "uno tres");
+      const stale = makeTarget("stale", snapshotParagraph, "tres");
+      const onMarking = vi.fn();
+
+      await makeOrchestrator().run(
+        [stale],
+        { paragraphs: [snapshotParagraph] },
+        undefined,
+        onMarking
+      );
+
+      expect(onMarking).not.toHaveBeenCalled();
+    });
+
+    it("announces a target whose command then fails, and keeps reporting progress as before", async () => {
+      const { snapshot, paragraph } = setUp({ p1: "uno dos" });
+      hoistedCommandMocks.applyAt.mockImplementation(async (target) =>
+        target.suggestion.id === "b"
+          ? { success: false, commandId: "b", error: "no" }
+          : { success: true, commandId: target.suggestion.id }
+      );
+      const onMarking = vi.fn();
+      const onProgress = vi.fn();
+
+      await makeOrchestrator().run(
+        [makeTarget("a", paragraph("p1"), "uno"), makeTarget("b", paragraph("p1"), "dos")],
+        snapshot,
+        onProgress,
+        onMarking
+      );
+
+      expect(onMarking.mock.calls.map(([event]) => event.suggestion.id)).toEqual(["b", "a"]);
+      expect(onProgress.mock.calls).toEqual([
+        ["applying", 1, 2, "Aplicando sugerencia 1 de 2..."],
+        ["applying", 2, 2, "Aplicando sugerencia 2 de 2..."],
+      ]);
+    });
+
+    it("applies without a marking callback", async () => {
+      const { snapshot, paragraph } = setUp({ p1: "uno" });
+
+      const result = await makeOrchestrator().run(
+        [makeTarget("a", paragraph("p1"), "uno")],
+        snapshot
+      );
+
+      expect(result.successCount).toBe(1);
+    });
+  });
+
   describe("Track Changes", () => {
     it("is ensured once, before the first paragraph that holds a track-change target, and reported as activated", async () => {
       const { snapshot, paragraph } = setUp({ p1: "uno", p2: "dos", p3: "tres" });
