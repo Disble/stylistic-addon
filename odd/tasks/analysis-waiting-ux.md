@@ -113,7 +113,9 @@ Zero, error and cancel keep their outcome states.
 - Native review of the Hub range was granted by the user (lenses resilience and reliability).
 - Native review: approved and acknowledged (lineage review-98f8b8709d536825, authority burned). Non-blocking findings:
   - R3-profile-cancel-unproved: covered by 19ea377, which was mutation-checked; dropping the cancel guard fails the test.
-  - R3-profile-after-hub-fail: an analysis the hub stopped with `fail()` can still learn the profile if its workflow resumes. Open question for the user.
+  - R3-profile-after-hub-fail: an analysis the hub stopped with `fail()` can still learn the profile if its workflow resumes. Intended, per the user (2026-12-12):
+    > "Claro, si se ha reunido el proceso, es normal que siga normalmente."
+    Pinned by a repository test.
   - R4-001: `settleProfile` in the test harness waits 15 s on a canceled analysis. Follow-up.
 - T4 next: a Word check by the user. It needs `build:module` of the add-in, plus `build:server` of the Hub worktree with `--server`.
 
