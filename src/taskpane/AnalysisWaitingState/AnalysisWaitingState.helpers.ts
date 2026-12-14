@@ -1,3 +1,4 @@
+import { isAnalysisPass } from "../../domain/analysis/Analysis.helpers";
 import type { AnalysisProgressView } from "../../domain/analysis/Analysis.types";
 import type { SuggestionMarkingEvent } from "../../domain/pipeline/PipelineEvents";
 import type { AnalysisWaitingState } from "./AnalysisWaitingState.types";
@@ -18,7 +19,8 @@ export function beginAnalysisWaiting(): AnalysisWaitingState {
  * Records what the hub reported while the analysis is polled. Each section of a
  * pass is stamped the first time it is seen, and the stamps restart with the
  * pass. A view without progress keeps the stamps, so the illustrative layer
- * does not rewind while the hub has no running part.
+ * does not rewind while the hub has no running part. A pass this add-in does
+ * not know keeps the last known progress, so the journey does not jump.
  */
 export function recordAnalysisView(
   state: AnalysisWaitingState,
@@ -28,6 +30,9 @@ export function recordAnalysisView(
   const progress = view.progress;
   if (progress === null) {
     return { ...state, analysis: view };
+  }
+  if (!isAnalysisPass(progress.pass)) {
+    return { ...state, analysis: { ...view, progress: state.analysis?.progress ?? null } };
   }
 
   const samePass = state.analysis?.progress?.pass === progress.pass;

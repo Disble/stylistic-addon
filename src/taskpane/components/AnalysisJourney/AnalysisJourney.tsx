@@ -4,7 +4,10 @@ import { JOURNEY_ICONS } from "./AnalysisJourney.constants";
 import type { AnalysisJourneyProps } from "./AnalysisJourney.types";
 import { useAnalysisJourney } from "./AnalysisJourney.hooks";
 
-/** Renders the five-node journey (Texto to Marcado) with its filling track. */
+/**
+ * Renders the six-node journey (Texto to Marcado) with its filling track. Only
+ * the active node shows its label; screen readers still hear every label.
+ */
 export function AnalysisJourney({ nodes, trackPercent }: AnalysisJourneyProps): React.JSX.Element {
   const classes = useAnalysisJourney();
 
@@ -58,7 +61,10 @@ export function AnalysisJourney({ nodes, trackPercent }: AnalysisJourneyProps): 
               </div>
             </div>
             <span
-              className={mergeClasses(classes.label, isActive && classes.labelActive)}
+              className={mergeClasses(
+                classes.label,
+                isActive ? classes.labelActive : classes.srOnly
+              )}
               data-testid="analysis-journey-label"
             >
               <span className={classes.srOnly}>{node.srPrefix}</span>

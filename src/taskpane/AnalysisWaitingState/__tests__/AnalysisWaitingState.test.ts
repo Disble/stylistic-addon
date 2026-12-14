@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AnalysisProgress } from "../../../domain/analysis/Analysis.types";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import {
   beginAnalysisWaiting,
@@ -91,6 +92,23 @@ describe("AnalysisWaitingState", () => {
 
     expect(state.sectionStartedAtMs).toEqual({ reading: 700 });
     expect(state.sawInstructions).toBe(true);
+  });
+
+  it("keeps the last known pass when the hub reports a pass this add-in does not know", () => {
+    let state = beginAnalysisWaiting();
+    state = recordAnalysisView(
+      state,
+      { progress: { pass: "instructions", section: "writing" }, profile: "unchanged" },
+      100
+    );
+    const unknown = { pass: "summary", section: "reading" } as unknown as AnalysisProgress;
+    state = recordAnalysisView(state, { progress: unknown, profile: "updated" }, 500);
+
+    expect(state.analysis).toEqual({
+      progress: { pass: "instructions", section: "writing" },
+      profile: "updated",
+    });
+    expect(state.sectionStartedAtMs).toEqual({ writing: 100 });
   });
 
   it("keeps the section clocks while the hub reports no running part", () => {

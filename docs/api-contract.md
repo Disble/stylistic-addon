@@ -99,7 +99,7 @@ interface HubAnalysis {
     error?: string; // provider error for a failed chunk
   }>;
   progress: {
-    pass: "instructions" | "correction"; // preference-guided pass, then the correct-text pass
+    pass: "static-check" | "instructions" | "correction"; // quick checks (no AI), preference-guided pass, correct-text pass
     section: "reading" | "writing" | "checking";
   } | null; // null when no part is running yet or any more
   profile: "pending" | "updated" | "unchanged" | "failed"; // background author-profile update
@@ -110,7 +110,9 @@ interface HubAnalysis {
 
 `progress` and `profile` are part of the contract: every analysis carries both.
 `progress` is `null` while no part runs, and the waiting screen then shows its
-"Preparando tu texto" state. The analysis becomes terminal as soon as its suggestions
+"Preparando tu texto" state. `section` means nothing during `static-check`, and the
+waiting screen shows no pills for it. A `pass` the add-in does not know keeps the last
+known progress on screen. The analysis becomes terminal as soon as its suggestions
 are saved, so `profile` is often `pending` in the final snapshot; the add-in
 does not wait for it.
 

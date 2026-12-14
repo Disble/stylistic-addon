@@ -1,5 +1,11 @@
 import type { Suggestion } from "../suggestion/Suggestion.types";
-import type { AnalysisProgressView, AnalysisSnapshot, ChunkAnalysisResult } from "./Analysis.types";
+import { ANALYSIS_PASSES } from "./Analysis.constants";
+import type {
+  AnalysisPass,
+  AnalysisProgressView,
+  AnalysisSnapshot,
+  ChunkAnalysisResult,
+} from "./Analysis.types";
 
 /** Returns every suggestion of an analysis, in chunk order. */
 export function collectAnalysisSuggestions(snapshot: AnalysisSnapshot): Suggestion[] {
@@ -60,4 +66,12 @@ export function isSameAnalysisProgressView(
 /** Returns a copy of the chunks ordered by chunk index. */
 function sortByChunkIndex(chunks: ChunkAnalysisResult[]): ChunkAnalysisResult[] {
   return [...chunks].sort((a, b) => a.chunkIndex - b.chunkIndex);
+}
+
+/**
+ * Whether the hub reported a pass this add-in knows. A newer hub may run a
+ * pass an older add-in has never heard of.
+ */
+export function isAnalysisPass(pass: string): pass is AnalysisPass {
+  return (ANALYSIS_PASSES as readonly string[]).includes(pass);
 }

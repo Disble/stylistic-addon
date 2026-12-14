@@ -16,14 +16,15 @@ import {
   MARKING_COPY,
   MARKING_HEADLINE,
   MARKING_STAGE_SCALE,
+  NODE_BY_PASS,
   NODE_SR_PREFIX,
   PAGE_MARKS,
   PREPARING_COPY,
   QUILL_REST,
   SECTION_PILLS,
   SECTION_SR_PREFIX,
+  STATIC_CHECK_COPY,
   TOAST_VISIBLE_MS,
-  TRACK_PERCENT_BY_NODE,
 } from "./AnalysisWaitingView.constants";
 import type {
   CategoryPillView,
@@ -68,43 +69,45 @@ function countBeats(elapsedMs: number): number {
   return cycles * BEAT_TIMES_MS.length + BEAT_TIMES_MS.filter((time) => time <= rest).length;
 }
 
-/** Index of the journey node the wait is on. */
-function activeNodeIndex(state: AnalysisWaitingState): number {
+/** Journey node the wait is on. */
+function activeNodeId(state: AnalysisWaitingState): JourneyNodeView["id"] {
   if (state.stage === "marking") {
-    return 4;
+    return "marking";
   }
   if (state.stage === "locating") {
-    return 3;
+    return "location";
   }
   const progress = state.analysis?.progress ?? null;
-  if (progress === null) {
-    return 0;
-  }
-  return progress.pass === "instructions" ? 1 : 2;
+  return progress === null ? "text" : NODE_BY_PASS[progress.pass];
 }
 
-/** Where journey node `index` stands when node `active` is the current one. */
-function nodeStatus(index: number, active: number, sawInstructions: boolean): JourneyNodeStatus {
+/** Where the journey node at `index` stands when the node at `active` is the current one. */
+function nodeStatus(
+  id: JourneyNodeView["id"],
+  index: number,
+  active: number,
+  sawInstructions: boolean
+): JourneyNodeStatus {
   if (index === active) {
     return "active";
   }
   if (index > active) {
     return "pending";
   }
-  return index === 1 && !sawInstructions ? "skipped" : "done";
+  return id === "instructions" && !sawInstructions ? "skipped" : "done";
 }
 
-/** Builds the five journey nodes. */
+/** Builds the journey nodes. */
 function buildJourney(state: AnalysisWaitingState, active: number): JourneyNodeView[] {
   return JOURNEY_NODES.map((node, index) => {
-    const status = nodeStatus(index, active, state.sawInstructions);
+    const status = nodeStatus(node.id, index, active, state.sawInstructions);
     return { ...node, status, srPrefix: NODE_SR_PREFIX[status] };
   });
 }
 
-/** Builds the Leyendo / Anotando / Repasando pills of the pass in progress. */
+/** Builds the Leyendo / Anotando / Repasando pills of the pass in progress; the quick checks have none. */
 function buildSections(progress: AnalysisProgress | null): SectionPillView[] | null {
-  if (progress === null) {
+  if (progress === null || progress.pass === "static-check") {
     return null;
   }
   const current = SECTION_PILLS.findIndex((pill) => pill.section === progress.section);
@@ -207,6 +210,9 @@ function deriveAnalyzingCopy(
   const progress = state.analysis?.progress ?? null;
   if (progress === null) {
     return PREPARING_COPY;
+  }
+  if (progress.pass === "static-check") {
+    return STATIC_CHECK_COPY;
   }
   if (progress.pass === "instructions") {
     return {
@@ -323,7 +329,8 @@ function buildCard(state: AnalysisWaitingState): {
  */
 export function deriveWaitingView(state: AnalysisWaitingState, nowMs: number): WaitingView {
   const progress = state.analysis?.progress ?? null;
-  const active = activeNodeIndex(state);
+  const activeId = activeNodeId(state);
+  const active = JOURNEY_NODES.findIndex((node) => node.id === activeId);
   const layer = deriveIllustrativeLayer(state, progress, nowMs);
   const sections = state.stage === "analyzing" ? buildSections(progress) : null;
   const { card, tally } = buildCard(state);
@@ -348,7 +355,7 @@ export function deriveWaitingView(state: AnalysisWaitingState, nowMs: number): W
     documentTitle: state.documentTitle,
     cancelHint: state.stage === "marking" ? CANCEL_HINTS.marking : CANCEL_HINTS.beforeMarking,
     journey: buildJourney(state, active),
-    trackPercent: TRACK_PERCENT_BY_NODE[active],
+    trackPercent: (active * 100) / (JOURNEY_NODES.length - 1),
     sections,
     categories: state.stage === "analyzing" ? buildCategories(progress, layer) : null,
     showInstructions: state.stage === "analyzing" && progress?.pass === "instructions",

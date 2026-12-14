@@ -1,4 +1,5 @@
 import type { TextChunk } from "../chunking/TextChunk.types";
+import type { ANALYSIS_PASSES } from "./Analysis.constants";
 import type { AnalysisProfileId } from "../Profile.types";
 import type { Suggestion } from "../suggestion/Suggestion.types";
 
@@ -51,14 +52,17 @@ export interface ChunkAnalysisResult {
 }
 
 /** Pass of the analysis the hub is working on. */
-type AnalysisPass = "instructions" | "correction";
+export type AnalysisPass = (typeof ANALYSIS_PASSES)[number];
 
 /** What the hub is doing within a pass. */
 export type AnalysisSection = "reading" | "writing" | "checking";
 
 /** Where a running analysis is: the pass and the section within it. */
 export interface AnalysisProgress {
-  /** `instructions` is the preference-guided pass, `correction` the correct-text pass. */
+  /**
+   * `static-check` is the quick spelling and style checks, without AI;
+   * `instructions` the preference-guided pass; `correction` the correct-text pass.
+   */
   pass: AnalysisPass;
 
   /** What the hub is doing within the pass. */
