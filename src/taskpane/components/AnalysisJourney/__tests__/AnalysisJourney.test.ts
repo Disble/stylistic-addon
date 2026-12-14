@@ -9,10 +9,10 @@ vi.mock("../AnalysisJourney.styles", async () => {
 import type { JourneyNodeView } from "../../../AnalysisWaitingView";
 import { AnalysisJourney } from "../AnalysisJourney";
 
-/** Builds the five nodes, with the given statuses in order. */
+/** Builds the six nodes, with the given statuses in order. */
 function nodes(...statuses: JourneyNodeView["status"][]): JourneyNodeView[] {
-  const ids = ["text", "instructions", "correction", "location", "marking"] as const;
-  const labels = ["Texto", "Instrucciones", "Corrección", "Ubicación", "Marcado"];
+  const ids = ["text", "checks", "instructions", "correction", "location", "marking"] as const;
+  const labels = ["Texto", "Revisión", "Instrucciones", "Corrección", "Ubicación", "Marcado"];
   return ids.map((id, index) => ({
     id,
     label: labels[index],
@@ -23,21 +23,23 @@ function nodes(...statuses: JourneyNodeView["status"][]): JourneyNodeView[] {
 
 describe("AnalysisJourney", () => {
   const view = AnalysisJourney({
-    nodes: nodes("done", "skipped", "active", "pending", "pending"),
-    trackPercent: 53.6,
+    nodes: nodes("done", "done", "skipped", "active", "pending", "pending"),
+    trackPercent: 60,
   });
 
-  it("lists the five nodes in order, each with its status", () => {
+  it("lists the six nodes in order, each with its status", () => {
     const found = findByTestId(view, "analysis-journey-node");
 
     expect(found.map((node) => node.props["data-node"])).toEqual([
       "text",
+      "checks",
       "instructions",
       "correction",
       "location",
       "marking",
     ]);
     expect(found.map((node) => node.props["data-status"])).toEqual([
+      "done",
       "done",
       "skipped",
       "active",
@@ -47,7 +49,7 @@ describe("AnalysisJourney", () => {
   });
 
   it("fills the track up to the active node", () => {
-    expect(getByTestId(view, "analysis-journey-track-fill").props.style.width).toBe("53.6%");
+    expect(getByTestId(view, "analysis-journey-track-fill").props.style.width).toBe("60%");
   });
 
   it("rings only the active node", () => {
@@ -57,8 +59,17 @@ describe("AnalysisJourney", () => {
   it("tells a screen reader where each node stands before its label", () => {
     const labels = findByTestId(view, "analysis-journey-label");
 
-    expect(labels[2].props.children[0].props.children).toBe("active: ");
-    expect(labels[2].props.children[1]).toBe("Corrección");
+    expect(labels[3].props.children[0].props.children).toBe("active: ");
+    expect(labels[3].props.children[1]).toBe("Corrección");
+  });
+
+  it("shows only the active label and leaves the others to screen readers", () => {
+    const classes = findByTestId(view, "analysis-journey-label").map(
+      (label) => label.props.className
+    );
+
+    expect(classes[3]).not.toContain("srOnly");
+    expect(classes.filter((name) => name.includes("srOnly"))).toHaveLength(5);
   });
 
   it("fills done and skipped nodes, and leaves pending ones outlined", () => {
@@ -67,8 +78,8 @@ describe("AnalysisJourney", () => {
     );
 
     expect(circles[0]).toContain("circleDone");
-    expect(circles[1]).toContain("circleDone");
-    expect(circles[2]).toContain("circleActive");
-    expect(circles[3]).toContain("circlePending");
+    expect(circles[2]).toContain("circleDone");
+    expect(circles[3]).toContain("circleActive");
+    expect(circles[4]).toContain("circlePending");
   });
 });

@@ -1,19 +1,19 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import { ENTER_EASING, RIPPLE_KEYFRAMES, WHEN_REDUCED_MOTION } from "../../AnalysisWaitingMotion";
 
-/** Creates Griffel classes for the five-node journey. */
+/** Creates Griffel classes for the six-node journey; only the active node shows its label. */
 export const useAnalysisJourneyStyles = makeStyles({
   root: {
     position: "relative",
     display: "grid",
-    gridTemplateColumns: "0.8fr 1.3fr 1.1fr 1fr 0.8fr",
+    gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
     flexShrink: 0,
     alignSelf: "stretch",
   },
   track: {
     position: "absolute",
-    left: "8%",
-    right: "8%",
+    left: "calc(100% / 12)",
+    right: "calc(100% / 12)",
     top: "15px",
     height: "2px",
     backgroundColor: tokens.colorNeutralStroke2,

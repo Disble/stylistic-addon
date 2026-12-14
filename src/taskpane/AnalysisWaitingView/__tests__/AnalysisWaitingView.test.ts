@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { AnalysisProgressView } from "../../../domain/analysis/Analysis.types";
+import type {
+  AnalysisPass,
+  AnalysisProgressView,
+  AnalysisSection,
+} from "../../../domain/analysis/Analysis.types";
 import type { Suggestion } from "../../../domain/suggestion/Suggestion.types";
 import {
   beginAnalysisWaiting,
@@ -20,7 +24,7 @@ function stateAfter(...views: Array<[AnalysisProgressView, number]>): AnalysisWa
 }
 
 /** Builds a view reporting the given pass and section. */
-function at(pass: "instructions" | "correction", section: "reading" | "writing" | "checking") {
+function at(pass: AnalysisPass, section: AnalysisSection) {
   return { progress: { pass, section }, profile: "unchanged" } satisfies AnalysisProgressView;
 }
 
@@ -59,11 +63,12 @@ function statuses(state: AnalysisWaitingState, nowMs = 0): string[] {
 }
 
 describe("deriveWaitingView journey", () => {
-  it("names the five nodes in order", () => {
+  it("names the six nodes in order", () => {
     const view = deriveWaitingView(beginAnalysisWaiting(), 0);
 
     expect(view.journey.map((node) => node.label)).toEqual([
       "Texto",
+      "Revisión",
       "Instrucciones",
       "Corrección",
       "Ubicación",
@@ -78,13 +83,23 @@ describe("deriveWaitingView journey", () => {
       "pending",
       "pending",
       "pending",
+      "pending",
     ]);
   });
 
-  it("sits on Instrucciones during the instructions pass", () => {
-    const state = stateAfter([at("instructions", "reading"), 100]);
+  it("sits on Revisión during the quick checks", () => {
+    const state = stateAfter([at("static-check", "checking"), 100]);
 
-    expect(statuses(state)).toEqual(["done", "active", "pending", "pending", "pending"]);
+    expect(statuses(state)).toEqual(["done", "active", "pending", "pending", "pending", "pending"]);
+  });
+
+  it("sits on Instrucciones during the instructions pass", () => {
+    const state = stateAfter(
+      [at("static-check", "checking"), 50],
+      [at("instructions", "reading"), 100]
+    );
+
+    expect(statuses(state)).toEqual(["done", "done", "active", "pending", "pending", "pending"]);
   });
 
   it("sits on Corrección during the correction pass, with Instrucciones done after it ran", () => {
@@ -93,26 +108,21 @@ describe("deriveWaitingView journey", () => {
       [at("correction", "reading"), 200]
     );
 
-    expect(statuses(state)).toEqual(["done", "done", "active", "pending", "pending"]);
+    expect(statuses(state)).toEqual(["done", "done", "done", "active", "pending", "pending"]);
   });
 
-  it("goes straight from Texto to Corrección when the hub never reports instructions", () => {
-    const view = deriveWaitingView(stateAfter([at("correction", "reading"), 100]), 0);
+  it("goes straight to Corrección when the hub never reports instructions", () => {
+    const state = stateAfter([at("correction", "reading"), 100]);
 
-    expect(view.journey.map((node) => node.status)).toEqual([
-      "done",
-      "skipped",
-      "active",
-      "pending",
-      "pending",
-    ]);
+    expect(statuses(state)).toEqual(["done", "done", "skipped", "active", "pending", "pending"]);
   });
 
   it("sits on Ubicación once Word starts applying, and on Marcado with the first suggestion", () => {
     const locating = enterAnalysisLocating(stateAfter([at("correction", "checking"), 1]));
 
-    expect(statuses(locating)).toEqual(["done", "skipped", "done", "active", "pending"]);
+    expect(statuses(locating)).toEqual(["done", "done", "skipped", "done", "active", "pending"]);
     expect(statuses(marking(suggestion(), 1, 4))).toEqual([
+      "done",
       "done",
       "skipped",
       "done",
@@ -125,9 +135,10 @@ describe("deriveWaitingView journey", () => {
     const pct = (state: AnalysisWaitingState) => deriveWaitingView(state, 0).trackPercent;
 
     expect(pct(beginAnalysisWaiting())).toBe(0);
-    expect(pct(stateAfter([at("instructions", "reading"), 1]))).toBe(25);
-    expect(pct(stateAfter([at("correction", "reading"), 1]))).toBe(53.6);
-    expect(pct(enterAnalysisLocating(beginAnalysisWaiting()))).toBe(78.6);
+    expect(pct(stateAfter([at("static-check", "checking"), 1]))).toBe(20);
+    expect(pct(stateAfter([at("instructions", "reading"), 1]))).toBe(40);
+    expect(pct(stateAfter([at("correction", "reading"), 1]))).toBe(60);
+    expect(pct(enterAnalysisLocating(beginAnalysisWaiting()))).toBe(80);
     expect(pct(marking(suggestion(), 1, 1))).toBe(100);
   });
 
@@ -135,6 +146,7 @@ describe("deriveWaitingView journey", () => {
     const view = deriveWaitingView(stateAfter([at("correction", "reading"), 1]), 0);
 
     expect(view.journey.map((node) => node.srPrefix)).toEqual([
+      "Completado: ",
       "Completado: ",
       "Omitido: ",
       "En curso: ",
@@ -164,6 +176,16 @@ describe("deriveWaitingView copy", () => {
     expect(detail("reading")).toBe("Leyendo tus instrucciones con calma…");
     expect(detail("writing")).toBe("Tomando nota de cómo quieres tu texto…");
     expect(detail("checking")).toBe("Asegurándonos de no olvidar ninguna…");
+  });
+
+  it("speaks of the quick checks, without section pills, while they run", () => {
+    const view = deriveWaitingView(stateAfter([at("static-check", "checking"), 1]), 0);
+
+    expect(view.headline).toBe("Revisión rápida");
+    expect(view.detail).toBe("Ortografía, frases gastadas y hábitos de estilo. Sin IA.");
+    expect(view.sections).toBeNull();
+    expect(view.categories).toBeNull();
+    expect(view.announcement).toBe("Revisión rápida");
   });
 
   it("speaks of the style during the correction pass", () => {

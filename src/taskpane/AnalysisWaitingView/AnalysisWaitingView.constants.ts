@@ -1,17 +1,22 @@
-import type { AnalysisSection } from "../../domain/analysis/Analysis.types";
+import type { AnalysisPass, AnalysisSection } from "../../domain/analysis/Analysis.types";
 import type { JourneyNodeView } from "./AnalysisWaitingView.types";
 
 /** The journey nodes, in order. */
 export const JOURNEY_NODES: ReadonlyArray<Pick<JourneyNodeView, "id" | "label">> = [
   { id: "text", label: "Texto" },
+  { id: "checks", label: "Revisión" },
   { id: "instructions", label: "Instrucciones" },
   { id: "correction", label: "Corrección" },
   { id: "location", label: "Ubicación" },
   { id: "marking", label: "Marcado" },
 ];
 
-/** How much of the journey track is filled when each node is the active one. */
-export const TRACK_PERCENT_BY_NODE: readonly number[] = [0, 25, 53.6, 78.6, 100];
+/** The journey node each pass of the hub sits on. */
+export const NODE_BY_PASS: Readonly<Record<AnalysisPass, JourneyNodeView["id"]>> = {
+  "static-check": "checks",
+  instructions: "instructions",
+  correction: "correction",
+};
 
 /** The section pills, in the order the hub works through them. */
 export const SECTION_PILLS: ReadonlyArray<{ section: AnalysisSection; label: string }> = [
@@ -39,6 +44,12 @@ export const SECTION_SR_PREFIX = {
 export const PREPARING_COPY = {
   headline: "Preparando tu texto",
   detail: "Abriendo el manuscrito en Stylistic Hub…",
+} as const;
+
+/** Headline and detail of the quick checks; they run without sections. */
+export const STATIC_CHECK_COPY = {
+  headline: "Revisión rápida",
+  detail: "Ortografía, frases gastadas y hábitos de estilo. Sin IA.",
 } as const;
 
 /** Headline of the instructions pass, and what it says in each section. */

@@ -3,9 +3,9 @@ import type { AnalysisSection } from "../../domain/analysis/Analysis.types";
 /** Where one node of the journey stands. */
 export type JourneyNodeStatus = "done" | "active" | "pending" | "skipped";
 
-/** One node of the five-step journey the waiting screen walks through. */
+/** One node of the six-step journey the waiting screen walks through. */
 export type JourneyNodeView = Readonly<{
-  id: "text" | "instructions" | "correction" | "location" | "marking";
+  id: "text" | "checks" | "instructions" | "correction" | "location" | "marking";
   label: string;
   status: JourneyNodeStatus;
   /** Spoken before the label, so a screen reader hears where the node stands. */

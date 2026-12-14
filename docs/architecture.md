@@ -144,8 +144,10 @@ surfaces are mutually exclusive at the App level:
   progress observer and feeds `TaskpaneShellStore.waiting`
   (`AnalysisWaitingState`: stage, last hub view, per-section start stamps,
   the document name, the suggestion being marked). `deriveWaitingView(state, nowMs)` is a
-  pure view model: the five-node journey (Texto, Instrucciones, Corrección,
-  Ubicación, Marcado), the Leyendo/Anotando/Repasando pills, the editor-voice
+  pure view model: the six-node journey (Texto, Revisión, Instrucciones,
+  Corrección, Ubicación, Marcado; only the active node shows its label, and
+  `NODE_BY_PASS` maps each hub pass to its node), the Leyendo/Anotando/Repasando
+  pills (none during the quick checks), the editor-voice
   lines, the quill, and the marking card with its real tally. The screen
   stacks from the top: a header row (title and document name, with no elapsed time), the
   quill, the journey, the headline and the pills, with the actions pinned at

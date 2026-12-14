@@ -1,7 +1,7 @@
 import type { JourneyNodeView } from "../../AnalysisWaitingView";
 import type { ClassSlots } from "../../ClassSlots";
 
-/** Props of the journey: the five nodes and how much of the track is filled. */
+/** Props of the journey: the six nodes and how much of the track is filled. */
 export type AnalysisJourneyProps = Readonly<{
   nodes: readonly JourneyNodeView[];
   /** How much of the track is filled, from 0 to 100. */
